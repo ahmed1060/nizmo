@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client'
 import { NOT_RATED_YET, UNRATED_COMPLETED } from "@/lib/rating"
 import { OVERDUE, overdueWork } from "@/lib/deadline-extension"
+import { dueWeekTasks, isDueWeek } from "@/lib/due-week"
 import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth"
 import { accountRefusal } from "@/lib/account-refusal"
@@ -13,7 +14,7 @@ import { grantFor } from '@/lib/permissions/can'
 import { shapeTask } from '@/lib/permissions/shape'
 import { activeFirst, deadlineFirst, listSortOf, orderByOf } from '@/lib/list-sort'
 import { nestedTaskPageKeys, type NestedTaskListGroup } from '@/lib/nested-task-list'
-import { dayRangeIn, periodIn } from '@/lib/services/filter-zone'
+import { dayRangeIn, filterTimeZone, periodIn } from '@/lib/services/filter-zone'
 import { tasksCompletedIn } from '@/lib/completed-work'
 import { placeFilters } from '@/lib/place-filters'
 import { titleNamed } from '@/lib/saved-lists'
@@ -117,6 +118,8 @@ export default async function TasksPage(props: { searchParams: Promise<{ company
     if (searchParams.status === NOT_RATED_YET) and(whereClause, UNRATED_COMPLETED)
     // By the same clock the rows are marked by.
     else if (searchParams.status === OVERDUE) and(whereClause, overdueWork(new Date(now)))
+    // What Home's My work this week shows, which opened it (LATER_CHANGES_PLAN.md §7.74), by the company's own days.
+    else if (isDueWeek(searchParams.status)) and(whereClause, dueWeekTasks(searchParams.status, new Date(now), await filterTimeZone(whereClause.companyId)))
     else if (searchParams.status) {
         // F-13: Task.status is a Postgres enum now — an invalid value would
         // make Postgres reject the whole query instead of the harmless

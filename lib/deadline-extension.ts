@@ -11,11 +11,12 @@ import { calendarParts, offsetMsIn } from "@/lib/time"
 
 export const EXTEND_DAYS_MAX = 30
 export const EXTEND_REASON_MAX = 500
-const OPEN: ("PENDING" | "IN_PROGRESS")[] = ["PENDING", "IN_PROGRESS"]
+/** Still being worked on: neither handed in nor decided. */
+export const OPEN_WORK: ("PENDING" | "IN_PROGRESS")[] = ["PENDING", "IN_PROGRESS"]
 
 type Dated = { deadline: Date | string; extendedTo?: Date | string | null }
 
-const isOpen = (status: string) => (OPEN as string[]).includes(status)
+const isOpen = (status: string) => (OPEN_WORK as string[]).includes(status)
 
 /** The extension once there is one, else the deadline. */
 export function countingDeadline(item: Dated): Date {
@@ -95,7 +96,7 @@ export function isOverdue(item: Dated & { status: string }, now: number): boolea
 
 /** Where a task or an obligation is overdue, as isOverdue says: for a query. */
 export function overdueWork(now: Date) {
-    return { status: { in: OPEN }, ...pastCounting(now) }
+    return { status: { in: OPEN_WORK }, ...pastCounting(now) }
 }
 
 /** Where the date that counts is from `from` up to, not on, `to`. */

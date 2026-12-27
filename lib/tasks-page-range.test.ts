@@ -1,5 +1,7 @@
 import { describe, it, expect, vi } from "vitest"
 import { withGrants } from "@/lib/permissions/test-actors"
+import { dueWeekTasks } from "@/lib/due-week"
+import { resolveTimeZone } from "@/lib/timezone"
 
 /**
  * The Tasks list on a page past its last, as when its last task is deleted
@@ -19,6 +21,7 @@ vi.mock("@/app/(dashboard)/dashboard/tasks/TasksClient", () => ({ default: () =>
 vi.mock("@/lib/prisma", () => ({
     prisma: {
         company: { findUnique: async () => null },
+        systemSettings: { findUnique: async () => null },
         task: { findMany: async (args: any) => {
             if (!args.select?.title) {
                 state.keys = args
@@ -65,6 +68,15 @@ describe("what the Tasks list is sent", () => {
         expect(state.rows.select.client).toEqual({ select: { name: true, nameAr: true } })
         expect(state.rows.select.place).toEqual({ select: { name: true, client: { select: { name: true, nameAr: true } } } })
         expect(typeof state.props.now).toBe("number")
+    })
+})
+
+describe("the Tasks list's filter for what's due in seven days (LATER_CHANGES_PLAN.md §7.74)", () => {
+    it("asks as Home's My work this week does, by the company's own days", async () => {
+        for (const status of ["DUE_WEEK", "DUE_WEEK_OR_LATE"] as const) {
+            expect(await open({ status }, 1)).toBe("shown")
+            expect(state.keys.where).toEqual({ companyId: "c1", AND: [dueWeekTasks(status, new Date(state.props.now), resolveTimeZone(null, null))] })
+        }
     })
 })
 

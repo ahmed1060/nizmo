@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-28",
+        prs: [638],
+        en: "My work this week's links open Tasks and Obligations with status=DUE_WEEK, or DUE_WEEK_OR_LATE where the section starts with one's own overdue, by the same condition as the section (lib/due-week.ts). Someone who sees only their own work now sees the status filter a link put on, and can clear it: Overdue's too. No migration, and no new permission.",
+        ar: "أصبح رابطا «عملي هذا الأسبوع» يفتحان المهام والالتزامات بـ status=DUE_WEEK، أو DUE_WEEK_OR_LATE حين يبدأ القسم بالمتأخر على الشخص، بالشرط نفسه المستخدم في القسم (lib/due-week.ts). ومن يرى عمله فقط أصبحت تظهر له تصفية الحالة التي طبّقها الرابط ويمكنه إلغاؤها، ومنها «متأخرة». دون ترحيل لقاعدة البيانات، ودون صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-28",
         prs: [637],
         en: "Holders of attendance.approve_overtime for the company, and the person's team leader holding it for the team, are told when overtime starts waiting: usually after the night's run, one notice each for all the days it found, for this month and last. On a device it's one of the decisions waiting. Only companies whose attendance policy pays overtime once it's approved have any waiting. No migration and no new permission.",
         ar: "يصل إشعار إلى من لديه صلاحية attendance.approve_overtime على مستوى الشركة، وإلى قائد فريق الشخص إن كانت لديه على مستوى الفريق، عندما يبدأ عمل إضافي في انتظار القرار: غالبًا بعد التشغيل الليلي، بإشعار واحد لكل منهم عن كل الأيام التي وُجدت، لهذا الشهر والشهر السابق. وعلى الأجهزة يُعد من القرارات المنتظرة. ولا ينتظر القرار إلا في الشركات التي تدفع سياسة حضورها العمل الإضافي بعد اعتماده. لا يوجد تحديث لقاعدة البيانات ولا صلاحية جديدة.",

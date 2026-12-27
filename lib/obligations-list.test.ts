@@ -88,6 +88,22 @@ describe("the Obligations list", () => {
             expect(await obligationsList([obligation({ deadline: "2026-10-29T09:00:00Z", status })]), status).not.toContain('data-tone="overdue"')
     })
 
+    it("has what's due in the next seven days among them, and with what's overdue only while a link on Home asks for it (§7.74)", async () => {
+        const week = await obligationsList([obligation()], { query: "status=DUE_WEEK" })
+        expect(week).toContain('<option value="DUE_WEEK" selected="">list_due_week')
+        expect(week).not.toContain("list_due_week_or_late")
+        expect(await obligationsList([obligation()], { query: "status=DUE_WEEK_OR_LATE" })).toContain('<option value="DUE_WEEK_OR_LATE" selected="">')
+    })
+
+    it("says so to someone who sees only their own, whose bar has no status otherwise, and lets them clear it (§7.74)", async () => {
+        const own = await obligationsList([obligation({ assignees: [me] })], { sees: false, query: "status=DUE_WEEK" })
+        expect(own).toContain('<option value="DUE_WEEK" selected="">')
+        expect(own).toContain("ui_reset_filters")
+        expect(own).toContain('class="ui-filterbar-count"')
+        expect(own).not.toContain("all_employees")
+        expect(await obligationsList([], { sees: false, query: "status=DUE_WEEK" })).toContain("obligations_empty_filters")
+    })
+
     it("has Overdue among the statuses, picked from the address (LATER_CHANGES_PLAN.md §7.73)", async () => {
         const html = await obligationsList([obligation()], { query: "status=OVERDUE" })
         expect(html).toMatch(/<option value="OVERDUE"[^>]*>ui_overdue<\/option>/)

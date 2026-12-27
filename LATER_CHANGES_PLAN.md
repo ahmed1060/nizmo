@@ -8059,3 +8059,7 @@ No migration.
 - **2026-12-28:** §7.80 added, on the owner's word, and built (#637): overtime that
   starts waiting for a decision tells whoever decides it, one notice each for
   the days found together. No migration.
+- **2026-12-28:** Another fix to §7.74 (#638), reported by the owner: the links
+  beside My work this week opened the whole list. Each now opens on what the
+  section shows, due in the next seven days, with one's own overdue where the
+  section starts with them.

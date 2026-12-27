@@ -1,5 +1,7 @@
 import { describe, it, expect, vi } from "vitest"
 import { withGrants } from "@/lib/permissions/test-actors"
+import { dueWeekObligations } from "@/lib/due-week"
+import { resolveTimeZone } from "@/lib/timezone"
 
 /**
  * The Obligations list on a page past its last goes to the last there is,
@@ -16,6 +18,7 @@ vi.mock("@/app/(dashboard)/dashboard/obligations/ObligationsClient", () => ({ de
 vi.mock("@/lib/prisma", () => ({
     prisma: {
         company: { findUnique: async () => null },
+        systemSettings: { findUnique: async () => null },
         obligation: { findMany: async (args: any) => {
             // In progress first reads each row's id, status and last change before the page's rows (§7.33, 33c-3).
             if (!args.select?.title) return [{ id: "r1", status: "PENDING", updatedAt: new Date() }]
@@ -50,6 +53,15 @@ describe("what the Obligations list is sent", () => {
         expect(state.args.select.recurrence).toBe(true)
         expect(typeof state.props.now).toBe("number")
         expect(state.props.currentUserId).toBe("admin")
+    })
+})
+
+describe("the Obligations list's filter for what's due in seven days (LATER_CHANGES_PLAN.md §7.74)", () => {
+    it("asks as Home's My work this week does, by the company's own days", async () => {
+        for (const status of ["DUE_WEEK", "DUE_WEEK_OR_LATE"] as const) {
+            expect(await open({ status }, 1)).toBe("shown")
+            expect(state.counted.where).toEqual({ companyId: "c1", AND: [dueWeekObligations(status, new Date(state.props.now), resolveTimeZone(null, null))] })
+        }
     })
 })
 

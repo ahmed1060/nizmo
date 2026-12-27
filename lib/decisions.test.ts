@@ -281,20 +281,14 @@ describe("one's own work this week", () => {
         // Today and the six days after it: Cairo's 31 December starts at 22:00 UTC the day before.
         const end = new Date("2026-12-30T22:00:00Z")
         const start = new Date("2026-12-23T22:00:00Z")
-        const due = { OR: [{ extendedTo: null, deadline: { gte: start, lt: end } }, { extendedTo: { gte: start, lt: end } }] }
+        const due = (from: Date) => ({ OR: [{ extendedTo: null, deadline: { gte: from, lt: end } }, { extendedTo: { gte: from, lt: end } }] })
+        // Still being worked on, it's from now, as before that it's overdue.
+        const open = { status: { in: ["PENDING", "IN_PROGRESS"] }, ...due(now) }
         expect(state.asked).toEqual([
-            { of: "task.findMany", where: { ...me, AND: [{ ...due, status: { notIn: ["COMPLETED", "APPROVED", "AWAITING_RATING"] } }] } },
+            { of: "task.findMany", where: { ...me, AND: [{ OR: [open, { status: { notIn: ["PENDING", "IN_PROGRESS", "COMPLETED", "APPROVED", "AWAITING_RATING"] }, ...due(start) }] }] } },
             // Never an archived or a rejected one, which nobody has anything left to do on.
-            { of: "obligation.findMany", where: { ...me, AND: [{ ...due, status: { in: ["PENDING", "IN_PROGRESS", "PENDING_CONFIRMATION"] } }] } },
+            { of: "obligation.findMany", where: { ...me, AND: [{ OR: [open, { status: "PENDING_CONFIRMATION", ...due(start) }] }] } },
         ])
-    })
-
-    it("keeps what was due earlier today and waits for a decision, and leaves out what's overdue, said as overdue", async () => {
-        state.tasks = [{ ...row("waiting", "2026-12-24T08:00:00Z"), status: "PENDING_CONFIRMATION" }, row("overdue", "2026-12-24T09:00:00Z")]
-        const week = await myWeek(holding({}), { late: false, ...cairo })
-        expect(week!.items.map(i => i.id)).toEqual(["waiting"])
-        const manager = await myWeek(holding({}), { late: true, now: new Date("2026-12-24T08:30:00Z"), timeZone: cairo.timeZone })
-        expect(manager!.items.filter(i => !i.late).map(i => i.id)).toEqual(["waiting", "overdue"])
     })
 
     it("starts with their three longest overdue, and says how many more, only where that's asked for", async () => {

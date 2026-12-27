@@ -359,8 +359,12 @@ describe("one's own work, for whoever manages others", () => {
         expect(html).not.toContain("Mine t3")
         expect(html).toContain(en.home_my_week_more_late.replace("{count}", "2"))
         // Both lists hold it, so each has its link.
-        expect(html).toContain('href="/dashboard/tasks?view=my"')
-        expect(html).toContain('href="/dashboard/obligations"')
+        // Opening what's here of it, their overdue among it (the owner, 27 December).
+        expect(html).toContain('href="/dashboard/tasks?view=my&amp;status=DUE_WEEK_OR_LATE"')
+        expect(html).toContain('href="/dashboard/obligations?status=DUE_WEEK_OR_LATE"')
+        // With none of theirs overdue, what's due in the week alone.
+        state.mine = { late: [], week: [{ ...LATE(1)[0], status: "PENDING" }] }
+        expect(await home(at("TEAM_LEADER"))).toContain('href="/dashboard/tasks?view=my&amp;status=DUE_WEEK"')
     })
 
     it("isn't there with none of their own", async () => {
