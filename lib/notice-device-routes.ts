@@ -2,7 +2,6 @@ import type { Session } from "next-auth"
 import { ApiResponse } from "@/lib/api-response"
 import { CLIENT_AREA, isClientAccount } from "@/lib/client-session"
 import { sessionCompanyName } from "@/lib/company-name"
-import { titled } from "@/lib/device-notice"
 import { deviceSession } from "@/lib/device-session"
 import { requestLocale } from "@/lib/locale"
 import { NoticeDeviceService } from "@/lib/services/notice-device.service"
@@ -55,13 +54,14 @@ export async function removeDevice(_req: Request, session: Session, _json: unkno
     return ApiResponse.success({ id })
 }
 
-/** Sends one now, as theirs come. */
+/** Sends one now, under the name theirs come under. */
 export async function testDevice(req: Request, session: Session, _json: unknown, { params }: OfOne) {
     const { id } = await params
     const language = requestLocale(req) === "ar" ? "ar" : "en"
     const client = isClientAccount(session.user)
     const outcome = await NoticeDeviceService.test(session.user, id, {
-        ...titled((language === "ar" ? ar : en).device_notices_test_body, client ? sessionCompanyName(language, session.user) : null),
+        title: (client && sessionCompanyName(language, session.user)) || "Nizmo",
+        body: (language === "ar" ? ar : en).device_notices_test_body,
         language,
         page: client ? `${CLIENT_AREA}/notification-preferences` : "/dashboard/notification-settings",
     })

@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-27",
+        prs: [632],
+        en: "A notification on a device has Nizmo's name as its title again, with the news whole below it, the company report's two numbers included. With the news as the title, an iPhone cut it short, and the texts shortened for that are back as they were. Clients' still come under the company's name. No migration, and no new permission.",
+        ar: "عاد اسم Nizmo عنوانًا للتنبيه على الأجهزة، والخبر كامل أسفله، ومعه رقما تقرير الشركة. فعندما كان الخبر هو العنوان، كان iPhone يعرض جزءًا منه فقط. وعادت النصوص التي اختُصرت لذلك كما كانت. وتظل تنبيهات العملاء باسم الشركة. دون ترحيل لقاعدة البيانات، ودون صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-27",
         prs: [631],
         en: "The check-in app can open PDFs and download files, from its next build on. A PDF opens in the phone's PDF app on Android and in iOS's own viewer on iPhone, and a download asks where to save the file. Neither phone is asked for a new permission. The file is fetched with the person's session, as on the website, and builds from before this work as they did. No migration and no new permission.",
         ar: "أصبح بإمكان تطبيق الحضور فتح ملفات PDF وتحميل الملفات، بدءًا من إصداره القادم. يُفتح ملف PDF في تطبيق ملفات PDF على هاتف Android، وفي عارض iOS نفسه على iPhone، ويسأل التحميل عن مكان حفظ الملف. ولا يطلب أي من الهاتفين إذنًا جديدًا. ويُحضَر الملف بجلسة الشخص نفسها كما في الموقع، وتعمل الإصدارات السابقة كما كانت. دون ترحيل لقاعدة البيانات أو صلاحية جديدة.",
