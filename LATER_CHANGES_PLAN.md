@@ -7877,3 +7877,8 @@ then the portal's letters, alerts and bell notifications. What was decided is in
   run's problems and an alert when the tax portal refuses a password.
 - **2026-12-27:** §7.79's PR 1 (#623) brought up to date with main, now that
   #615 is merged, for Codex to review. It was §7.75 until main took that number.
+- **2026-12-27:** §7.79's PR 2 (#624) brought up to date with main. Two things
+  put right before its review: a phone's lock screen says the tax server is
+  quiet, not a fingerprint terminal; and a server revoked while one of its
+  requests is being saved keeps nothing of it, so no password alert is left
+  that no one can clear.
