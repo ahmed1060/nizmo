@@ -88,7 +88,7 @@ describe.skipIf(!ADMIN_URL)("what the tax server sends, in Postgres", () => {
     beforeEach(async () => {
         mail.sent.length = 0
         await db.query(`DELETE FROM "Client"; DELETE FROM "TaxServerClient"; DELETE FROM "TaxServer"; DELETE FROM "Notification"; DELETE FROM "RateLimit"; DELETE FROM "AuditLog";
-            UPDATE "Company" SET "taxClaimsSource" = 'OFFICE_SERVER', "taxServerSetupByCompany" = false, "taxUpdateEmails" = false;
+            UPDATE "Company" SET "taxClaimsSource" = 'OFFICE_SERVER', "taxServerSetupByCompany" = false, "taxUpdateEmails" = false, "isBanned" = false;
             INSERT INTO "Client"(id, "companyId", name, "ownerName", "mobileNumber", "locationName", "taxNumber", "taxNumberKey", "archivedAt", "updatedAt") VALUES
              ('k1', 'c1', 'Delta', 'Omar', '0100', 'Cairo', '00100-200-300', '100200300', NULL, now()),
              ('k2', 'c1', 'Nile', 'Omar', '0100', 'Cairo', NULL, NULL, NULL, now()),
@@ -335,6 +335,34 @@ describe.skipIf(!ADMIN_URL)("what the tax server sends, in Postgres", () => {
             expect(await told("TAX_SERVER")).toEqual([])
             await alerts.check()
             expect(await told("TAX_SERVER")).toEqual([])
+        })
+    })
+
+    describe("what an alert was about is gone", () => {
+        const refused = async () => {
+            await db.query(`UPDATE "TaxServer" SET "lastHeardAt" = now() - interval '4 days'`)
+            await post("runs", { runId: "r1", failed: [{ taxNumber: "100200300", name: "Delta", error: "PASSWORD_REFUSED" }] })
+            await db.query(`UPDATE "TaxServer" SET "lastHeardAt" = now() - interval '4 days'`)
+            await alerts.check()
+            expect([await told("TAX_SERVER"), (await told("TAX_PASSWORD")).includes("s1")]).toEqual([["s1"], true])
+        }
+
+        it("clears the Super Admin's alerts of a deleted company at the next daily check", async () => {
+            await refused()
+            // What a deleted company takes with it, and its Super Admin's notifications don't go with.
+            await db.query(`DELETE FROM "TaxServer"; DELETE FROM "Client" WHERE id = 'k1'; DELETE FROM "Notification" WHERE "userId" IS NOT NULL`)
+            await alerts.check()
+            expect([await told("TAX_SERVER"), await told("TAX_PASSWORD")]).toEqual([[], []])
+        })
+
+        it("clears a refused password of a company that is banned, and raises it again once the portal refuses it after", async () => {
+            await refused()
+            await db.query(`UPDATE "Company" SET "isBanned" = true WHERE id = 'c1'`)
+            await alerts.check()
+            expect([await told("TAX_SERVER"), await told("TAX_PASSWORD")]).toEqual([[], []])
+            await db.query(`UPDATE "Company" SET "isBanned" = false WHERE id = 'c1'`)
+            await post("runs", { runId: "r2", failed: [{ taxNumber: "100200300", name: "Delta", error: "PASSWORD_REFUSED" }] })
+            expect(await told("TAX_PASSWORD")).toEqual(["a1", "a2", "s1"])
         })
     })
 

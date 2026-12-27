@@ -60,6 +60,14 @@ const over = (tx: Tx, type: string, relatedId: Prisma.StringNullableFilter) =>
 
 const clientHref = (clientId: string) => `/dashboard/clients/${clientId}`
 
+/** What says whether a company's claims are to come from its server. */
+const EXPECTING = {
+    isBanned: true, taxClaimsSource: true,
+    package: { select: { hasCompanyManagement: true, hasHR: true, hasAttendanceTerminals: true, hasAttendanceMobile: true, hasClientPortal: true } },
+} satisfies Prisma.CompanySelect
+const expects = (company: Prisma.CompanyGetPayload<{ select: typeof EXPECTING }>) =>
+    !company.isBanned && company.taxClaimsSource === "OFFICE_SERVER" && hasModule(resolveBundles(company.package), "TAX_POSITION")
+
 export class TaxServerAlerts {
     // --- a refused password ----------------------------------------------------
 
@@ -115,18 +123,12 @@ export class TaxServerAlerts {
             where: { OR: [{ alertedAt: { not: null } }, { status: "ACTIVE", lastHeardAt: { lte: cutoff } }] },
             select: {
                 id: true, name: true, status: true, lastHeardAt: true, alertedAt: true,
-                company: {
-                    select: {
-                        id: true, name: true, timezone: true, isBanned: true, taxClaimsSource: true, taxServerSetupByCompany: true,
-                        package: { select: { hasCompanyManagement: true, hasHR: true, hasAttendanceTerminals: true, hasAttendanceMobile: true, hasClientPortal: true } },
-                    },
-                },
+                company: { select: { id: true, name: true, timezone: true, taxServerSetupByCompany: true, ...EXPECTING } },
             },
         })
         let raised = 0
         for (const { company, ...server } of servers) {
-            const expected = server.status === "ACTIVE" && !company.isBanned && company.taxClaimsSource === "OFFICE_SERVER" && hasModule(resolveBundles(company.package), "TAX_POSITION")
-            if (!expected || !server.lastHeardAt || server.lastHeardAt > cutoff) {
+            if (server.status !== "ACTIVE" || !expects(company) || !server.lastHeardAt || server.lastHeardAt > cutoff) {
                 if (server.alertedAt) await prisma.$transaction(tx => TaxServerAlerts.heard(tx, server.id))
                 continue
             }
@@ -144,7 +146,27 @@ export class TaxServerAlerts {
                 raised += 1
             })
         }
+        await TaxServerAlerts.clearOrphans()
         return { silent: raised }
+    }
+
+    /**
+     * Alerts about a server that no longer exists, or a client that doesn't,
+     * or whose company expects nothing of a server now. A deleted company's
+     * own people went with it; the Super Admin's would stay pinned for good.
+     */
+    private static async clearOrphans() {
+        const open = await prisma.notification.findMany({
+            where: { type: { in: [TAX_SERVER_ALERT, TAX_PASSWORD_ALERT] }, priority: "CRITICAL", read: false }, select: { id: true, type: true, relatedId: true },
+        })
+        if (!open.length) return
+        const subject = (n: { relatedId: string | null }) => /(?:highlight=|\/clients\/)([^&/?]+)$/.exec(n.relatedId ?? "")?.[1] ?? ""
+        const about = (type: string) => [...new Set(open.filter(n => n.type === type).map(subject))]
+        const servers = await prisma.taxServer.findMany({ where: { id: { in: about(TAX_SERVER_ALERT) } }, select: { id: true } })
+        const clients = await prisma.client.findMany({ where: { id: { in: about(TAX_PASSWORD_ALERT) }, archivedAt: null }, select: { id: true, company: { select: EXPECTING } } })
+        const stand = new Set([...servers, ...clients.filter(client => expects(client.company))].map(one => one.id))
+        const orphans = open.filter(n => !stand.has(subject(n)))
+        if (orphans.length) await prisma.notification.updateMany({ where: { id: { in: orphans.map(n => n.id) } }, data: { read: true } })
     }
 
     // --- clients not matched ---------------------------------------------------
