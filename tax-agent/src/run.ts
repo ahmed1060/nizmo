@@ -23,6 +23,8 @@ export type Reader = { read(login: Login): Promise<ClientRead>; close(): Promise
 const MOST_TRIES = 2
 /** A client the agent never lives to finish is left for the next run, not signed in to all day. */
 const MOST_BEGUN = 3
+/** Nizmo failing on one client: twice in one go, and again half an hour later. Then it's the client, and the run ends without it. */
+const MOST_FAULTS = 4
 
 type Run = {
     vault: Vault; api: NizmoApi; reader: Reader; log: Logger; saved: SavedRun; signal?: AbortSignal
@@ -141,6 +143,8 @@ async function sendAll({ vault, api, log, saved, signal }: Run, clients: Client[
     /** The clients being sent: how many parts are still to be answered for, and what Nizmo or the portal left out. */
     const open = new Map<string, { parts: number; matched: boolean; refused: string[]; missing: string[] }>()
     const tried = new Set<string>()
+    /** Kept to be sent again later: Nizmo may only be down for a moment, and they're read already. */
+    const left: string[] = []
     let parts: SentPart[] = []
 
     const failed = (): Failed[] => {
@@ -163,10 +167,16 @@ async function sendAll({ vault, api, log, saved, signal }: Run, clients: Client[
         if (!client) return
         if ("error" in reply) {
             drop(taxNumber)
-            if (reply.error === "SERVER_ERROR" && !tried.has(taxNumber)) {
-                tried.add(taxNumber)
-                waiting.push(taxNumber)
-                return
+            const entry = saved.get(taxNumber)
+            if (reply.error === "SERVER_ERROR" && isRead(entry)) {
+                const faults = (entry.faults ?? 0) + 1
+                if (faults < MOST_FAULTS) {
+                    saved.put({ ...entry, faults })
+                    if (tried.has(taxNumber)) left.push(taxNumber)
+                    else waiting.push(taxNumber)
+                    tried.add(taxNumber)
+                    return
+                }
             }
             // Something in this client's alone.
             log.warn(`${taxNumber}: Nizmo didn't take it (${reply.error}).`)
@@ -202,7 +212,7 @@ async function sendAll({ vault, api, log, saved, signal }: Run, clients: Client[
         let size = 0
         const over = parts.findIndex((part, at) => at >= MOST_CLIENTS || ((size += bytes(part) + 1) > ROOM && at > 0))
         const batch = over < 0 ? parts : parts.slice(0, over)
-        const names = over < 0 && !waiting.length ? failed() : null
+        const names = over < 0 && !waiting.length && !left.length ? failed() : null
         const last = names && names.length <= MOST_FAILED && size + bytes(names) < PROGRAM_BODY_LIMIT - 1024
         const reply = await api.clients(saved.runId, batch, last ? names : undefined)
         if (!reply.clients.length) throw new Error("Nizmo took none of the clients.")
@@ -210,6 +220,7 @@ async function sendAll({ vault, api, log, saved, signal }: Run, clients: Client[
         reply.clients.forEach((one, at) => { if (batch[at]) answered(batch[at], one) })
         ended = reply.ended
     }
+    if (left.length) throw new Error(`Nizmo failed on ${left.length} of the clients. The others were sent.`)
     if (!ended) await api.end(saved.runId, failed())
     const entries = clients.map(client => saved.get(client.taxNumber)).filter(isSent)
     const whole = entries.filter(entry => !entry.unfinished).length

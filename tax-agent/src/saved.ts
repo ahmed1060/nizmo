@@ -15,7 +15,7 @@ import { cairoDay, type PortalError, type Sections } from "./sections"
  */
 
 /** What became of a client: read and waiting to be sent; not read, after so many tries; or sent. */
-export type Read = { taxNumber: string; name: string; readOn: string; sections: Sections }
+export type Read = { taxNumber: string; name: string; readOn: string; sections: Sections; /** How many times Nizmo failed on it. */ faults?: number }
 export type Unread = { taxNumber: string; name: string; error: PortalError; tries: number }
 export type Sent = { taxNumber: string; sent: true; unfinished: boolean }
 export type Entry = Read | Unread | Sent

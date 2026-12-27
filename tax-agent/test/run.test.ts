@@ -191,11 +191,21 @@ describe("a run", () => {
         expect(nizmo.sent).toHaveLength(3)
     })
 
-    it("a client Nizmo fails on is sent once more, and leaves the others sent", async () => {
+    it("a client Nizmo fails on is sent once more, then again later as it was read, and leaves the others sent", async () => {
         nizmo.state.faults = ["101", "102", "102"]
-        expect(await run()).toBe("done")
+        expect(await run()).toBe("later")
         expect(nizmo.sent.map(client => client.taxNumber)).toEqual(["103", "101"])
-        expect(nizmo.runs).toHaveLength(1)
+        expect(nizmo.runs).toEqual([])
+        expect(await run()).toBe("done")
+        expect(nizmo.sent.map(client => client.taxNumber)).toEqual(["103", "101", "102"])
+        expect(tried).toEqual(["101", "102", "103"])
+        expect(nizmo.runs[0].failed).toEqual([])
+    })
+
+    it("one it always fails on doesn't keep the run from ending", async () => {
+        nizmo.state.faults = Array(9).fill("102")
+        expect(await run()).toBe("later")
+        expect(await run()).toBe("done")
         expect(nizmo.runs[0].failed).toMatchObject([{ taxNumber: "102", error: "NO_ANSWER" }])
         expect(said.lines.at(-1)).toBe("Run: 2 sent, 1 not finished")
     })
