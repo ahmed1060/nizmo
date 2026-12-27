@@ -217,6 +217,25 @@ describe.skipIf(!ADMIN_URL)("missions asked for and decided, in Postgres", () =>
         })
     })
 
+    it("tells whoever may decide one that it waits, and not whoever asked (LATER_CHANGES_PLAN.md §7.78)", async () => {
+        const m = await Missions.ask("c1", "e1", byDays("2026-11-16", "2026-11-18"))
+        expect(await told(m.id)).toEqual([{
+            type: "ATTENDANCE_REQUEST", userId: "a1", messageKey: "notice_att_mission_requested",
+            messageParams: { name: "Ehab One", when: expect.objectContaining({ key: "notice_mission_days" }) },
+        }])
+        // Their team leader too, once deciding missions is theirs for the team.
+        await db.query(`INSERT INTO "RoleGrant"("roleId", permission, scope) SELECT "roleId", 'attendance.approve_missions', 'TEAM' FROM "User" WHERE id = 'l1'`)
+        const other = await Missions.ask("c1", "e1", byDays("2026-11-22", "2026-11-22"))
+        expect((await told(other.id)).map(n => n.userId).sort()).toEqual(["a1", "l1"])
+        // Not theirs, and one's own is nobody's to decide alone.
+        const eman = await Missions.ask("c1", "e2", byDays("2026-11-22", "2026-11-22"))
+        expect((await told(eman.id)).map(n => n.userId)).toEqual(["a1"])
+        await db.query(`DELETE FROM "RoleGrant" WHERE permission = 'attendance.approve_missions' AND scope = 'TEAM'`)
+        const own = await Missions.ask("c1", "a1", byDays("2026-11-16", "2026-11-16"))
+        expect(await told(own.id)).toEqual([])
+        await clear()
+    })
+
     describe("deciding", () => {
         it("is never one's own, and once only", async () => {
             const m = await Missions.ask("c1", "a1", byDays("2026-11-16", "2026-11-16"))
@@ -232,7 +251,7 @@ describe.skipIf(!ADMIN_URL)("missions asked for and decided, in Postgres", () =>
             await Missions.decide(m.id, { approve: false, reason: " Not this week " }, "a1")
             expect(await mission(m.id)).toMatchObject({ status: "REJECTED", reviewedById: "a1", rejectionReason: "Not this week" })
             expect(await audit(m.id)).toEqual(["REJECT_ATTENDANCE_MISSION", "REQUEST_ATTENDANCE_MISSION"])
-            const [notice] = await told(m.id)
+            const [notice] = (await told(m.id)).filter(n => n.userId === "e1")
             expect(notice).toMatchObject({ type: "ATTENDANCE_REQUEST", userId: "e1", messageKey: "notice_att_mission_rejected" })
             expect(notice.messageParams.when).toMatchObject({ key: "notice_mission_days" })
             expect(JSON.stringify(notice.messageParams.reason)).toContain("Not this week")
@@ -243,7 +262,7 @@ describe.skipIf(!ADMIN_URL)("missions asked for and decided, in Postgres", () =>
             const m = await Missions.ask("c1", "e1", { kind: "HOURS", startDate: "2026-11-12", hoursPart: "TO_END", reason: "Bank" })
             await Missions.decide(m.id, { approve: true }, "a1")
             expect(await mission(m.id)).toMatchObject({ status: "APPROVED", reviewedById: "a1", rejectionReason: null })
-            const [notice] = await told(m.id)
+            const [notice] = (await told(m.id)).filter(n => n.userId === "e1")
             expect(notice).toMatchObject({ userId: "e1", messageKey: "notice_att_mission_approved" })
             expect(notice.messageParams.when).toMatchObject({ key: "notice_mission_day" })
             // No scan on a mission by hours: still absent, but read with it.
