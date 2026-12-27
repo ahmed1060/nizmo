@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-27",
+        prs: [623],
+        en: "The office's tax server can be added and connected, on a company's Client portal tab: a one-time code that works for 30 minutes, moving it to another computer, and revoking it. A company has one at a time, and its package needs the client portal. Nothing is sent yet: the program itself comes next. Your switch, The company sets up its own tax server, starts off for every company, and until it's on only you see the section. Three migrations: a client's tax number, the server's table with your switch, and the new permission Set up the tax server, given to the built-in Admin role only. It's high-risk, so adding the server and issuing a code ask for the authenticator code.",
+        ar: "أصبح من الممكن إضافة خادم الضرائب الخاص بالمكتب وتوصيله من تبويب بوابة العملاء في إعدادات الشركة: رمز يُستخدم مرة واحدة ويعمل لمدة ٣٠ دقيقة، ونقله إلى كمبيوتر آخر، وإلغاؤه. لكل شركة خادم واحد في الوقت نفسه، ويلزم أن تتضمن باقتها بوابة العملاء. ولا يُرسَل شيء بعد، فالبرنامج نفسه يأتي لاحقًا. ويبدأ مفتاح «الشركة تُعِدّ خادم الضرائب الخاص بها» متوقفًا لكل الشركات، وإلى أن يُشغَّل لا يرى القسم سوى المسؤول العام. وتُضاف ثلاثة تحديثات لقاعدة البيانات: رقم التسجيل الضريبي للعميل، وجدول الخادم مع المفتاح، وصلاحية «إعداد خادم الضرائب» الجديدة، وهي لدور المسؤول الأساسي فقط. والصلاحية عالية الخطورة، لذلك تتطلب إضافة الخادم وإصدار رمز له رمزَ تطبيق المصادقة.",
+    },
+    {
+        on: "2026-12-27",
         prs: [634],
         en: "Smaller stored files on System health can say why PDFs stay as they are. A second button looks at up to 100 stored PDFs over 300 KB, evenly from the largest to the smallest, in the browser, and gives the files and their size for each reason, such as text with few photos, photos small already, scans packed twice, or a signature. Each PDF counts once, under what most of it is. It changes no file, and what's made smaller stays as it was. No migration and no new permission.",
         ar: "توضح بطاقة تصغير الملفات المخزّنة في صفحة صحة النظام أسباب بقاء ملفات PDF كما هي. يفحص زر ثانٍ في المتصفح ما لا يزيد على ١٠٠ ملف PDF مخزَّن يزيد حجم كل منها على ٣٠٠ كيلوبايت، موزعة من الأكبر إلى الأصغر، ويعرض عدد الملفات وحجمها لكل سبب، مثل النصوص مع صور قليلة، أو الصور الصغيرة بالفعل، أو الصفحات الممسوحة المضغوطة مرتين، أو التوقيع. ويُحسب كل ملف مرة واحدة تحت ما يشغل معظم حجمه. لا يغيّر الفحص أي ملف، ويظل ما يُصغَّر كما كان. دون ترحيل لقاعدة البيانات أو صلاحية جديدة.",

@@ -154,6 +154,15 @@ const CASH_ACCOUNT_PERMISSIONS = (() => {
     return true
 })()
 
+// And Set up the tax server (TAX_SERVER_PLAN.md), to the built-in Admin role
+// only, for the whole company. Its SQL is checked to say so.
+const TAX_SERVER_PERMISSION = (() => {
+    const sql = readFileSync("prisma/migrations/20270416000001_tax_server_permission/migration.sql", "utf8")
+    for (const piece of ["'tax.manage_server', 'COMPANY'", `WHERE r."builtIn" = 'ADMIN'`])
+        if (!sql.includes(piece)) throw new Error(`the tax server grant doesn't name ${piece}`)
+    return { "tax.manage_server": "COMPANY" }
+})()
+
 // And Pick a client's responsible accountant (§7.43), to every role holding
 // Edit clients, at its scope. Its SQL is checked to say so.
 const ACCOUNTANT_PERMISSION = (() => {
@@ -250,7 +259,7 @@ function seeded(): Record<string, Record<string, string>> {
         if (ACCOUNTANT_PERMISSION && edits) grants["clients.pick_accountant"] = edits
         if (CLIENT_FEE_PERMISSION && grants["client_expenses.approve"] === "COMPANY") grants["client_fees.approve"] = "COMPANY"
     }
-    Object.assign(out.ADMIN, CLIENT_STATEMENT_PERMISSIONS)
+    Object.assign(out.ADMIN, CLIENT_STATEMENT_PERMISSIONS, TAX_SERVER_PERMISSION)
     for (const [role, grants] of Object.entries(out)) Object.assign(grants, homeSections(role))
     return out
 }

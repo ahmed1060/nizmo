@@ -72,6 +72,8 @@ describe("permission codes", () => {
         "attendance.approve_missions": 67,
         "tax.view": 68,
         "tax.manage": 69,
+        // Setting the office's tax server up (TAX_SERVER_PLAN.md).
+        "tax.manage_server": 138,
         "client_accounts.view": 86, "client_accounts.invite": 87, "client_accounts.remove": 88,
         "salary_adjustments.add": 89, "salary_adjustments.reverse": 90,
         "settlements.view": 91, "settlements.resend": 92,
@@ -116,7 +118,8 @@ describe("grants in the token", () => {
         // 580 with statement approval and deletion (Client portal round 2).
         // 592 with costs.delete_waiting (LATER_CHANGES_PLAN.md §7.66).
         // 658 with the eleven sections of Home (§7.74).
-        expect(encodeGrants(everything as any).length).toBeLessThanOrEqual(658)
+        // 664 with tax.manage_server (TAX_SERVER_PLAN.md).
+        expect(encodeGrants(everything as any).length).toBeLessThanOrEqual(664)
         expect(encodeGrants({ "employees.view": "COMPANY", "tasks.view": "TEAM" })).toBe("1.3,15.2")
     })
 

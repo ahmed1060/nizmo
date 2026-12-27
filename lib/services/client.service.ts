@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma"
+import type { Prisma } from "@prisma/client"
 import { CreateClientInput, UpdateClientInput } from "../validations/client.schema"
 import { can } from "@/lib/permissions/can"
 import { googleMapsLink } from "@/lib/attendance/geo"
@@ -6,10 +7,32 @@ import { LocationService } from "./location.service"
 import { arabicBeside, arabicMissing } from "@/lib/names"
 import { changesOf } from "@/lib/audit-changes"
 import { learnSpellings } from "./name-spelling.service"
+import { taxNumberKey } from "@/lib/tax-number"
 
 /** What the audit log keeps of a client's details, before and after a change. */
-const shown = (c: { name: string; nameAr: string | null; ownerName: string | null; ownerNameAr: string | null; mobileNumber: string | null; locationName: string | null; locationLink: string | null }) =>
-    ({ name: c.name, nameAr: c.nameAr, ownerName: c.ownerName, ownerNameAr: c.ownerNameAr, mobileNumber: c.mobileNumber, locationName: c.locationName, locationLink: c.locationLink })
+const shown = (c: { name: string; nameAr: string | null; ownerName: string | null; ownerNameAr: string | null; mobileNumber: string | null; taxNumber: string | null; locationName: string | null; locationLink: string | null }) =>
+    ({ name: c.name, nameAr: c.nameAr, ownerName: c.ownerName, ownerNameAr: c.ownerNameAr, mobileNumber: c.mobileNumber, taxNumber: c.taxNumber, locationName: c.locationName, locationLink: c.locationLink })
+
+/** A tax number's two columns: none where it's emptied, nothing where it isn't sent. */
+const taxNumberData = (typed: string | undefined) => typed === undefined ? {} : { taxNumber: typed || null, taxNumberKey: taxNumberKey(typed) }
+
+/** Refused, naming the client that has this tax number already: the tax server's data for it would have two to go to. */
+async function refuseTakenTaxNumber(db: Prisma.TransactionClient, companyId: string, typed: string | undefined, id?: string) {
+    const key = typed ? taxNumberKey(typed) : null
+    if (!key) return
+    const client = await db.client.findFirst({ where: { companyId, taxNumberKey: key, ...(id ? { NOT: { id } } : {}) }, select: { name: true, nameAr: true } })
+    if (client) throw Object.assign(new Error("CLIENT_TAX_NUMBER_TAKEN"), { client })
+}
+
+/** Saves, and where another client was given the same tax number meanwhile, says so as the check before it does. */
+async function savingTaxNumber<T>(save: () => Promise<T>, companyId: string, typed: string | undefined, id?: string): Promise<T> {
+    try {
+        return await save()
+    } catch (error) {
+        if ((error as { code?: string }).code === "P2002") await refuseTakenTaxNumber(prisma, companyId, typed, id)
+        throw error
+    }
+}
 
 export class ClientService {
     static async create(input: CreateClientInput, session: any) {
@@ -17,7 +40,7 @@ export class ClientService {
         const userId = session.user.id
         const userCompanyId = (session.user as any).companyId
 
-        const { name, ownerName, nameAr, ownerNameAr, mobileNumber, hq, companyId } = input
+        const { name, ownerName, nameAr, ownerNameAr, mobileNumber, taxNumber, hq, companyId } = input
 
         let targetCompanyId = userCompanyId
         if (userRole === 'SUPER_ADMIN') {
@@ -32,7 +55,8 @@ export class ClientService {
         // already uses for the identical reason.
         const byUser = userRole === 'SUPER_ADMIN' ? null : userId
         const { AuditLogService } = await import("./audit-log.service")
-        const created = await prisma.$transaction(async tx => {
+        const created = await savingTaxNumber(() => prisma.$transaction(async tx => {
+            await refuseTakenTaxNumber(tx, targetCompanyId!, taxNumber)
             const client = await tx.client.create({
                 data: {
                     name,
@@ -42,6 +66,7 @@ export class ClientService {
                     nameAr: arabicBeside(name, nameAr) ?? null,
                     ownerNameAr: arabicBeside(ownerName, ownerNameAr) ?? null,
                     mobileNumber,
+                    ...taxNumberData(taxNumber),
                     // Its HQ's, which the task form copies into a new task
                     // until step 2 (LocationService.saveHq keeps them so).
                     locationName: hq.name,
@@ -57,10 +82,10 @@ export class ClientService {
                 tx,
                 userId: userRole !== 'SUPER_ADMIN' ? userId : null,
                 superAdminId: userRole === 'SUPER_ADMIN' ? userId : null,
-                details: { name, companyId: targetCompanyId, hq }
+                details: { name, companyId: targetCompanyId, hq, ...(taxNumber ? { taxNumber } : {}) }
             })
             return client
-        })
+        }), targetCompanyId!, taxNumber)
         // What the company saves teaches it (LATER_CHANGES_PLAN.md §3.1, step 3a).
         await learnSpellings(created.companyId, ['client', 'owner'])
         return created
@@ -94,13 +119,15 @@ export class ClientService {
             // Its names in Arabic, or a name itself changed in Arabic.
             nameAr: arabicBeside(fields.name, fields.nameAr, { en: client.name, ar: client.nameAr }),
             ownerNameAr: arabicBeside(fields.ownerName, fields.ownerNameAr, { en: client.ownerName, ar: client.ownerNameAr }),
+            ...taxNumberData(fields.taxNumber),
         }
         const { AuditLogService } = await import("./audit-log.service")
-        const updated = await prisma.$transaction(async tx => {
+        const updated = await savingTaxNumber(() => prisma.$transaction(async tx => {
             // Held and read again, so what it was before is this change's, not one's saved meanwhile.
             await tx.$queryRaw`SELECT id FROM "Client" WHERE id = ${id} FOR NO KEY UPDATE`
             const was = await tx.client.findUnique({ where: { id } })
             if (!was) throw new Error("CLIENT_NOT_FOUND")
+            await refuseTakenTaxNumber(tx, client.companyId, fields.taxNumber, id)
             await tx.client.update({ where: { id }, data: details })
             // Its HQ's details, and its own location fields with them: a
             // change to the HQ it has needs locations.edit (PR 377).
@@ -115,7 +142,7 @@ export class ClientService {
                 details: hq ? { hq } : undefined
             })
             return saved
-        })
+        }), client.companyId, fields.taxNumber, id)
         await learnSpellings(updated.companyId, ['client', 'owner'])
         return updated
     }

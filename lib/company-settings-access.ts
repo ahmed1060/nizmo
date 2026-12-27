@@ -16,7 +16,8 @@ import { hasModule, resolveBundles, type PackageFacts } from "@/lib/features/bun
  *
  * A tab a permission opens, the Client portal's (CLIENT_PORTAL_PLAN.md §7.1,
  * PR 349), shows to whoever holds that permission in the company, wherever
- * it exists, whatever the switch, the ticks and settings.view say.
+ * it exists, whatever the switch, the ticks and settings.view say. Set up the
+ * tax server opens it only where the company sets its own up (TAX_SERVER_PLAN.md).
  *
  * The switch decides whether the company sees settings at all; the permission
  * decides which of its people do. Every settings API asks this, so a hidden
@@ -27,6 +28,8 @@ export type SettingsExposure = {
     id: string
     adminSettingsEnabled: boolean
     adminSettingsTabs: readonly string[]
+    /** Whether its people may set its tax server up (TAX_SERVER_PLAN.md). Left out reads as off. */
+    taxServerSetupByCompany?: boolean
     /** Required, null included: null is grandfathered, and leaving it out must not read as that. */
     package: PackageFacts
 }
@@ -57,7 +60,7 @@ export function visibleSettingsTabs(actor: Actor, company: SettingsExposure): Co
     const exposed: string[] = can(actor, "settings.view", { companyId: company.id }) ? exposedTabs(company) : []
     // In the tabs' order: the ones the Super Admin shows, and the ones a permission held opens.
     return (COMPANY_SETTINGS_TABS as readonly CompanySettingsTab[])
-        .filter(t => exposed.includes(t.key) || (!!t.permission && existsFor(company, t.key) && can(actor, t.permission, { companyId: company.id })))
+        .filter(t => exposed.includes(t.key) || (existsFor(company, t.key) && (t.permissions ?? []).some(p => (!p.where || company[p.where] === true) && can(actor, p.permission, { companyId: company.id }))))
         .map(t => t.key as CompanySettingsTabKey)
 }
 

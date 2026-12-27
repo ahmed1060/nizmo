@@ -32,6 +32,8 @@ type Client = {
     ownerName: string
     ownerNameAr?: string | null
     mobileNumber: string
+    /** Its number on the tax portal, where it's known. */
+    taxNumber?: string | null
     locationName: string
     locationLink: string | null
     /** Its HQ, if it has one yet. */
@@ -191,6 +193,7 @@ export default function ClientPage() {
                         { label: t('client_owner_name'), value: <bdi>{ownerName(client, locale)}</bdi> },
                         // A link in a line of text, so it's 44px under a finger on a phone (DESIGN.md §5.2, PR 327).
                         { label: t('client_mobile_number'), value: <a className="ui-text-link" href={`tel:${client.mobileNumber.replace(/[^0-9+]/g, '')}`}><bdi>{client.mobileNumber}</bdi></a> },
+                        ...(client.taxNumber ? [{ label: t('client_tax_number'), value: <bdi dir="ltr">{client.taxNumber}</bdi> }] : []),
                         { label: t('client_hq'), value: hqOf(client) },
                     ]} />
                 </Card>

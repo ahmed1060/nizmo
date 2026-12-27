@@ -33,6 +33,7 @@ import {
     CLIENT_NAME_MAX, OWNER_NAME_MAX, clientMistakeText, clientNameErrors, clientRefusedField, missingNote, readyToSave,
     type ClientNameField, type ClientNames,
 } from '@/lib/client-form'
+import { TAX_NUMBER_MAX, taxNumberKey } from '@/lib/tax-number'
 
 interface Client {
     id: string
@@ -43,6 +44,7 @@ interface Client {
     nameAr: string | null
     ownerNameAr: string | null
     mobileNumber: string
+    taxNumber?: string | null
     locationName: string
     locationLink: string | null
     /** Its HQ, if it has one yet. */
@@ -65,9 +67,9 @@ interface Client {
 }
 
 /** Its name and its owner's, each in English and in Arabic (PR 406), and its phone number. */
-type ClientFormState = ClientNames & { mobileNumber: string }
+type ClientFormState = ClientNames & { mobileNumber: string; taxNumber: string }
 
-const emptyForm: ClientFormState = { name: { en: '', ar: '' }, owner: { en: '', ar: '' }, mobileNumber: '' }
+const emptyForm: ClientFormState = { name: { en: '', ar: '' }, owner: { en: '', ar: '' }, mobileNumber: '', taxNumber: '' }
 const LIMIT = 20
 
 /**
@@ -416,11 +418,13 @@ function ClientForm({ title, client, pickCompany = false, companyId, onClose, on
     const formRef = useRef<HTMLFormElement>(null)
     // Its names as they're kept: one saved before in Arabic only is its Arabic, its English to come (PR 406).
     const [form, setForm] = useState<ClientFormState>(client
-        ? { name: savedName(client.name, client.nameAr), owner: savedName(client.ownerName, client.ownerNameAr), mobileNumber: client.mobileNumber }
+        ? { name: savedName(client.name, client.nameAr), owner: savedName(client.ownerName, client.ownerNameAr), mobileNumber: client.mobileNumber, taxNumber: client.taxNumber ?? '' }
         : emptyForm)
     // Which name was saved in one language only, said at the top until it's saved in both (DESIGN.md §5.3).
     const [note] = useState(() => (client ? missingNote(client) : null))
     const [nameErrors, setNameErrors] = useState<Partial<Record<ClientNameField, TranslationKey>>>({})
+    // What's wrong with its tax number, said under it.
+    const [taxError, setTaxError] = useState<string>()
     const said = (field: ClientNameField) => { const key = nameErrors[field]; return key && clientMistakeText(t, locale, field, key) }
     const [opened] = useState<PlaceDraft>(() => (client ? hqDraft(client) : emptyPlace))
     const [hq, setHq] = useState<PlaceDraft>(opened)
@@ -448,7 +452,9 @@ function ClientForm({ title, client, pickCompany = false, companyId, onClose, on
         // Each name in both languages, a new client's and an edited one's, as its note says (PR 406).
         const wrong = clientNameErrors(form)
         setNameErrors(wrong)
-        if ((sendsHq && !place) || Object.keys(wrong).length > 0) {
+        const badTax = !!form.taxNumber.trim() && taxNumberKey(form.taxNumber) === null
+        setTaxError(badTax ? t('client_tax_number_wrong') : undefined)
+        if ((sendsHq && !place) || Object.keys(wrong).length > 0 || badTax) {
             // To the first field that needs fixing, once it's marked.
             requestAnimationFrame(() => formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus())
             return
@@ -458,7 +464,7 @@ function ClientForm({ title, client, pickCompany = false, companyId, onClose, on
             const details = {
                 name: form.name.en, nameAr: form.name.ar, ownerName: form.owner.en, ownerNameAr: form.owner.ar,
                 // Its HQ's name and pin, never a radius: one it has is kept (§7.22).
-                mobileNumber: form.mobileNumber, ...(place ? { hq: { name: place.name, latitude: place.latitude, longitude: place.longitude } } : {}),
+                mobileNumber: form.mobileNumber, taxNumber: form.taxNumber, ...(place ? { hq: { name: place.name, latitude: place.latitude, longitude: place.longitude } } : {}),
             }
             const res = await fetch('/api/clients', {
                 method: client ? 'PUT' : 'POST',
@@ -476,6 +482,12 @@ function ClientForm({ title, client, pickCompany = false, companyId, onClose, on
                     requestAnimationFrame(() => formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus())
                     return
                 }
+                // Another client's tax number: which one's, under the field.
+                if (body.code === 'CLIENT_TAX_NUMBER_TAKEN') {
+                    setTaxError(t('client_tax_number_taken').replace('{client}', clientName(body.client, locale)))
+                    requestAnimationFrame(() => formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus())
+                    return
+                }
                 showToast(body.error || t('error_generic'), 'error')
                 return
             }
@@ -488,6 +500,7 @@ function ClientForm({ title, client, pickCompany = false, companyId, onClose, on
     }
 
     const setPhone = (e: React.ChangeEvent<HTMLInputElement>) => setForm(f => ({ ...f, mobileNumber: e.target.value }))
+    const setTaxNumber = (e: React.ChangeEvent<HTMLInputElement>) => { setForm(f => ({ ...f, taxNumber: e.target.value })); setTaxError(undefined) }
     /** A name changed: the mistakes said under the fields it changed go. */
     const setName = (which: 'name' | 'owner', field: 'name' | 'ownerName') => (next: ClientNames['name']) => {
         const before = form[which]
@@ -533,6 +546,7 @@ function ClientForm({ title, client, pickCompany = false, companyId, onClose, on
                     errors={{ en: said('ownerName'), ar: said('ownerNameAr') }} />
                 {/* A phone number reads left to right in either language (DESIGN.md §3.3). */}
                 <Field label={t('client_mobile_number')}>{p => <TextInput {...p} name="mobileNumber" type="tel" autoComplete="off" dir="ltr" value={form.mobileNumber} onChange={setPhone} disabled={saving} />}</Field>
+                <Field label={t('client_tax_number')} hint={t('client_tax_number_hint')} error={taxError}>{p => <TextInput {...p} name="taxNumber" inputMode="numeric" maxLength={TAX_NUMBER_MAX} autoComplete="off" dir="ltr" value={form.taxNumber} onChange={setTaxNumber} disabled={saving} />}</Field>
                 <PlaceFields
                     draft={hq}
                     onChange={d => { setHq(d); if (tried) setHqErrors(readPlace(d).errors) }}

@@ -1,10 +1,7 @@
-import { NextResponse } from "next/server"
-import { knownRefusal } from "@/lib/api-errors"
+import type { NextResponse } from "next/server"
 import { RateLimiter, getClientIp } from "@/lib/api-utils"
-import { AuditLogService } from "@/lib/services/audit-log.service"
-import { SystemSettingsService } from "@/lib/services/system-settings.service"
+import { programFailed, readProgramBody, refuse, underMaintenance } from "@/lib/program-api"
 import { AttendanceAgentService, type AuthenticatedAgent } from "@/lib/services/attendance-agent.service"
-import { isNextInternalError } from "@/lib/next-internal-error"
 import { bearerToken } from "./agent-credentials"
 
 /**
@@ -12,55 +9,17 @@ import { bearerToken } from "./agent-credentials"
  * There is no session here — an agent is a program on an office PC — so
  * this stands in for withStandardHandler: the token, not a cookie, says who
  * is calling, and the company comes from the token alone.
- *
- * Answers are JSON with a stable `code` beside the message, since the
- * reader is a program deciding whether to retry, re-enrol or give up.
+ * How it reads and answers is every program's (lib/program-api.ts).
  */
-
-/** The largest body an agent may send: a batch of punches is a few hundred kilobytes. */
-export const AGENT_BODY_LIMIT = 2 * 1024 * 1024
 
 /** Generous for a well-behaved agent (one batch or heartbeat every few seconds), tight for a loop. */
 const PER_MINUTE = 120
 
-const refuse = (status: number, code: string, error: string) => NextResponse.json({ success: false, code, error }, { status })
+const TOO_LARGE = "The request is too large. Send fewer punches at once."
+const readBody = (req: Request) => readProgramBody(req, TOO_LARGE)
+const failed = (req: Request, error: unknown, agentId: string | null) => programFailed(req, error, "Agent", { agentId })
 
-/** The body as JSON, refused if too large or not an object. */
-async function readBody(req: Request): Promise<{ body: Record<string, unknown> } | { refused: NextResponse }> {
-    const declared = Number(req.headers.get("content-length") ?? 0)
-    if (declared > AGENT_BODY_LIMIT) return { refused: refuse(413, "BODY_TOO_LARGE", "The request is too large. Send fewer punches at once.") }
-    const text = await req.text().catch(() => "")
-    if (text.length > AGENT_BODY_LIMIT) return { refused: refuse(413, "BODY_TOO_LARGE", "The request is too large. Send fewer punches at once.") }
-    if (!text.trim()) return { body: {} }
-    try {
-        const body = JSON.parse(text)
-        if (body === null || typeof body !== "object" || Array.isArray(body)) return { refused: refuse(400, "INVALID_BODY", "The request body must be a JSON object.") }
-        return { body }
-    } catch {
-        return { refused: refuse(400, "INVALID_BODY", "The request body isn't valid JSON.") }
-    }
-}
-
-async function failed(req: Request, error: unknown, agentId: string | null) {
-    if (isNextInternalError(error)) throw error
-    const refusal = knownRefusal(error)
-    if (refusal) return refuse(refusal.status, (error as Error).message, refusal.message)
-    console.error("Agent API error:", error)
-    const ref = await AuditLogService.logSystemError({ error, route: new URL(req.url).pathname, method: req.method, extra: { agentId } })
-    return refuse(500, "SERVER_ERROR", AuditLogService.friendlyErrorMessage(ref))
-}
-
-/**
- * Maintenance mode holds agents too (review on #17). It is on while a Super
- * Admin works on the data, a backup's restore among them, and a punch stored
- * then could be lost to the restore or change what is being restored. Read
- * live, as the agent has no session to carry it, and checked before the
- * token, whose first use is itself a write. The agent keeps its punches and
- * tries again next round, as it does for any 5xx.
- */
-async function underMaintenance() {
-    return (await SystemSettingsService.get()).maintenanceMode
-}
+// The agent keeps its punches and tries again next round, as it does for any 5xx.
 const MAINTENANCE = () => refuse(503, "MAINTENANCE", "The system is under maintenance. The agent keeps its punches and sends them once it is over.")
 
 const REFUSED = {

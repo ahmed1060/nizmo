@@ -6194,6 +6194,24 @@ a device. They waited until somebody opened the Requests page.
 
 No migration.
 
+### 7.79 The office's tax server (Under way, #623 to #627 built, waiting for Codex)
+
+Clients' claims come into Nizmo by themselves from the Tax Authority's portal,
+then the portal's letters, alerts and bell notifications. What was decided is in
+`TAX_SERVER_PLAN.md`, and how it's built, in five pull requests, in
+`TAX_SERVER_BUILD_PLAN.md`.
+
+- **PR 1, the connection and the tax number (#623):** a client has an optional tax
+  number, one client's in a company whatever its zeros and dashes. The Client
+  portal tab has a Tax server card: add it, its one-time code, move it to
+  another computer, revoke it. One at a time in a company. A new high-risk
+  permission, Set up the tax server, for the built-in Admin, opens it only
+  where the Super Admin lets the company set its own up. Nothing is sent yet:
+  the program and what it sends come in PRs 2 and 3.
+- Three migrations, `20270415000000_client_tax_number`,
+  `20270416000000_tax_server` and `20270416000001_tax_server_permission`: they
+  only add, and wait for the owner's own yes.
+
 ## Not here
 
 - The client portal's later ideas stay in `CLIENT_PORTAL_PLAN.md` §13.
@@ -7854,3 +7872,8 @@ No migration.
   saying why, so PR 7 (#634) counts the reasons on some of them, with no
   migration.
 - **2026-12-27:** §7.76's PR 6 (#632) and §7.78 (#633) merged.
+- **2026-12-25:** §7.79's PR 1 built on #615: a client's tax number, and the
+  office's tax server added and connected on the Client portal tab. Its three
+  migrations only add, and wait for the owner's own yes.
+- **2026-12-27:** §7.79's PR 1 (#623) brought up to date with main, now that
+  #615 is merged, for Codex to review. It was §7.75 until main took that number.

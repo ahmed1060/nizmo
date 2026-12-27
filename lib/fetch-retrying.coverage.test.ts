@@ -23,6 +23,7 @@ const ALLOWED: { file: string; mark: string; why: string }[] = [
     { file: "app/(dashboard)/dashboard/attendance/send.ts", mark: "fetch(url, init)", why: "writes only" },
     { file: "components/AttendanceLocationsPanel.tsx", mark: "...init", why: "writes only" },
     { file: "components/AttendanceTerminalsPanel.tsx", mark: "...init", why: "writes only" },
+    { file: "components/tax-server/TaxServerCard.tsx", mark: "...init", why: "writes only" },
     // Sending a change to the session (LATER_CHANGES_PLAN.md §7.23): it posts
     // the change, and reads the form's token for it first; a failure says so,
     // and the button is pressed again.

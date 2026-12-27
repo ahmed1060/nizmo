@@ -65,6 +65,7 @@ const RISK_KEYS: Record<string, TranslationKey> = {
     "Moves money": "risk_moves_money",
     "Cannot be undone": "risk_cannot_be_undone",
     "Affects pay": "risk_affects_pay",
+    "Changes what clients see": "risk_changes_what_clients_see",
     "Lets outsiders in": "risk_lets_outsiders_in",
 }
 /** The label for why a permission is high-risk, or null. */

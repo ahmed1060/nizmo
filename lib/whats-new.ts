@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-27",
+        en: "A client can have a tax number. It's optional, it's in the form that adds or edits a client and on the client's page, and no two of your clients can have the same one.",
+        ar: "يمكن إضافة رقم التسجيل الضريبي للعميل. الرقم اختياري، ويظهر في نموذج إضافة العميل وتعديله وفي صفحته، ولا يمكن أن يتكرر الرقم نفسه لدى عميلين.",
+    },
+    {
+        on: "2026-12-27",
         en: "Whoever decides permission hours, missions or missing punches now gets a notification as soon as someone asks for one or reports one. It opens the request, ready to decide.",
         ar: "يصل الآن تنبيه إلى من يبتّ في طلبات الإذن أو المأموريات أو البصمات الناقصة فور تقديم الطلب أو الإبلاغ. ويفتح التنبيه الطلب نفسه للبت فيه.",
     },

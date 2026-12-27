@@ -40,13 +40,13 @@ export function normaliseEnrolmentCode(typed: string): string | null {
     return `${bare.slice(0, 4)}-${bare.slice(4)}`
 }
 
-/** 256 random bits, prefixed so a leaked one is recognisable for what it is. */
-export function newAgentToken(): string {
-    return TOKEN_PREFIX + randomBytes(32).toString("base64url")
+/** 256 random bits, prefixed so a leaked one is recognisable for what it is: an agent's, or another program's by its own `prefix`. */
+export function newAgentToken(prefix = TOKEN_PREFIX): string {
+    return prefix + randomBytes(32).toString("base64url")
 }
 
-/** The token from an `Authorization: Bearer …` header, or null. */
-export function bearerToken(header: string | null): string | null {
+/** The token from an `Authorization: Bearer …` header, or null: one of another program's, by its prefix, is none here. */
+export function bearerToken(header: string | null, prefix = TOKEN_PREFIX): string | null {
     const m = /^Bearer\s+(\S+)$/i.exec(header ?? "")
-    return m && m[1].startsWith(TOKEN_PREFIX) ? m[1] : null
+    return m && m[1].startsWith(prefix) ? m[1] : null
 }
