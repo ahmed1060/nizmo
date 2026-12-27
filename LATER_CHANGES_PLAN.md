@@ -5946,7 +5946,7 @@ favicon of 16 and 32 pixels and an SVG, neither of which a home screen takes.
 An icon already on a phone stays as it was until it's removed and added again.
 No migration.
 
-### 7.76 Notifications on people's devices (Done, #607, #609, #611, #612 and #629 merged on 26 December)
+### 7.76 Notifications on people's devices (Done, #607, #609, #611, #612 and #629 merged on 26 December; #632, which takes #629 back, built)
 
 Asked for by the owner on a call on 24 December: what the bell says should
 also reach a phone or a computer with the site closed, through the browser's
@@ -5993,7 +5993,8 @@ attendance; this uses the same outbox for the rest, on any browser.
 | 2 | Sending to staff's and clients' browsers from the existing job, and its place on System Health | None | Done, #609 (26 December) |
 | 3 | Turning it on from the bell, the settings page, the company's switch, and the privacy page | None | Done, #611 (26 December) |
 | 4 | The same for clients, in the portal | None | Done, #612 (26 December) |
-| 5 | The news itself as the title, in place of Nizmo's name | None | Done, #629 (26 December) |
+| 5 | The news itself as the title, in place of Nizmo's name | None | Done, #629 (26 December), taken back by #632 |
+| 6 | The person's company's name as the title, with the news whole below | None | #632, built (27 December) |
 
 **Built, PR 1:**
 
@@ -6055,6 +6056,20 @@ reached an iPhone and a laptop):
 - A phone or a Mac shows one line of a title, about 40 characters, so the
   texts that were longer are shorter or in two sentences. A test holds them to
   it.
+
+**Built, PR 6** (asked for by the owner on 27 December, once they had tried PR 5
+on their iPhone):
+
+- A title's one line cut the news short there. So the news is whole below the
+  title again, as before PR 5.
+- The title is the person's company's name, in their language, or in the one it
+  has. A Super Admin has no company, so theirs is Nizmo. An iPhone's own "from
+  Nizmo" stays under it.
+- The texts PR 5 had shortened are back as they were, and nothing holds them to
+  a title's length.
+- A company report's notice (§7.73) reads the same way: its report and its two
+  numbers, all below the company's name.
+- A client's are as they were, under their company's name.
 
 ### 7.77 Attachments: who opens them, a window of their own, and smaller files (Decided, confirmed on 24 December, under way)
 
@@ -7791,3 +7806,7 @@ for theirs too.
   no problem. The check-in app was built for both phones, with the camera's
   button. The owner then asked for PDFs and downloads inside the app, built as
   PR 6 (#631), with no migration.
+- **2026-12-27:** §7.76's PR 6 (#632) takes back its PR 5 (#629), on the owner's
+  word: on their iPhone the news was cut short as a title. The title is now the
+  person's company's name, or Nizmo for a Super Admin, with the news whole
+  below. No migration.

@@ -27,8 +27,8 @@ export type Recipient = Account & {
     id: string
     language: "ar" | "en"
     timeZone: string
-    /** Over the text for a client's people: the company's name, as their emails have it. Null for anybody else, whose news is the title itself. */
-    title: string | null
+    /** Over the text: their company's name in their language, a client's people included, or Nizmo for a Super Admin, who has no company. */
+    title: string
     choices: DeviceChoices
     /** Whether any may be sent at all: their account, their company and its switch, and maintenance. */
     open: boolean
@@ -39,6 +39,7 @@ export type SystemState = { maintenanceMode: boolean; defaultTimezone: string | 
 const languageOf = (kept: string): "ar" | "en" => (kept === "ar" ? "ar" : "en")
 const choicesOf = (row: DeviceChoices | null): DeviceChoices => row ?? DEFAULT_CHOICES
 const CHOICE = { select: { kindsOff: true, quietOn: true, quietFrom: true, quietTo: true } } as const
+const NO_COMPANY = "Nizmo"
 
 export const DEVICE_USER = {
     id: true, language: true, role: true, status: true, sessionVersion: true, keptSession: true,
@@ -46,7 +47,7 @@ export const DEVICE_USER = {
     checkInPhones: { where: { status: { in: ["ACTIVE", "PENDING"] } }, select: { status: true, platform: true, pushToken: true } },
     company: {
         select: {
-            timezone: true, deviceNoticesOn: true, isBanned: true, createdAt: true, trialPreset: true, trialExtensionDays: true,
+            name: true, nameAr: true, timezone: true, deviceNoticesOn: true, isBanned: true, createdAt: true, trialPreset: true, trialExtensionDays: true,
             package: { select: { hasCompanyManagement: true, hasHR: true, hasAttendanceTerminals: true, hasAttendanceMobile: true, hasClientPortal: true } },
             payments: { where: { status: "PAID" }, orderBy: { endDate: "desc" }, take: 1, select: { endDate: true, graceExtensionHours: true } },
         },
@@ -56,9 +57,11 @@ export type DeviceUser = Prisma.UserGetPayload<{ select: typeof DEVICE_USER }>
 
 export function userRecipient(user: DeviceUser, system: SystemState, now: Date): Recipient {
     const subscription = summarizeSubscription(user.company, now)
+    const language = languageOf(user.language)
     return {
         id: user.id, sessionVersion: user.sessionVersion, keptSession: user.keptSession,
-        language: languageOf(user.language), timeZone: resolveTimeZone(user.company?.timezone, system.defaultTimezone), title: null,
+        language, timeZone: resolveTimeZone(user.company?.timezone, system.defaultTimezone),
+        title: user.company ? companyNameIn(language, user.company) : NO_COMPANY,
         choices: choicesOf(user.noticeChoice),
         // A locked company's Admin can still sign in, to renew it, and is
         // told so there; no device of theirs is.
@@ -74,7 +77,7 @@ export type DeviceSuperAdmin = Prisma.SuperAdminGetPayload<{ select: typeof DEVI
 export function superAdminRecipient(admin: DeviceSuperAdmin, system: SystemState): Recipient {
     return {
         id: admin.id, sessionVersion: admin.sessionVersion, keptSession: admin.keptSession,
-        language: languageOf(admin.language), timeZone: resolveTimeZone(null, system.defaultTimezone), title: null,
+        language: languageOf(admin.language), timeZone: resolveTimeZone(null, system.defaultTimezone), title: NO_COMPANY,
         choices: choicesOf(admin.noticeChoice), open: true,
     }
 }
