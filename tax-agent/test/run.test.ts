@@ -98,7 +98,7 @@ describe("a run", () => {
     })
 
     it("stops where Nizmo doesn't know this computer, or takes the Bookmark, and says what to do", async () => {
-        for (const [answer, words] of [[{ status: 401 }, /Pair it again/], [{ status: 409, code: "TAX_FROM_BOOKMARK" }, /Choose Office server/], [{ status: 403, code: "COMPANY_BANNED" }, /refused this computer/]] as const) {
+        for (const [answer, words] of [[{ status: 401 }, /Pair it again/], [{ status: 409, code: "TAX_SERVER_REVOKED" }, /Pair it again/], [{ status: 409, code: "TAX_FROM_BOOKMARK" }, /Choose Office server/], [{ status: 403, code: "COMPANY_BANNED" }, /refused this computer/]] as const) {
             tried = []
             nizmo.state.answers = [answer]
             expect(await run()).toBe("stopped")
