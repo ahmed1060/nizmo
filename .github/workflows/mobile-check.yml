@@ -1,0 +1,78 @@
+name: Mobile app check
+
+# Whether the check-in app (mobile/) still compiles, on a pull request that
+# changes it: CI builds only the website. It has no secrets, signs nothing and
+# keeps no files. The builds to install are "Mobile app" (mobile.yml), run by
+# hand once the change is on main.
+
+on:
+  pull_request:
+    paths:
+      - "mobile/**"
+      - ".github/workflows/mobile-check.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  # Never opened: a build only has to be given one.
+  NIZMO_URL: https://nizmo.example.com
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - run: npm ci
+
+      - run: npx cap sync android
+
+      - name: Build
+        working-directory: mobile/android
+        run: ./gradlew assembleDebug --no-daemon
+
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - run: npm ci
+
+      - run: npx cap sync ios
+
+      - name: Build (unsigned)
+        run: |
+          xcodebuild build \
+            -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" CODE_SIGN_ENTITLEMENTS=""

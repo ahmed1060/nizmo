@@ -6098,8 +6098,7 @@ they noticed that it opens at the storage's own address.
    from before has a number by its place. Files Nizmo sends may be framed by
    its own pages alone, for the browser's PDF viewer. No migration.
    In the check-in app a photo opens in the window as anywhere else, but its web
-   view neither shows a PDF nor downloads a file: that needs the app's own part,
-   in its next build, beside the camera's.
+   view neither shows a PDF nor downloads a file: that's PR 6.
 3. **Photos made smaller (#620)** as they're picked, in every place that
    uploads, and the camera button (`lib/smaller-file.ts`). A photo goes as it
    is where that saves less than a tenth, it's under 300 KB, it's see-through
@@ -6126,9 +6125,23 @@ they noticed that it opens at the storage's own address.
    Each has an audit log entry, and its original stays only in the backups.
    Logos, people's photos and templates are left alone. No migration.
 
+6. **PDFs and downloads in the check-in app (#631)**, on the owner's word (27
+   December). The page fetches the file from Nizmo's own address with the
+   person's session, and hands it to a small plugin of the app's own
+   (`NizmoFiles`, `mobile/README.md`), so no package is added. A PDF opens in the
+   phone's PDF app on Android and in iOS's own viewer on iPhone; a download
+   opens the phone's own screen to pick where to save it, which needs no
+   permission. Until then a file is in the app's private cache. It covers every
+   file Nizmo sends, the exports too, but not printing a statement. Android's
+   own way to draw a PDF inside an app was left out, as it may not show what's
+   typed in a form's fields. A pull request that changes `mobile/`
+   now builds both apps, to see that they compile. The app needs a new build;
+   one from before it works as it did. No migration.
+
 **Outside the code:** once PR 1 was live, the bucket was made private, on the
-owner's own yes (26 December). Running PR 5's tool on the stored files waits for
-theirs too.
+owner's own yes (26 December). Both apps were built after PR 5, with
+the camera's button (27 December). Running PR 5's tool on the stored files waits
+for theirs too.
 
 ## Not here
 
@@ -7774,3 +7787,7 @@ theirs too.
   problem Codex found fixed: a page's photo whose colours the PDF gives by a
   profile would have changed its colours. PR 5 (#622), the last, is next, with
   no migration.
+- **2026-12-27:** §7.77's PR 5 (#622) merged, on the owner's word; Codex found
+  no problem. The check-in app was built for both phones, with the camera's
+  button. The owner then asked for PDFs and downloads inside the app, built as
+  PR 6 (#631), with no migration.
