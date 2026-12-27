@@ -216,14 +216,17 @@ export class Portal {
     // ---------------------------------------------- letters, alerts, the bell
 
     private async sap(context: BrowserContext, page: Page, login: Login): Promise<Omit<Sections, "claims">> {
-        let bell: Raw[] | null = null
+        let bell: { rows: Raw[]; next: string[] } | null = null
         const reading: Promise<void>[] = []
-        const note = (rows: Raw[] | null) => { if (rows) bell = [...(bell ?? []), ...rows] }
+        const note = (got: typeof bell) => { if (got) bell = { rows: [...(bell?.rows ?? []), ...got.rows], next: [...(bell?.next ?? []), ...got.next] } }
         page.on("response", response => {
             const path = new URL(response.url()).pathname
             if (!path.includes("/sap/opu/odata/") || !response.ok()) return
             if (path.endsWith("/$batch")) reading.push(response.text().then(text => note(bellInBatch(response.request().postData() ?? "", text)), () => { /* gone */ }))
-            else if (/notification[^/]*$/i.test(path)) reading.push(response.json().then(body => note(odataList(body)?.rows ?? null), () => { /* gone */ }))
+            else if (/notification[^/]*$/i.test(path)) reading.push(response.json().then(body => {
+                const list = odataList(body)
+                note(list && { rows: list.rows, next: list.next ? [list.next] : [] })
+            }, () => { /* gone */ }))
         })
         let accounts: string[]
         try {
@@ -262,22 +265,34 @@ export class Portal {
                     }
                 }
                 if (!bell) throw new PortalProblem("NO_ANSWER", "The portal's app didn't load the bell.")
-                return bellOf(bell)
+                // The app loads the first part of a long one: the rest is asked for here.
+                const { rows, next } = bell as NonNullable<typeof bell>
+                const rest: Raw[] = []
+                for (const url of new Set(next)) rest.push(...await this.pages(context, url, "The bell"))
+                return bellOf([...rows, ...rest])
             }),
         }
     }
 
     /** A list of the app's, whole: the service sends a long one in parts. */
     private async list(context: BrowserContext, path: string): Promise<Raw[]> {
+        return this.pages(context, `${this.at.odata}${path}${path.includes("?") ? "&" : "?"}$format=json&sap-language=ar`, path.split("?")[0], true)
+    }
+
+    /** A list from this part of it to its end. `whole`: from its start, where having nothing is an answer. */
+    private async pages(context: BrowserContext, from: string, name: string, whole = false): Promise<Raw[]> {
         const rows: Raw[] = []
         const origin = new URL(this.at.odata).origin
-        let url: string | null = `${this.at.odata}${path}${path.includes("?") ? "&" : "?"}$format=json&sap-language=ar`
+        let url: string | null = from
         for (let part = 0; url; part++) {
-            if (part >= MOST_PAGES || new URL(url).origin !== origin) throw new PortalProblem("NO_ANSWER", `${path.split("?")[0]} doesn't end.`)
-            const answer = await this.get(context, url)
+            const at: URL = new URL(url, this.at.odata)
+            if (part >= MOST_PAGES || at.origin !== origin) throw new PortalProblem("NO_ANSWER", `${name} doesn't end.`)
+            // Without it the service answers in XML, and what it says of the next part may leave it out.
+            if (!at.searchParams.has("$format")) at.search += `${at.search ? "&" : "?"}$format=json`
+            const answer = await this.get(context, at.href)
             if (!answer.ok()) {
                 // SAP's own "no data found": no tax account yet.
-                if (answer.status() === 400 && (await answer.text()).includes("TRM_ESOA/040")) return rows
+                if (whole && part === 0 && answer.status() === 400 && (await answer.text()).includes("TRM_ESOA/040")) return rows
                 throw new PortalProblem("NO_ANSWER", `The portal answered ${answer.status()}.`)
             }
             const read = odataList(await answer.json().catch(() => null))

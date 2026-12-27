@@ -24,6 +24,8 @@ export type FakeClient = {
         letters?: { body: unknown; status?: number; times?: number }
         /** The bell loads once it's opened, and marks what it shows as read; or never. */
         bell?: "opened" | "never"
+        /** The app asks for the bell in a request of its own, and not among others; how many lines each part of it has; and its second part failing. */
+        bellAlone?: boolean; bellPerPart?: number; bellPart2?: number
         sapDown?: boolean
     }
 }
@@ -93,7 +95,7 @@ export async function fakePortal(clients: FakeClient[]) {
             const bell = `fetch('/sap/opu/odata/SRV/$batch', { method: 'POST', body: '--b\\r\\n\\r\\nGET Accounts HTTP/1.1\\r\\n\\r\\n--b\\r\\n\\r\\nGET Notifications?$top=50 HTTP/1.1\\r\\n\\r\\n--b--' })`
             // What the real app might do as the bell is opened: it must never arrive.
             const marks = `fetch('/sap/opu/odata/SRV/$batch', { method: 'POST', body: '--b\\r\\nContent-Type: multipart/mixed; boundary=changeset_1\\r\\n\\r\\nMERGE Notifications(1) HTTP/1.1\\r\\n--b--' }); fetch('/sap/opu/odata/SRV/Notifications(1)', { method: 'PUT', body: '{}' })`
-            const start = odd.bell === undefined ? bell : `fetch('/sap/opu/odata/SRV/$metadata')`
+            const start = odd.bellAlone ? `fetch('/sap/opu/odata/SRV/Notifications')` : odd.bell === undefined ? bell : `fetch('/sap/opu/odata/SRV/$metadata')`
             return send(res, 200, "text/html", html(`<button id="shellNotificationButton" onclick="${odd.bell === "opened" ? `${bell};${marks}`.replace(/"/g, "&quot;") : ""}">الجرس</button>`, start))
         }
         if (path.startsWith("/sap/opu/odata/SRV/")) {
@@ -103,7 +105,17 @@ export async function fakePortal(clients: FakeClient[]) {
             if (req.method !== "GET" && (what !== "$batch" || /MERGE/.test(body))) { changes.push(`${req.method} ${what}`); return json(res, {}, 204) }
             const part = (inside: unknown) => `--r\r\nContent-Type: application/http\r\n\r\nHTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n${JSON.stringify(inside)}\r\n`
             const list = (rows: unknown[] = []) => ({ d: { results: rows } })
-            if (what === "$batch") return send(res, 202, "multipart/mixed", `${part(list([{ AccountID: "70001" }]))}${part(list(client.bell))}--r--`)
+            const bellPart = (skip: number) => {
+                const all = client.bell ?? [], per = odd.bellPerPart ?? all.length
+                return { d: { results: all.slice(skip, skip + per), ...(all.length > skip + per ? { __next: `${at.odata}Notifications?$skiptoken=${skip + per}` } : {}) } }
+            }
+            if (what === "$batch") return send(res, 202, "multipart/mixed", `${part(list([{ AccountID: "70001" }]))}${part(bellPart(0))}--r--`)
+            if (what === "Notifications") {
+                const skip = Number(url.searchParams.get("$skiptoken") ?? 0)
+                if (skip && odd.bellPart2) return json(res, { error: {} }, odd.bellPart2)
+                // Asked for by the app with a header of its own; without that or $format, the service answers in XML.
+                return skip && url.searchParams.get("$format") !== "json" ? send(res, 200, "application/atom+xml", "<feed/>") : json(res, bellPart(skip))
+            }
             if (what === "Accounts") return json(res, list([{ AccountID: "70001" }]))
             if (what === "Accounts('70001')/Correspondences") {
                 const instead = oddly(`letters${id}`, odd.letters)
@@ -134,7 +146,7 @@ export const claim = (over: Record<string, unknown> = {}) => ({
     claim_currency: "EGP", payment_status: "مسدد جزئيًا", tax_period_from: "2026-01-01", tax_period_to: "2026-01-31", claim_expire_date: "2027-02-28", ...over,
 })
 export const DELTA: FakeClient = {
-    username: "delta.tax", password: "Pass<&\"1", taxNumber: "100200301", name: "شركة الدلتا للتوريدات",
+    username: "delta.tax", password: " Pass<&\"1 ", taxNumber: "100200301", name: "شركة الدلتا للتوريدات",
     claims: [claim(), claim({ claim_number: "0013", payment_status: "غير مسدد", due_amount: "1250.50" })],
     letters: [{ DocumentID: "1", Description: "إخطار", CreatedDate: "/Date(1766448000000)/" }, { DocumentID: "2", Description: "إخطار ٢" }, { DocumentID: "3", Description: "إخطار ٣" }],
     alerts: [{ AlertID: "7", AlertTypeDescription: "إقرار متأخر", AlertSeverityID: "E", AlertText: "يرجى التقديم" }],

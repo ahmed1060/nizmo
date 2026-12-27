@@ -7956,6 +7956,11 @@ then the portal's letters, alerts and bell notifications. What was decided is in
 - **2026-12-27:** §7.79's PR 3 (#625) brought up to date with main. The program
   now stops, and says to pair again, where its server is revoked in the middle
   of a run, rather than naming the client it was sending as not read.
+- **2026-12-27:** Codex's first review of §7.79's PR 3 (#625): a client with
+  more than Nizmo takes in one request goes in several, and one list too long
+  by itself keeps its newest lines (claims are never cut: they're named and
+  the old figures stay); a bell the portal sends in parts is read to its end,
+  or isn't read; a password is kept exactly, spaces at its ends included.
 - **2026-12-27:** §7.79's PR 4 (#626) brought up to date with main. Its three
   notifications say what they are on a phone's lock screen, with no client's
   name and no claim's number.

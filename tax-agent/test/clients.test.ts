@@ -19,7 +19,7 @@ async function excel(rows: unknown[][], dress?: (sheet: ExcelJS.Worksheet) => vo
 }
 
 describe("the Excel file", () => {
-    it("is read as its cells show: numbers whole, zeros at the start kept, signs in a password as they are", async () => {
+    it("is read as its cells show: numbers whole, zeros at the start kept, signs and spaces in a password as they are", async () => {
         const file = await excel([
             ["رقم التسجيل", "اسم المستخدم", "كلمة المرور"],
             ["001002003", "delta", "a&b<c>\"1'"],
@@ -30,13 +30,13 @@ describe("the Excel file", () => {
         expect(readClients(file)).toEqual({ skipped: [], logins: [
             { taxNumber: "001002003", username: "delta", password: "a&b<c>\"1'" },
             { taxNumber: "100200417", username: "nour", password: "20302030" },
-            { taxNumber: "000000005", username: "safa", password: "x y" },
+            { taxNumber: "000000005", username: "safa", password: " x y " },
             { taxNumber: "100200588", username: "wadi", password: "سر١" },
         ] })
     })
 
     it("names a row that isn't whole by its number, and adds the others", async () => {
-        const file = await excel([["100200301", "delta", "p1"], ["100200302", "", "p2"], [], ["100200303", "safa", null], ["", "x", "p"], ["12a", "y", "p"], ["0100200301", "z", "p"], ["100200304", "wadi", "p4"]])
+        const file = await excel([["100200301", "delta", "p1"], ["100200302", "", "p2"], [], ["100200303", "safa", "  "], ["", "x", "p"], ["12a", "y", "p"], ["0100200301", "z", "p"], ["100200304", "wadi", "p4"]])
         const { logins, skipped } = readClients(file)
         expect(logins.map(login => login.taxNumber)).toEqual(["100200301", "100200304"])
         expect(skipped).toEqual([

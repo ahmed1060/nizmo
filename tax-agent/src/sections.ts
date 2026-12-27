@@ -247,24 +247,25 @@ export const batchOnlyReads = (body: string): boolean => !/^(POST|PUT|PATCH|MERG
 /**
  * The bell's lines from the app's own `$batch`: what each of its reads was
  * answered, in the same order. Null where none that was answered asked for
- * notifications: not the same as there being none.
+ * notifications: not the same as there being none. `next` is where the rest
+ * of each list is, where the portal sent it in parts.
  */
-export function bellInBatch(asked: string, answered: string): Raw[] | null {
+export function bellInBatch(asked: string, answered: string): { rows: Raw[]; next: string[] } | null {
     const reads = [...asked.matchAll(/^GET\s+(\S+)/gim)].map(match => match[1])
     const answers = answered.split(/^HTTP\/1\.[01]\s+/m).slice(1)
-    let found: Raw[] | null = null
+    let found: { rows: Raw[]; next: string[] } | null = null
     reads.forEach((path, at) => {
         const name = path.split("?")[0]
         if (!/notification/i.test(name) || !/^2\d\d/.test(answers[at] ?? "")) return
         const body = answers[at].split(/\r?\n\r?\n/).slice(1).join("\n").split(/\r?\n--/)[0].trim()
         if (/\/\$count$/.test(name)) {
             // Only a count of none says what the list is.
-            if (body === "0") found ??= []
+            if (body === "0") found ??= { rows: [], next: [] }
             return
         }
         try {
             const list = odataList(JSON.parse(body))
-            if (list) found = [...(found ?? []), ...list.rows]
+            if (list) found = { rows: [...(found?.rows ?? []), ...list.rows], next: [...(found?.next ?? []), ...(list.next ? [list.next] : [])] }
         } catch { /* not a list */ }
     })
     return found
