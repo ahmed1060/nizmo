@@ -52,7 +52,9 @@ jobs:
         run: ./gradlew assembleDebug --no-daemon
 
   ios:
-    runs-on: macos-15
+    # An Intel Mac: it only has to compile, and GitHub can be short of the others
+    # for longer than a job may wait. mobile.yml's stays as it is.
+    runs-on: macos-15-intel
     timeout-minutes: 45
     defaults:
       run:
