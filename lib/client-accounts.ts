@@ -41,7 +41,8 @@ export type ClientPerson = {
 
 /** A client's people, with the client they're of and how many it can have. */
 export type ClientPeople = {
-    client: { id: string; name: string; archived: boolean }
+    /** Its name in both languages, shown in the page's. */
+    client: { id: string; name: string; nameAr?: string | null; archived: boolean }
     max: number
     people: ClientPerson[]
 }

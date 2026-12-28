@@ -124,7 +124,7 @@ describe.skipIf(!ADMIN_URL)("setting a password from an invitation, in Postgres"
         it("says who invited them, for whom, their email and until when", async () => {
             const { token, email } = await invited("noor")
             expect(await invitations.readInvitation({ token }, NOW)).toEqual({
-                office: "Al Amal Accounting", client: "Al Noor Trading", email, expiresAt: "2026-11-22T09:00:00.000Z", language: "ar",
+                office: "Al Amal Accounting", officeAr: null, client: "Al Noor Trading", clientAr: null, email, expiresAt: "2026-11-22T09:00:00.000Z", language: "ar",
             })
         })
 

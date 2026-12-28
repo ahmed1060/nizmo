@@ -56,8 +56,8 @@ export function invitationLink(origin: string, token: string): string {
     return `${origin.replace(/\/+$/, "")}${INVITATION_PATH}#${token}`
 }
 
-/** What a link says, read: who invited them, for whom, their email, until when, and the language the page opens in. */
-export type InvitationView = { office: string; client: string; email: string; expiresAt: string; language: ClientLanguage }
+/** What a link says, read: who invited them, for whom, each in Arabic too where it has it, their email, until when, and the language the page opens in. */
+export type InvitationView = { office: string; officeAr?: string | null; client: string; clientAr?: string | null; email: string; expiresAt: string; language: ClientLanguage }
 
 /** What the page sends to read a link: its secret. */
 export function sentInvitation(body: unknown): { token: string } | { problem: "token" } {

@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-28",
+        en: "The invitation a client's people get by email, and the page it opens, now name your office and the client in the reader's own language. The email names whoever sent it that way too.",
+        ar: "أصبحت رسالة الدعوة التي تصل إلى أفراد العميل، والصفحة التي تفتحها، تذكران اسم المكتب والعميل بلغة القارئ. وتذكر الرسالة اسم المُرسل بلغتها أيضًا.",
+    },
+    {
+        on: "2026-12-28",
         en: "After signing in on a browser set to the other language, the side menu is now all in your language from the first page. Some names, such as Tasks and Clients, stayed in the browser's language until the page was reloaded.",
         ar: "عند تسجيل الدخول من متصفح مضبوط على اللغة الأخرى، تظهر القائمة الجانبية كلها بلغتك من أول صفحة. كانت بعض الأسماء، مثل المهام والعملاء، تبقى بلغة المتصفح حتى إعادة تحميل الصفحة.",
     },

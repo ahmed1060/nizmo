@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { can, type Actor } from "@/lib/permissions/can"
 import { clientAccountHasEmail, isEmailClash, personHasEmail } from "@/lib/account-email"
+import { nameIn, nameInArabic, type TwoLanguages } from "@/lib/names"
 import { MAX_CLIENT_PEOPLE, NIZMO_ID, sentPerson, type ClientLanguage, type ClientPeople, type ClientPerson } from "@/lib/client-accounts"
 import { invitationLink, justSent, newInvitation } from "@/lib/client-invitation"
 import { invitationEmail } from "@/lib/client-invitation-email"
@@ -52,7 +53,7 @@ const personOf = (row: GivenRow): ClientPerson => ({
 async function clientOf(user: Actor, clientId: string | null | undefined, permission: "client_accounts.view" | "client_accounts.invite") {
     if (!can(user, permission)) throw new Error("CLIENT_ACCOUNTS_MANAGE_REQUIRED")
     if (!clientId) throw new Error("CLIENT_PERSON_CLIENT_REQUIRED")
-    const client = NIZMO_ID.test(clientId) ? await prisma.client.findUnique({ where: { id: clientId }, select: { id: true, name: true, companyId: true, archivedAt: true, company: { select: { name: true } } } }) : null
+    const client = NIZMO_ID.test(clientId) ? await prisma.client.findUnique({ where: { id: clientId }, select: { id: true, name: true, nameAr: true, companyId: true, archivedAt: true, company: { select: { name: true, nameAr: true } } } }) : null
     if (!client || (user.role !== "SUPER_ADMIN" && client.companyId !== user.companyId)) throw new Error("CLIENT_NOT_FOUND")
     return client
 }
@@ -60,21 +61,28 @@ async function clientOf(user: Actor, clientId: string | null | undefined, permis
 /**
  * Whoever in the office sends an invitation, or uploads the file an update
  * email tells of (§4.4, PR 351), for its reply and the line to ask them
- * (§5.2): their name and the email their account has now. A Super Admin
- * isn't one of the office's people, so none.
+ * (§5.2): their name, in Arabic too where they have it, and the email their
+ * account has now. A Super Admin isn't one of the office's people, so none.
  */
-export async function senderOf(user: Actor): Promise<{ name: string; email: string } | null> {
+export async function senderOf(user: Actor): Promise<Sender | null> {
     if (user.role === "SUPER_ADMIN" || !user.id) return null
-    const person = await prisma.user.findUnique({ where: { id: user.id }, select: { firstName: true, lastName: true, email: true } })
-    return person ? { name: `${person.firstName} ${person.lastName}`.trim(), email: person.email } : null
+    const person = await prisma.user.findUnique({ where: { id: user.id }, select: { firstName: true, lastName: true, firstNameAr: true, lastNameAr: true, email: true } })
+    return person ? { name: `${person.firstName} ${person.lastName}`.trim(), nameAr: nameInArabic(person), email: person.email } : null
 }
+
+export type Sender = { name: string; nameAr: string | null; email: string }
+
+/** Whoever sends it, named in the email's language. */
+export const senderIn = (language: ClientLanguage, sender: Sender | null) =>
+    sender && { name: nameIn(language, { en: sender.name, ar: sender.nameAr }), email: sender.email }
 
 type Invitation = {
     to: { name: string; email: string }
     language: ClientLanguage
-    office: string
-    client: string
-    sender: { name: string; email: string } | null
+    /** The office's name and the client's, each said in the email's language. */
+    office: TwoLanguages
+    client: TwoLanguages
+    sender: Sender | null
     token: string
     origin: string
     resent: boolean
@@ -95,9 +103,9 @@ async function sendInvitation(invitation: Invitation): Promise<void> {
     const email = invitationEmail({
         language: invitation.language,
         person: invitation.to,
-        office: invitation.office,
-        client: invitation.client,
-        sender: invitation.sender,
+        office: nameIn(invitation.language, invitation.office),
+        client: nameIn(invitation.language, invitation.client),
+        sender: senderIn(invitation.language, invitation.sender),
         link: invitationLink(origin, invitation.token),
         privacy: `${origin}/privacy`,
         resent: invitation.resent,
@@ -140,7 +148,7 @@ export async function clientPeople(user: Actor, clientId: string | null | undefi
     const rows = await prisma.clientAccount.findMany({ where: { clientId: client.id }, select: GIVEN, orderBy: [{ invitedAt: "asc" }, { createdAt: "asc" }, { id: "asc" }] })
     const showMfa = !client.archivedAt && rows.some(row => row.mfaEnabled) && await statementsEnabled(prisma, client.companyId)
     const people = rows.map(row => personOf({ ...row, mfaEnabled: showMfa && row.mfaEnabled }))
-    return { client: { id: client.id, name: client.name, archived: !!client.archivedAt }, max: MAX_CLIENT_PEOPLE, people }
+    return { client: { id: client.id, name: client.name, nameAr: client.nameAr, archived: !!client.archivedAt }, max: MAX_CLIENT_PEOPLE, people }
 }
 
 /**
@@ -178,7 +186,7 @@ export async function addClientPerson(user: Adder, body: unknown, now: Date = ne
         // it: its people are counted and added one after the other, and a
         // client archived meanwhile is refused. One query after another from
         // here: a transaction has one connection.
-        const held = await tx.$queryRaw<{ name: string; archivedAt: Date | null }[]>`SELECT name, "archivedAt" FROM "Client" WHERE id = ${client.id} FOR UPDATE`
+        const held = await tx.$queryRaw<{ name: string; nameAr: string | null; archivedAt: Date | null }[]>`SELECT name, "nameAr", "archivedAt" FROM "Client" WHERE id = ${client.id} FOR UPDATE`
         if (!held.length) throw new Error("CLIENT_NOT_FOUND")
         if (held[0].archivedAt) throw new Error("CLIENT_ARCHIVED")
         if (await tx.clientAccount.count({ where: { clientId: client.id } }) >= MAX_CLIENT_PEOPLE) throw new Error("CLIENT_PEOPLE_FULL")
@@ -212,7 +220,7 @@ export async function addClientPerson(user: Adder, body: unknown, now: Date = ne
             superAdminId: superAdmin ? user.id : null,
             details: { name: held[0].name, person: added.name, email: added.email },
         })
-        return { added, clientName: held[0].name }
+        return { added, client: { en: held[0].name, ar: held[0].nameAr } }
     }, { maxWait: 10_000, timeout: 20_000 })
 
     const { added } = saved
@@ -220,8 +228,8 @@ export async function addClientPerson(user: Adder, body: unknown, now: Date = ne
         await sendInvitation({
             to: { name: added.name, email: added.email },
             language: person.language,
-            office: client.company.name,
-            client: saved.clientName,
+            office: { en: client.company.name, ar: client.company.nameAr },
+            client: saved.client,
             sender,
             token: link.token,
             origin,
@@ -238,7 +246,7 @@ export async function addClientPerson(user: Adder, body: unknown, now: Date = ne
                 tx,
                 userId: superAdmin ? null : user.id,
                 superAdminId: superAdmin ? user.id : null,
-                details: { name: saved.clientName, person: added.name, email: added.email },
+                details: { name: saved.client.en, person: added.name, email: added.email },
             })
         })
         throw error
@@ -262,7 +270,7 @@ export async function addClientPerson(user: Adder, body: unknown, now: Date = ne
 export async function resendClientInvitation(user: Actor, id: string | null | undefined, now: Date = new Date(), origin: string = PRODUCTION_ORIGIN): Promise<{ resent: true }> {
     if (!can(user, "client_accounts.invite")) throw new Error("CLIENT_ACCOUNTS_MANAGE_REQUIRED")
     const account = id && NIZMO_ID.test(id)
-        ? await prisma.clientAccount.findUnique({ where: { id }, select: { id: true, clientId: true, companyId: true, company: { select: { name: true } } } })
+        ? await prisma.clientAccount.findUnique({ where: { id }, select: { id: true, clientId: true, companyId: true, company: { select: { name: true, nameAr: true } } } })
         : null
     if (!account || (user.role !== "SUPER_ADMIN" && account.companyId !== user.companyId)) throw new Error("CLIENT_PERSON_NOT_FOUND")
     const sender = await senderOf(user)
@@ -273,7 +281,7 @@ export async function resendClientInvitation(user: Actor, id: string | null | un
     const link = newInvitation(now)
     const saved = await prisma.$transaction(async tx => {
         // One query after another: a transaction has one connection.
-        const client = await tx.$queryRaw<{ name: string; archivedAt: Date | null }[]>`SELECT name, "archivedAt" FROM "Client" WHERE id = ${account.clientId} FOR SHARE`
+        const client = await tx.$queryRaw<{ name: string; nameAr: string | null; archivedAt: Date | null }[]>`SELECT name, "nameAr", "archivedAt" FROM "Client" WHERE id = ${account.clientId} FOR SHARE`
         if (!client.length) throw new Error("CLIENT_PERSON_NOT_FOUND")
         if (client[0].archivedAt) throw new Error("CLIENT_ARCHIVED")
         const held = await tx.$queryRaw<{ name: string; email: string; language: string; activatedAt: Date | null; inviteTokenHash: string | null; inviteExpiresAt: Date | null }[]>`SELECT name, email, language, "activatedAt", "inviteTokenHash", "inviteExpiresAt" FROM "ClientAccount" WHERE id = ${account.id} FOR UPDATE`
@@ -292,7 +300,7 @@ export async function resendClientInvitation(user: Actor, id: string | null | un
             superAdminId: superAdmin ? user.id : null,
             details: { name: client[0].name, person: held[0].name, email: held[0].email },
         })
-        return { person: held[0], clientName: client[0].name }
+        return { person: held[0], client: { en: client[0].name, ar: client[0].nameAr } }
     }, { maxWait: 10_000, timeout: 20_000 })
 
     const { person } = saved
@@ -300,8 +308,8 @@ export async function resendClientInvitation(user: Actor, id: string | null | un
         await sendInvitation({
             to: { name: person.name, email: person.email },
             language: languageOf(person.language),
-            office: account.company.name,
-            client: saved.clientName,
+            office: { en: account.company.name, ar: account.company.nameAr },
+            client: saved.client,
             sender,
             token: link.token,
             origin,
@@ -321,7 +329,7 @@ export async function resendClientInvitation(user: Actor, id: string | null | un
                 tx,
                 userId: superAdmin ? null : user.id,
                 superAdminId: superAdmin ? user.id : null,
-                details: { name: saved.clientName, person: person.name, email: person.email },
+                details: { name: saved.client.en, person: person.name, email: person.email },
             })
         })
         throw error

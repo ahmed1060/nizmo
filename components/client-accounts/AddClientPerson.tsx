@@ -7,6 +7,7 @@ import { useAdjustOnChange } from '@/lib/useAdjustOnChange'
 import { focusFirstWrong } from '@/components/attendance-calendar/focus'
 import type { ClientLanguage, ClientPerson } from '@/lib/client-accounts'
 import { personRefusal } from '@/lib/client-people'
+import { nameIn } from '@/lib/names'
 
 /**
  * Add person, for People who can sign in (CLIENT_PORTAL_PLAN.md §5.2, step
@@ -18,11 +19,11 @@ import { personRefusal } from '@/lib/client-people'
  */
 export default function AddClientPerson({ open, client, onClose, onAdded }: {
     open: boolean
-    client: { id: string; name: string }
+    client: { id: string; name: string; nameAr?: string | null }
     onClose: () => void
     onAdded: (person: ClientPerson) => void
 }) {
-    const { t } = useLanguage()
+    const { t, locale } = useLanguage()
     const formId = useId()
     const form = useRef<HTMLFormElement>(null)
     const [name, setName] = useState('')
@@ -80,7 +81,7 @@ export default function AddClientPerson({ open, client, onClose, onAdded }: {
             </>}
         >
             <form ref={form} id={formId} onSubmit={send} className="ui-dialog-body" noValidate>
-                <p className="ui-hint"><bdi>{client.name}</bdi></p>
+                <p className="ui-hint"><bdi>{nameIn(locale, { en: client.name, ar: client.nameAr })}</bdi></p>
                 <Field label={t('client_person_name')} error={errors.name}>{p => (
                     <TextInput {...p} name="name" value={name} onChange={e => setName(e.target.value)} autoComplete="off" maxLength={100} />
                 )}</Field>
