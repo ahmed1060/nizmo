@@ -10,11 +10,10 @@ Each part is marked:
 - **Proposed**: suggested, waiting for the product owner's answer.
 - **Open**: a question that needs answering before that part is built.
 
-Status: **§1 in planning, started by the owner on 28 December 2026. No code
-until the owner approves its mock-up; then each merge is on the owner's
-word.**
+Status: **§1 under way: the owner approved its mock-up and started its code on
+28 December 2026. Each merge is on the owner's word.**
 
-## 1. The company's name and icon after sign-in (Decided, one point Open)
+## 1. The company's name and icon after sign-in (Decided, under way)
 
 Moved here from `LATER_CHANGES_PLAN.md` §1 on 2026-11-22, as the owner
 asked. The owner took it up on a call on 28 December 2026, and every
@@ -40,7 +39,7 @@ statement below was checked against the code of that day (`891a5fc1`).
 - Not now takes the bar away for good and moves the offer to the bell's
   list, where it stays until the person says it's installed (§1.4).
 
-Still Open: the check-in app's own name and icon (§1.5).
+- The check-in app keeps Nizmo's name and icon outside (§1.5).
 
 ### 1.2 What shows today
 
@@ -182,12 +181,10 @@ installed copy, the bell then offers to turn notifications on, as now.
 - An app's name and icon are fixed in its build. iOS and Android can only
   switch between icons built into the app, iOS tells the person when it
   does, and the name can't change.
-- **Open: (a) or (b).**
-  - **(a), proposed:** its icon stays Nizmo's, and the company's name and
-    logo show inside after sign-in. That is how it works already, so it
-    needs no work.
-  - **(b):** a build for each company, each with its own store listing, and
-    much more upkeep.
+- **Decided:** its icon stays Nizmo's, and the company's name and logo show
+  inside after sign-in. That is how it works already, so it needs no work.
+  The other way, a build for each company with its own store listing, is much
+  more upkeep, and the installed site already carries the company's own.
 - A company with the Mobile App add-on has both: checking in works in the
   check-in app alone, and the installed site carries the company's own icon,
   so the two are told apart on the phone.
@@ -247,3 +244,6 @@ computers is Nizmo's, though its title is the company's.
   to the bell's list until the person says it's installed, in place of the
   account menu's Install app; the choice is kept in the browser, so there is
   still no database change. Open: the check-in app's own name and icon.
+- **2026-12-28, code started:** The owner agreed that the check-in app keeps
+  Nizmo's name and icon outside, so nothing in §1 is Open, and started the
+  code: §1.6's three steps, in order.
