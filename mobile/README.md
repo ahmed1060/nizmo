@@ -168,10 +168,13 @@ build secrets, and upload no installation files.
 
 On GitHub, open **Actions → Mobile app (Android)** or **Mobile app (iOS)**,
 then select **Run workflow**. Keep the default site
-(`https://nizmo.vercel.app`) or enter another HTTPS origin. Manual builds
-use the code on `main`. They check that the launch URL reaches a page on the
-specified site without requiring Vercel authentication. When the run
-finishes, its installation file is under **Artifacts** for 30 days:
+(`https://nizmo.vercel.app`) or enter another HTTPS origin. Under **Use
+workflow from**, choose the branch to build. The workflow file must be on
+`main` and on the branch you select. Use a preview origin for testing a
+feature branch. Manual builds check that the launch URL reaches the
+specified site without requiring Vercel authentication. The run summary
+shows the branch, commit, build number and site. Installation files stay
+under **Artifacts** for 30 days:
 
 - **`nizmo-android-<build>`**: `nizmo-<build>.apk`. Install it as in step 3 of
   "an APK anyone can install" above. The build number is 100 plus the
@@ -199,6 +202,8 @@ Optional settings (Settings → Secrets and variables → Actions):
   ```
   The second line copies the base64 to the clipboard; paste it as the
   secret's value. Keep the `.keystore` file out of the repository.
+- **`NIZMO_ANDROID_CERT_SHA256`** (variable): optional signing certificate fingerprint. When set, a manual build fails unless the APK is signed by that certificate.
+- **`IOS_RUNNER`** (variable): optional runner label for manual iOS builds, for example `macos-latest`. The default is `macos-15`.
 - **`NIZMO_CLOUD_PROJECT_NUMBER`** (variable): see Attestation below.
 
 ### If the iPhone opens the offline screen

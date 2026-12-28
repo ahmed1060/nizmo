@@ -1,6 +1,6 @@
 name: Mobile app (iOS)
 
-# Compile on pull requests. Manually build an installable artifact from main.
+# Compile on pull requests. Manual runs package the selected branch.
 on:
   pull_request:
     paths:
@@ -13,6 +13,12 @@ on:
         required: true
         default: https://nizmo.vercel.app
 
+run-name: iOS ${{ github.ref_name }}
+
+concurrency:
+  group: mobile-ios-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
@@ -21,15 +27,23 @@ env:
 
 jobs:
   ios:
-    runs-on: ${{ github.event_name == 'workflow_dispatch' && 'macos-15' || 'macos-15-intel' }}
-    timeout-minutes: 45
+    name: Build the .ipa
+    runs-on: ${{ github.event_name == 'workflow_dispatch' && (vars.IOS_RUNNER || 'macos-15') || 'macos-15-intel' }}
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: mobile
     steps:
+      - name: Require a branch for manual builds
+        if: github.event_name == 'workflow_dispatch' && github.ref_type != 'branch'
+        working-directory: .
+        run: |
+          echo '::error::Choose a branch under Use workflow from.'
+          exit 1
+
       - uses: actions/checkout@v5
         with:
-          ref: ${{ github.event_name == 'workflow_dispatch' && 'refs/heads/main' || github.ref }}
+          persist-credentials: false
 
       - uses: actions/setup-node@v5
         with:
@@ -64,9 +78,11 @@ jobs:
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" CODE_SIGN_ENTITLEMENTS="" \
             CURRENT_PROJECT_VERSION="$NIZMO_BUILD_NUMBER"
 
-      - name: Check embedded launch files
+      - name: Verify bundle identity and embedded launch files
         run: |
           app=build/Build/Products/Release-iphoneos/App.app
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")" = com.shsd.nizmo
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Info.plist")" = "$NIZMO_BUILD_NUMBER"
           cmp ios/App/App/capacitor.config.json "$app/capacitor.config.json"
           cmp www/site.js "$app/public/site.js"
 
@@ -79,9 +95,20 @@ jobs:
           zip -qry "nizmo-${NIZMO_BUILD_NUMBER}-unsigned.ipa" Payload
           rm -rf Payload
 
+      - name: Summarize the build
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          {
+            printf '### Nizmo iOS build %s\n\n' "$NIZMO_BUILD_NUMBER"
+            printf 'Branch: `%s` · Commit: `%s`\n\n' "$GITHUB_REF_NAME" "$(git rev-parse --short HEAD)"
+            printf 'Site: %s\n\n' "$NIZMO_URL"
+            echo 'Download the unsigned IPA under **Artifacts** and sign it before installing.'
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - uses: actions/upload-artifact@v6
         if: github.event_name == 'workflow_dispatch'
         with:
           name: nizmo-ios-${{ env.NIZMO_BUILD_NUMBER }}
           path: mobile/out
           retention-days: 30
+          if-no-files-found: error

@@ -1,6 +1,6 @@
 name: Mobile app (Android)
 
-# Compile on pull requests. Manually build an installable artifact from main.
+# Compile on pull requests. Manual runs package the selected branch.
 on:
   pull_request:
     paths:
@@ -13,6 +13,12 @@ on:
         required: true
         default: https://nizmo.vercel.app
 
+run-name: Android ${{ github.ref_name }}
+
+concurrency:
+  group: mobile-android-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
@@ -21,6 +27,7 @@ env:
 
 jobs:
   android:
+    name: Build the APK
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -32,9 +39,16 @@ jobs:
       run:
         working-directory: mobile
     steps:
+      - name: Require a branch for manual builds
+        if: github.event_name == 'workflow_dispatch' && github.ref_type != 'branch'
+        working-directory: .
+        run: |
+          echo '::error::Choose a branch under Use workflow from.'
+          exit 1
+
       - uses: actions/checkout@v5
         with:
-          ref: ${{ github.event_name == 'workflow_dispatch' && 'refs/heads/main' || github.ref }}
+          persist-credentials: false
 
       - uses: actions/setup-node@v5
         with:
@@ -79,11 +93,41 @@ jobs:
         working-directory: mobile/android
         run: ./gradlew assembleDebug --no-daemon -PnizmoVersionCode="$NIZMO_BUILD_NUMBER" -PnizmoVersionName="1.0.$NIZMO_BUILD_NUMBER"
 
-      - name: Name it
+      - name: Verify APK identity and signing
+        env:
+          EXPECTED_SIGNER: ${{ github.event_name == 'workflow_dispatch' && vars.NIZMO_ANDROID_CERT_SHA256 || '' }}
+        run: |
+          apk=android/app/build/outputs/apk/debug/app-debug.apk
+          tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -name '[0-9]*' ! -name '*-*' | sort -V | tail -n 1)"
+          "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/nizmo-badging.txt"
+          expected_package="package: name='com.shsd.nizmo' versionCode='$NIZMO_BUILD_NUMBER' versionName='1.0.$NIZMO_BUILD_NUMBER'"
+          if ! grep -qF "$expected_package" "$RUNNER_TEMP/nizmo-badging.txt"; then
+            echo "::error::The APK does not contain the requested Nizmo package and build number."
+            exit 1
+          fi
+          "$tools/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/nizmo-signers.txt"
+          signer="$(sed -n 's/^.*certificate SHA-256 digest: *\([0-9a-f]*\)$/\1/p' "$RUNNER_TEMP/nizmo-signers.txt" | sort -u)"
+          expected="$(printf '%s' "$EXPECTED_SIGNER" | tr -d ':[:space:]' | tr 'A-F' 'a-f')"
+          if [ -n "$EXPECTED_SIGNER" ] && [ "$signer" != "$expected" ]; then
+            echo "::error::The APK signer does not match NIZMO_ANDROID_CERT_SHA256."
+            exit 1
+          fi
+
+      - name: Package the APK
         if: github.event_name == 'workflow_dispatch'
         run: |
           mkdir -p out
           cp android/app/build/outputs/apk/debug/app-debug.apk "out/nizmo-${NIZMO_BUILD_NUMBER}.apk"
+
+      - name: Summarize the build
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          {
+            printf '### Nizmo Android build %s\n\n' "$NIZMO_BUILD_NUMBER"
+            printf 'Branch: `%s` · Commit: `%s`\n\n' "$GITHUB_REF_NAME" "$(git rev-parse --short HEAD)"
+            printf 'Site: %s\n\n' "$NIZMO_URL"
+            echo 'Download the APK under **Artifacts**.'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v6
         if: github.event_name == 'workflow_dispatch'
@@ -91,4 +135,5 @@ jobs:
           name: nizmo-android-${{ env.NIZMO_BUILD_NUMBER }}
           path: mobile/out
           retention-days: 30
+          if-no-files-found: error
 
