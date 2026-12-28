@@ -181,7 +181,7 @@ export default function TasksClient({ tasks, total, page, totalPages, currentUse
     </>
     // Who approved, completed or rejected it.
     const decidedBy = (task: TaskRow) => ['APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED'].includes(task.status) && task.lastStatusUpdateBy
-        ? t('list_status_by').replace('{name}', decidedByName(task.lastStatusUpdateBy))
+        ? t('list_status_by').replace('{name}', decidedByName(task.lastStatusUpdateBy, locale))
         : null
     const due = (task: TaskRow) => <DueDate overdue={overdue(task)}><SafeDate date={countingDeadline(task)} locale={locale} format="short" /></DueDate>
     // What's next for whoever it's for: starting it, going on with it.

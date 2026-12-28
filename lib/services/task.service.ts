@@ -5,6 +5,7 @@ import { loggedAs } from "@/lib/client-session"
 import { assertConfiguredReimbursementMethods } from "./reimbursement-methods"
 import { randomUUID } from "node:crypto"
 import { prisma } from "@/lib/prisma"
+import { decidedBySaved } from "@/lib/decided-by"
 import type { Prisma } from "@prisma/client"
 import { noticeRow } from "@/lib/notice-row"
 import { roleKindParam } from "@/lib/notice"
@@ -942,7 +943,7 @@ export class TaskService {
                     ...(approving && paidAlready && { paymentStatus: 'PAID' as const }),
                     ...(formerParts && { formerParts: formerParts as any }),
                     ...(!approving && { assigneeHandIns: requestAssigneeHandIns(oldTask.assigneeHandIns, oldTask.assignees.map(person => person.id)) }),
-                    lastStatusUpdateBy: `${userRole} ${session.user.name}`,
+                    lastStatusUpdateBy: decidedBySaved(session.user),
                 },
                 // select, not `assignees: true` — the latter pulls every User
                 // column, password hash and mfaSecret included, straight into
@@ -1231,7 +1232,7 @@ export class TaskService {
                     },
                     formerParts: parts,
                     comments,
-                    lastStatusUpdateBy: `${userRole} ${session.user.name}`,
+                    lastStatusUpdateBy: decidedBySaved(session.user),
                     ...(handIns ?? {}),
                     ...settled,
                 },
@@ -1498,7 +1499,7 @@ export class TaskService {
                     status: 'IN_PROGRESS',
                     assigneeHandIns: reopenAssigneeHandIns(work.assigneeHandIns, assignees, selected, work.status === "IN_PROGRESS", { at: new Date(), reason }),
                     ...reset,
-                    lastStatusUpdateBy: `${actor.role} ${actor.name ?? ''}`.trim(),
+                    lastStatusUpdateBy: decidedBySaved(actor),
                 },
             })
             const extendedTo = days === null ? null : await extendTaskLocked(tx, { ...work, status: updated.status }, {

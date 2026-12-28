@@ -410,7 +410,7 @@ export default function ObligationDetailClient({ obligation, now, userId, userNa
 
     const recurrence = obligation.recurrence ? RECURRENCE_STYLE[obligation.recurrence] : undefined
     const decidedBy = DECIDED.includes(obligation.status) && obligation.lastStatusUpdateBy
-        ? t('list_status_by').replace('{name}', decidedByName(obligation.lastStatusUpdateBy))
+        ? t('list_status_by').replace('{name}', decidedByName(obligation.lastStatusUpdateBy, locale))
         : undefined
     // Each in the page's language, or the one they have (PR 415).
     const names = (obligation.assignees ?? []).map((a: any) => personName(a, locale))

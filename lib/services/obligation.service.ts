@@ -1,6 +1,7 @@
 import { TASK_NOTE_MAX } from "@/lib/new-task"
 import { reassignedHandIns, recordAssigneeHandIn, reopenAssigneeHandIns, requestAssigneeHandIns, requiredAssigneeIds } from "@/lib/assignee-hand-ins"
 import { prisma } from "@/lib/prisma"
+import { decidedBySaved } from "@/lib/decided-by"
 import type { NoticeParam } from "@/lib/notice"
 import { sessionParam } from "@/lib/notice-names"
 import { can, canCompanyWide, grantFor } from "@/lib/permissions/can"
@@ -584,7 +585,7 @@ export class ObligationService {
                 ...(rejecting && { assigneeHandIns: requestAssigneeHandIns(current.assigneeHandIns, currentAssigneeIds) }),
                 ...(newStatus && { status: newStatus, ratingDue: newRatingDue }),
                 ...((approving || newRatingDue === false) && { completedUnratedAt: optionalCompletion ? now : null }),
-                ...(['APPROVED', 'REJECTED', 'COMPLETED'].includes(status) && { lastStatusUpdateBy: `${userRole} ${userName}` }),
+                ...(['APPROVED', 'REJECTED', 'COMPLETED'].includes(status) && { lastStatusUpdateBy: decidedBySaved(session.user) }),
                 // Why, when and by whom it was rejected; approved, that goes.
                 ...(rejecting && { rejectionReason: reason, rejectedAt: new Date(), rejectedById: userRole === 'SUPER_ADMIN' ? null : userId }),
                 ...(status === 'APPROVED' && { rejectionReason: null, rejectedAt: null, rejectedById: null }),
@@ -829,7 +830,7 @@ export class ObligationService {
                     assigneeHandIns: reopenAssigneeHandIns(work.assigneeHandIns, assignees, selected, work.status === "IN_PROGRESS", { at: new Date(), reason }),
                     ratingDue: false,
                     completedUnratedAt: null,
-                    lastStatusUpdateBy: `${actor.role} ${actor.name ?? ''}`.trim(),
+                    lastStatusUpdateBy: decidedBySaved(actor),
                 },
             })
             const extendedTo = days === null ? null : await extendLocked(tx, { ...work, status: updated.status }, {

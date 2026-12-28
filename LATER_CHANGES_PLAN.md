@@ -815,9 +815,17 @@ other filled in when one is typed, if that's possible.
        its language, which its text said already.
      The tax portal's own notices still name the client and the company in
      English: they're left alone while the tax portal is worked on.
-   - **Then, by area,** one PR or more each, in this order: who last changed a
-     status; a cost's, a location's and the rest's author; and the staff
-     screens found left when these started (2026-12-28).
+   - **8r. Who last changed a status (Done, #644):** "By …" beside a
+     decided task's or obligation's status, on both lists and on each one's
+     page, in the page's language, from the next decision on:
+     - it's kept as one text, with no person beside it to read an Arabic name
+       from, so whoever decides is written there in both languages, the
+       Arabic on a line of its own. Nothing in the database changes;
+     - one decided before keeps the one name it was written with;
+     - a Super Admin has one name, as before.
+   - **Then, by area,** one PR or more each, in this order: a cost's, a
+     location's and the rest's author; and the staff screens found left when
+     these started (2026-12-28).
 
 ## 4. A development database (Done)
 
@@ -8137,3 +8145,6 @@ No migration.
 - **2026-12-28:** Names, step 8q (#643): a client or a company named in a
   notification is named in the reader's language, but in the tax portal's. No
   migration.
+- **2026-12-28:** Names, step 8r (#644): who decided a task or an obligation
+  is said in the page's language, from the next decision on. Both names are
+  kept in the text that held one, so there's no migration.
