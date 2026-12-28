@@ -29,6 +29,8 @@ interface TaskLocationHistorySectionProps {
     locked?: boolean
 }
 
+const NO_NAMES: Record<string, string> = {}
+
 /** A lateness penalty's share of a day's pay. */
 const PENALTIES: { amount: number; label: TranslationKey }[] = [
     { amount: 0.25, label: 'task_penalty_quarter' },
@@ -47,7 +49,7 @@ const VERIFIED: Record<string, { tone: StatusTone; label: TranslationKey }> = {
     UNVERIFIED: { tone: 'waiting', label: 'verified_unclear_title' },
 }
 
-function TaskLocationHistorySectionBody({ task, setTask, authorsAr = {}, userId, setLocationToDelete, locked = false }: TaskLocationHistorySectionProps) {
+function TaskLocationHistorySectionBody({ task, setTask, authorsAr = NO_NAMES, userId, setLocationToDelete, locked = false }: TaskLocationHistorySectionProps) {
     const { t, locale } = useLanguage()
     const { can } = useCan()
     const { showToast } = useToast()
