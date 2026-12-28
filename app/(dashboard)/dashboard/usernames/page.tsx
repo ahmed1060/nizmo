@@ -13,7 +13,8 @@ import { saveBlob } from '@/lib/mobile/files'
 import { countOf } from '@/lib/plural'
 import { fetcher } from '@/lib/swr-fetcher'
 import { useCan } from '@/lib/useCan'
-import { current, fileName, matches, nameOf, sheetRows, type Person } from '@/lib/usernames-list'
+import { peopleInOrder, personName } from '@/lib/names'
+import { current, fileName, matches, sheetRows, type Person } from '@/lib/usernames-list'
 
 /**
  * Each person's username, as the tasks upload's Excel file names who does
@@ -39,6 +40,7 @@ export default function UsernamesPage() {
 
     // Only the people still here, on the page and in the file.
     const people = data?.data?.data?.filter(current)
+    const inOrder = people && peopleInOrder(people, locale)
     const roleWord = (role: string) => {
         const key = BUILT_IN_LABEL[role as keyof typeof BUILT_IN_LABEL]
         return key ? t(key) : role
@@ -61,7 +63,7 @@ export default function UsernamesPage() {
                 { header: t('role_label'), key: 'role', width: 20 },
                 { header: t('username_label'), key: 'username', width: 25 },
             ]
-            sheet.addRows(sheetRows(people, roleWord))
+            sheet.addRows(sheetRows(inOrder ?? people, roleWord, locale))
             // exceljs writes files only in Node; in the browser it's built in memory and handed over.
             const buffer = await workbook.xlsx.writeBuffer()
             saveBlob(new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
@@ -74,11 +76,11 @@ export default function UsernamesPage() {
     }
 
     const columns: Column<Person>[] = [
-        { key: 'name', header: t('name_label'), cell: p => <ItemTitle title={<bdi>{nameOf(p)}</bdi>} /> },
+        { key: 'name', header: t('name_label'), cell: p => <ItemTitle title={<bdi>{personName(p, locale)}</bdi>} /> },
         { key: 'role', header: t('role_label'), cell: p => roleWord(p.role) },
         { key: 'username', header: t('username_label'), cell: username },
     ]
-    const shown = (people ?? []).filter(p => matches(p, query))
+    const shown = (inOrder ?? []).filter(p => matches(p, query))
 
     let list: ReactNode
     if (!people) {
@@ -98,7 +100,7 @@ export default function UsernamesPage() {
                 rows={shown}
                 rowKey={p => p.id}
                 card={p => (
-                    <ListCard title={<bdi>{nameOf(p)}</bdi>}
+                    <ListCard title={<bdi>{personName(p, locale)}</bdi>}
                         details={[{ icon: IdentificationCardIcon, text: username(p) }, { icon: ShieldIcon, text: roleWord(p.role) }]} />
                 )}
                 empty={people.length === 0

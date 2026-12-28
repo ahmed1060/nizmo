@@ -8,6 +8,7 @@ import AccessDenied from '@/components/AccessDenied'
 import { useAssignableRoles, type AssignableRole } from '@/lib/useAssignableRoles'
 import { Button, ButtonLink, Card, Field, NameFields, Page, PageHeader, PasswordInput, Select, TextInput } from '@/components/ui'
 import { useLanguage } from '@/context/LanguageContext'
+import { peopleInOrder, personName, type PersonNames } from '@/lib/names'
 import { companyOptions } from '@/lib/company-name'
 import { apiErrorText } from '@/lib/api-error-text'
 import { firstError } from '@/lib/form-errors'
@@ -24,7 +25,7 @@ import { contractStartRange, contractStartRefusal, inContractStartRange } from '
 import { calendarDateStr, DEFAULT_TIME_ZONE } from '@/lib/time'
 
 type Company = { id: string; name: string; nameAr?: string | null }
-type Leader = { id: string; firstName: string; lastName: string }
+type Leader = PersonNames & { id: string }
 
 export const dynamic = 'force-dynamic'
 
@@ -213,7 +214,7 @@ export default function NewEmployeePage() {
     }
 
     const companyList = companies.data?.data?.data ?? []
-    const leaderList = leaders.data?.data?.data ?? []
+    const leaderList = peopleInOrder(leaders.data?.data?.data ?? [], locale)
 
     return (
         <Page>
@@ -291,7 +292,7 @@ export default function NewEmployeePage() {
                         <div>
                             <Field label={t('team_leader_label')} hint={t('team_leader_hint')} error={leaders.error ? t('emp_new_leaders_failed') : undefined}>{p => (
                                 <Select {...p} name="teamLeaderId" value={teamLeaderId} disabled={loading}
-                                    options={[{ value: '', label: t('team_leader_none') }, ...leaderList.map(l => ({ value: l.id, label: `${l.firstName} ${l.lastName}`.trim() }))]}
+                                    options={[{ value: '', label: t('team_leader_none') }, ...leaderList.map(l => ({ value: l.id, label: personName(l, locale) }))]}
                                     onChange={e => setTeamLeaderId(e.target.value)} />
                             )}</Field>
                             {leaders.error && <Button size="sm" busy={leaders.isValidating} onClick={() => { void leaders.mutate() }}>{t('try_again')}</Button>}

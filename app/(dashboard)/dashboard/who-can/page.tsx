@@ -9,6 +9,8 @@ import AccessDenied from '@/components/AccessDenied'
 import { Button, Card, EmptyState, Field, Page, PageHeader, Panel, Row, SearchInput, Select, TabLinks } from '@/components/ui'
 import { useCompany } from '@/context/CompanyContext'
 import { useLanguage } from '@/context/LanguageContext'
+import type { Locale } from '@/lib/translations'
+import { nameIn, namedInOrder, peopleInOrder, personName, type PersonNames } from '@/lib/names'
 import { isPermission, type Permission, type Scope } from '@/lib/permissions/catalogue'
 import { PERMISSION_GROUPS, groupLabelKey, permissionLabelKey, scopeLabelKey } from '@/lib/permissions/matrix'
 import { roleLabel } from '@/lib/role-label'
@@ -28,17 +30,20 @@ import { useViewer } from '@/lib/useCan'
  * (`?by=person&person=…`, `?permission=…`), so a reload or a link opens on it.
  */
 
-type Holder = { user: { id: string; name: string; status: string }; role: { id: string; name: string; builtIn?: string | null }; scope: Scope }
+type Holder = { user: { id: string; name: string; nameAr?: string | null; status: string }; role: { id: string; name: string; builtIn?: string | null }; scope: Scope }
 type PersonAccess = {
-    user: { id: string; name: string; status: string; companyId?: string | null }
+    user: { id: string; name: string; nameAr?: string | null; status: string; companyId?: string | null }
     role: { name: string; builtIn?: string | null } | null
     grants: { permission: Permission; scope: Scope }[]
 }
-type Found = { id: string; firstName: string; lastName: string }
+type Found = PersonNames & { id: string }
+
+/** Whoever holds it, in the page's order (LATER_CHANGES_PLAN.md §3.1, step 8t). */
+const holdersInOrder = (holders: Holder[], locale: Locale) => namedInOrder(holders.map(h => ({ ...h, name: h.user.name, nameAr: h.user.nameAr })), locale)
 const PEOPLE_LISTED = 20
 
 export default function WhoCanPage() {
-    const { t } = useLanguage()
+    const { t, locale } = useLanguage()
     const viewer = useViewer()
     const isSuperAdmin = viewer?.role === 'SUPER_ADMIN'
     const { selectedCompanyId: company } = useCompany()
@@ -109,14 +114,14 @@ export default function WhoCanPage() {
                 <Card title={t(permissionLabelKey(permission))}>
                     {!list ? pending(holders) : list.length === 0 ? <EmptyState icon={ShieldCheckIcon} title={t('who_can_nobody')} /> : (
                         <ul className="ui-rows ui-rows-flush" aria-label={t(permissionLabelKey(permission))}>
-                            {list.map(h => <Row key={h.user.id} title={<bdi>{h.user.name}</bdi>} detail={facts([roleLabel(h.role, t), t(scopeLabelKey(h.scope))])} />)}
+                            {holdersInOrder(list, locale).map(h => <Row key={h.user.id} title={<bdi>{nameIn(locale, { en: h.user.name, ar: h.user.nameAr })}</bdi>} detail={facts([roleLabel(h.role, t), t(scopeLabelKey(h.scope))])} />)}
                         </ul>
                     )}
                 </Card>
             )}
         </>
     } else {
-        const people: Found[] | null = found.data ? found.data.data?.data ?? [] : null
+        const people: Found[] | null = found.data ? peopleInOrder<Found>(found.data.data?.data ?? [], locale) : null
         const access: PersonAccess | null = person.data?.data ?? null
         // A person of the company in view: the top bar can change under one picked.
         const shown = access && (access.user.companyId === undefined || access.user.companyId === company) ? access : null
@@ -135,7 +140,7 @@ export default function WhoCanPage() {
                             : people.map(p => (
                                 <label key={p.id} className="ui-choice">
                                     <input type="radio" className="ui-radio" name="person" value={p.id} checked={p.id === personId} onChange={() => go({ person: p.id })} />
-                                    <bdi>{[p.firstName, p.lastName].filter(Boolean).join(' ')}</bdi>
+                                    <bdi>{personName(p, locale)}</bdi>
                                 </label>
                             ))}
                     </div>
@@ -146,7 +151,7 @@ export default function WhoCanPage() {
             ) : !shown ? (
                 <Panel>{pending(person)}</Panel>
             ) : (
-                <Card title={<bdi>{shown.user.name}</bdi>}>
+                <Card title={<bdi>{nameIn(locale, { en: shown.user.name, ar: shown.user.nameAr })}</bdi>}>
                     {shown.role && <p className="ui-card-note">{before}<bdi>{roleLabel(shown.role, t)}</bdi>{after}</p>}
                     {shown.grants.length === 0 ? <EmptyState icon={ShieldCheckIcon} title={t('who_can_holds_nothing')} /> : PERMISSION_GROUPS.map(g => {
                         const held = shown.grants.filter(gr => g.permissions.includes(gr.permission))

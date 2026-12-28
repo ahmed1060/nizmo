@@ -28,7 +28,7 @@ const rule = (selector: string) => CSS.match(new RegExp(`(?:^|\\n)${selector.rep
 const FORM = readFileSync("components/EmployeeProfileForm.tsx", "utf8")
 const USERS = readFileSync("app/api/users/route.ts", "utf8")
 
-async function card(saved: string | null = "+201001234567", clients: string[] = ["Al Noor", "Delta Foods"]) {
+async function card(saved: string | null = "+201001234567", clients: { name: string; nameAr?: string | null }[] = [{ name: "Al Noor" }, { name: "Delta Foods" }]) {
     const { WhatsAppCard } = await import("@/components/profile/WhatsAppCard")
     return renderToStaticMarkup(h(WhatsAppCard, { userId: "u1", saved, clients }))
 }
@@ -75,6 +75,9 @@ describe("the card, Contacting clients", () => {
         expect(html.indexOf("ui-whatsapp-note")).toBeGreaterThan(html.indexOf("<input"))
         state.locale = "ar"
         expect(await card()).toContain('<p class="ui-whatsapp-note-clients"><bdi>Al Noor</bdi>، <bdi>Delta Foods</bdi></p>')
+        // Each by its Arabic name where it has one, those first (LATER_CHANGES_PLAN.md §3.1, step 8t).
+        expect(await card("+201001234567", [{ name: "Al Noor", nameAr: null }, { name: "Delta Foods", nameAr: "دلتا للأغذية" }]))
+            .toContain('<p class="ui-whatsapp-note-clients"><bdi>دلتا للأغذية</bdi>، <bdi>Al Noor</bdi></p>')
     })
 
     it("says so where it's no client's responsible accountant yet (PR 343)", async () => {

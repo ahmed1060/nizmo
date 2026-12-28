@@ -5469,3 +5469,4 @@ changed:
 - **2026-12-28:** A notification names a client or a company in the reader's language too (§5.1, `LATER_CHANGES_PLAN.md` §3.1, step 8q).
 - **2026-12-28:** Who decided a task or an obligation, beside its status, is named in the page's language (§5.5, `LATER_CHANGES_PLAN.md` §3.1, step 8r).
 - **2026-12-28:** Who wrote a task's notes and check-ins, paid a charged cost, passed custody on or changed a client message is named in the page's language (§5.5, `LATER_CHANGES_PLAN.md` §3.1, step 8s).
+- **2026-12-28:** The last staff screens that named people in English on an Arabic page name them in the page's language, their pick lists in its order (§5.3, `LATER_CHANGES_PLAN.md` §3.1, step 8t).

@@ -13,6 +13,7 @@ import {
 } from '@/components/ui'
 import { useLanguage } from '@/context/LanguageContext'
 import { companyNameIn } from '@/lib/company-name'
+import { nameIn } from '@/lib/names'
 import { useToast } from '@/context/ToastContext'
 import { googleMapsLink } from '@/lib/attendance/geo'
 import { fetcher, SWRError } from '@/lib/swr-fetcher'
@@ -43,15 +44,17 @@ import { RejectRequest, decideRequest, punchDay, punchTime } from '../requests/A
  */
 
 type Waiting = {
-    id: string; companyName: string; companyNameAr?: string | null; name: string; at: string; direction: string | null; flagReasons: string[]
+    id: string; companyName: string; companyNameAr?: string | null; name: string; nameAr?: string | null; at: string; direction: string | null; flagReasons: string[]
     checkIn: { latitude?: number; longitude?: number; distanceMeters?: number; accuracyMeters?: number; ip?: string | null; attestationReason?: string | null } | null
     workLocation: { name: string } | null; phone: { model: string | null; platform: string } | null
 }
-type Integrity = { companyId: string; name: string; checkIns: number; accepted: number; flagged: number; refused: number; refusedBy: Record<string, number>; flaggedBy: Record<string, number> }
+type Integrity = { companyId: string; name: string; nameAr?: string | null; checkIns: number; accepted: number; flagged: number; refused: number; refusedBy: Record<string, number>; flaggedBy: Record<string, number> }
 type Review = { queue: Waiting[]; integrity: Integrity[]; days: number }
 
 export default function CheckInReviewPage() {
     const { t, locale } = useLanguage()
+    // Whose it is, in the page's language (LATER_CHANGES_PLAN.md §3.1, step 8t).
+    const personOf = (w: Waiting) => nameIn(locale, { en: w.name, ar: w.nameAr })
     const { showToast } = useToast()
     // Who is looking comes from the layout on the first paint, so a Super
     // Admin never sees "Access restricted" while the session loads.
@@ -131,18 +134,18 @@ export default function CheckInReviewPage() {
 
     const decisions = (w: Waiting) => (
         <span className="ui-row-actions">
-            <Button size="sm" icon={CheckIcon} onClick={() => { void accept(w) }} disabled={action.running} busy={action.is(w.id)} aria-label={`${t('chk_accept')}: ${w.name}`}>{t('chk_accept')}</Button>
-            <Button size="sm" icon={XIcon} onClick={() => setRejecting(w)} disabled={action.running} aria-label={`${t('chk_reject')}: ${w.name}`}>{t('chk_reject')}</Button>
+            <Button size="sm" icon={CheckIcon} onClick={() => { void accept(w) }} disabled={action.running} busy={action.is(w.id)} aria-label={`${t('chk_accept')}: ${personOf(w)}`}>{t('chk_accept')}</Button>
+            <Button size="sm" icon={XIcon} onClick={() => setRejecting(w)} disabled={action.running} aria-label={`${t('chk_reject')}: ${personOf(w)}`}>{t('chk_reject')}</Button>
             {/* The face photos, where the face check failed, as the Requests page offers them. */}
             {w.flagReasons.includes('FACE_UNVERIFIED') && (
-                <RowMenu label={t('ui_more_actions_for').replace('{name}', w.name)} tooltip={t('ui_more_actions')}
+                <RowMenu label={t('ui_more_actions_for').replace('{name}', personOf(w))} tooltip={t('ui_more_actions')}
                     items={[{ key: 'face', icon: UserFocusIcon, label: t('face_flag_see'), onSelect: () => setFaceOf(w) }]} />
             )}
         </span>
     )
     const waitingColumns: Column<Waiting>[] = [
         { key: 'company', header: t('chk_company'), cell: w => oneLine(company(companyNameIn(locale, { name: w.companyName, nameAr: w.companyNameAr }))) },
-        { key: 'person', header: t('punch_person'), cell: w => <ItemTitle title={oneLine(w.name)} detail={phone(w)} /> },
+        { key: 'person', header: t('punch_person'), cell: w => <ItemTitle title={oneLine(personOf(w))} detail={phone(w)} /> },
         { key: 'when', header: t('punch_time'), cell: w => <ItemTitle title={when(w)} detail={place(w)} /> },
         { key: 'why', header: t('req_flagged_why'), cell: w => <ItemTitle title={why(w)} detail={where(w)} /> },
         { key: 'actions', header: t('actions_label'), hideHeader: true, align: 'end', cell: decisions },
@@ -163,7 +166,7 @@ export default function CheckInReviewPage() {
         {refusedWhy(r) && <div>{t('chk_refused')}: {refusedWhy(r)}</div>}
     </>
     const countColumns: Column<Integrity>[] = [
-        { key: 'company', header: t('chk_company'), cell: r => oneLine(company(r.name)) },
+        { key: 'company', header: t('chk_company'), cell: r => oneLine(company(companyNameIn(locale, r))) },
         { key: 'checkIns', header: t('chk_checkins'), align: 'end', cell: r => count(r.checkIns) },
         { key: 'accepted', header: t('chk_accepted'), align: 'end', cell: r => count(r.accepted) },
         { key: 'flagged', header: t('chk_flagged'), align: 'end', cell: r => count(r.flagged) },
@@ -194,7 +197,7 @@ export default function CheckInReviewPage() {
                     empty={<EmptyState icon={CheckCircleIcon} title={t('chk_queue_none')} />}
                     card={w => (
                         <ListCard
-                            title={w.name}
+                            title={personOf(w)}
                             details={[
                                 { icon: BuildingsIcon, text: company(companyNameIn(locale, { name: w.companyName, nameAr: w.companyNameAr })) },
                                 { icon: ClockIcon, text: when(w) },
@@ -219,7 +222,7 @@ export default function CheckInReviewPage() {
                     empty={<EmptyState icon={DeviceMobileIcon} title={t('chk_integrity_none')} />}
                     card={r => (
                         <ListCard
-                            title={company(r.name)}
+                            title={company(companyNameIn(locale, r))}
                             status={r.refused > 0 ? <StatusBadge tone="problem">{`${t('chk_refused')} ${num(r.refused)}`}</StatusBadge> : undefined}
                             details={[
                                 { icon: DeviceMobileIcon, text: `${t('chk_checkins')} ${num(r.checkIns)}${t('list_separator')}${accepted(r)}` },
@@ -245,7 +248,7 @@ export default function CheckInReviewPage() {
                     <RejectRequest
                         key={rejecting.id}
                         request={{ id: rejecting.id, kind: 'flagged' }}
-                        question={t('requests_flagged_reject_question').replace('{name}', rejecting.name)
+                        question={t('requests_flagged_reject_question').replace('{name}', personOf(rejecting))
                             .replace('{time}', punchTime(rejecting.at, locale)).replace('{date}', punchDay(rejecting.at, locale))}
                         placeholder={t('requests_flagged_reject_placeholder')}
                         done={t('chk_rejected_toast')}
@@ -254,7 +257,7 @@ export default function CheckInReviewPage() {
                     />
                 )}
             </ActionStarts.Provider>
-            {faceOf && <FlaggedFaceDialog punchId={faceOf.id} name={faceOf.name} onClose={() => setFaceOf(null)} />}
+            {faceOf && <FlaggedFaceDialog punchId={faceOf.id} name={personOf(faceOf)} onClose={() => setFaceOf(null)} />}
         </Page>
     )
 }

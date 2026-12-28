@@ -13,6 +13,7 @@ import {
 } from '@/components/ui'
 import { useCompany } from '@/context/CompanyContext'
 import { useLanguage } from '@/context/LanguageContext'
+import { personName, type PersonNames } from '@/lib/names'
 import { companyNameIn } from '@/lib/company-name'
 import { AUDIT_ACTIONS, AUDIT_ACTION_GROUPS, AUDIT_ENTITY_TYPES } from '@/lib/audit-codes'
 import { changeArrow, describeEntry, type DetailLine } from '@/lib/audit-details'
@@ -50,11 +51,11 @@ type AuditLog = {
     // Whether it can be rolled back, as its item stands; none on an act that never can.
     rollback?: RollbackState | null
     createdAt: string
-    user?: { firstName: string; lastName: string; email: string; role: string } | null
-    superAdmin?: { firstName: string; lastName: string; email: string } | null
+    user?: (PersonNames & { email: string; role: string }) | null
+    superAdmin?: (PersonNames & { email: string }) | null
 }
 type Listed = { data: AuditLog[]; total: number; page: number; totalPages: number }
-type Named = { id: string; firstName: string; lastName: string; company?: { name: string; nameAr?: string | null } | null }
+type Named = PersonNames & { id: string; company?: { name: string; nameAr?: string | null } | null }
 const LIMIT = 20
 /** Shown before the rest of an entry's details, which wait behind Show more. */
 const SHOWN = 3
@@ -118,7 +119,7 @@ export default function AuditLogsPage() {
     // Every labelled action and item (lib/audit-codes.ts), alphabetical in the reader's language.
     const sorted = (prefix: 'audit_action_' | 'audit_entity_', codes: readonly string[]) =>
         codes.map(code => ({ value: code, label: label(prefix, code) })).sort((a, b) => a.label.localeCompare(b.label, locale))
-    const nameOf = (p: { firstName: string; lastName: string }) => `${p.firstName} ${p.lastName}`.trim()
+    const nameOf = (p: PersonNames) => personName(p, locale)
     const byName = (a: { label: string }, b: { label: string }) => a.label.localeCompare(b.label, locale)
 
     const filtersOn = (filters.performedById ? 1 : 0) + (filters.entityType ? 1 : 0) + (filters.action ? 1 : 0) + (filters.startDate || filters.endDate ? 1 : 0)

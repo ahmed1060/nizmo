@@ -835,7 +835,23 @@ other filled in when one is typed, if that's possible.
      - the two messages a client's people are given: who changed each.
      A location keeps no author on any page. Who uploaded a client's tax file
      is the tax portal's, left as it is.
-   - **Then** the staff screens found left when these started (2026-12-28).
+   - **8t. The staff screens left (Done, #646):** found when these last
+     steps started, still in English on an Arabic page:
+     - the team leaders to pick from in Add employee, on a person's profile
+       and where a team is handed over, with who's in the team, in the page's
+       order;
+     - a person's profile: their own name at its top, their leader, their
+       company, and the clients they answer for;
+     - a person's history, and Add bonus and Add deduction;
+     - Usernames, on the page and in its file, found by a name in either
+       language;
+     - a location's client on Locations, found in either language too;
+     - the Super Admin's Who can, All users, Audit log and Check-ins.
+     Left out, each with one name or a record as it was written: Super Admins
+     and a client's people, who have one name; an audit entry's own details;
+     the payroll file and the emails to staff, written in English; and the
+     tax portal, left alone while it's worked on: its email, its notices, and
+     its upload.
 
 ## 4. A development database (Done)
 
@@ -8162,3 +8178,6 @@ No migration.
   and last edit, paid a cost charged to a client, passed custody on, or changed
   a client message is named in the page's language. An edit keeps its author's
   id from now on. No migration.
+- **2026-12-28:** Names, step 8t (#646), the last: the staff screens that still
+  named people, clients or a company in English on an Arabic page. No
+  migration. What's left in one language, and why, is in step 8t.

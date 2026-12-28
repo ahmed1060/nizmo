@@ -159,6 +159,9 @@ export class AuditLogService {
                         select: {
                             firstName: true,
                             lastName: true,
+                            // For the page's language (LATER_CHANGES_PLAN.md §3.1, step 8t).
+                            firstNameAr: true,
+                            lastNameAr: true,
                             email: true,
                             role: true,
                             companyId: true

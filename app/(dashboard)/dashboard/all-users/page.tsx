@@ -17,6 +17,7 @@ import {
     SearchInput, SearchSelect, StatusBadge, StatusCounts, TabLinks, pageInRange, type Column,
 } from '@/components/ui'
 import { useLanguage } from '@/context/LanguageContext'
+import { personName, type PersonNames } from '@/lib/names'
 import { companyNameIn, companyOptions } from '@/lib/company-name'
 import { useToast } from '@/context/ToastContext'
 import { COUNTED_STATUSES, STATUS_TONE, STATUS_WORD, type CountedStatus } from '@/lib/person-status'
@@ -42,10 +43,8 @@ import { useAddressPage, useAddressSearch, useAddressState } from '@/components/
  * status, each pressed to show only theirs, kept in the address as
  * `?status=` (LATER_CHANGES_PLAN.md §6, PR 384).
  */
-type Person = {
+type Person = PersonNames & {
     id: string
-    firstName: string
-    lastName: string
     email: string
     username?: string | null
     role: string
@@ -137,7 +136,7 @@ export default function AllUsersPage() {
         />
     ) : null
 
-    const nameOf = (p: Person) => `${p.firstName} ${p.lastName}`
+    const nameOf = (p: Person) => personName(p, locale)
     const roleWord = (r: string) => t(`role_${r.toLowerCase()}` as TranslationKey) || r
     // Each company in the page's language, or the one it has (PR 411).
     const companyOf = (p: Person) => p.company ? <bdi>{companyNameIn(locale, p.company)}</bdi> : t('all_users_no_company')

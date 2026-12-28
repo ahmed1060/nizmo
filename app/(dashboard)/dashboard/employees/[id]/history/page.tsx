@@ -4,6 +4,7 @@ import useSWR from 'swr'
 import { fetcher, SWRError } from '@/lib/swr-fetcher'
 import { useParams, usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useLanguage } from '@/context/LanguageContext'
+import { personName, type PersonNames } from '@/lib/names'
 import { useToast } from '@/context/ToastContext'
 import { EmptyState, Page, PageHeader, Tabs } from '@/components/ui'
 import { HourglassIcon } from '@phosphor-icons/react/ssr'
@@ -37,10 +38,8 @@ import { Adjustments, type SalaryAdjustment } from './Adjustments'
 type Tab = HistoryTab
 
 
-interface Employee {
+interface Employee extends PersonNames {
     id: string
-    firstName: string
-    lastName: string
     salary?: number
     companyId?: string | null
     teamLeaderId?: string | null
@@ -54,7 +53,7 @@ const NO_ADJUSTMENTS: SalaryAdjustment[] = []
 const NO_ROWS: never[] = []
 
 export default function EmployeeHistoryPage() {
-    const { t } = useLanguage()
+    const { t, locale } = useLanguage()
     const { showToast } = useToast()
     const viewer = useViewer()
     const params = useParams()
@@ -140,7 +139,7 @@ export default function EmployeeHistoryPage() {
     // debts, which it waits for, and says when they didn't load (Codex on PR 370).
     const salaryLists = parts.months ? [recordsQuery] : [settlementsQuery, debtsQuery]
 
-    const name = employee ? `${employee.firstName} ${employee.lastName}`.trim() : ''
+    const name = employee ? personName(employee, locale) : ''
     const tabLabel: Record<Tab, string> = {
         salary: canSeeSalary ? t('salary_label') : t('history'),
         'day-off': t('hist_tab_day_off'),

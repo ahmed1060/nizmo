@@ -105,7 +105,7 @@ describe("the hand-off modal asks a question rather than reporting an error", ()
     it("names the people instead of counting them", () => {
         // "7 people" is a number to accept; a list is a decision somebody can
         // actually make.
-        expect(HANDOFF).toMatch(/reports\.map\(/)
+        expect(HANDOFF).toMatch(/peopleInOrder\(reports, locale\)\.map\(/)
     })
 
     it("sends null to unassign, never an empty string", () => {

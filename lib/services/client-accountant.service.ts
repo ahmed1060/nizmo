@@ -117,14 +117,14 @@ export async function setClientAccountant(user: Actor, body: unknown): Promise<C
 }
 
 /**
- * The clients a person is the responsible accountant for, by name, for their
+ * The clients a person is the responsible accountant for, by name in both
+ * languages, for their
  * profile's Contacting clients card. An archived client isn't among them.
  */
-export async function clientsAnsweredFor(userId: string): Promise<string[]> {
-    const clients = await prisma.client.findMany({
+export async function clientsAnsweredFor(userId: string): Promise<{ name: string; nameAr: string | null }[]> {
+    return prisma.client.findMany({
         where: { responsibleAccountantId: userId, archivedAt: null },
-        select: { name: true },
+        select: { name: true, nameAr: true },
         orderBy: [{ name: "asc" }, { id: "asc" }],
     })
-    return clients.map(c => c.name)
 }

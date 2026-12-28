@@ -7,6 +7,7 @@ import { MinusCircleIcon, PlusCircleIcon } from '@phosphor-icons/react/ssr'
 import AccessDenied from '@/components/AccessDenied'
 import { Button, ButtonLink, Card, Choice, Field, Page, PageHeader, TextArea, TextInput } from '@/components/ui'
 import { useLanguage } from '@/context/LanguageContext'
+import { personName, type PersonNames } from '@/lib/names'
 import { useToast } from '@/context/ToastContext'
 import { COPY, MAX_DAYS, MAX_EGP, daysError, fixedError, refusedDays, type AdjustmentKind, type AdjustmentUnit } from '@/lib/adjustment-form'
 import { sentenceOf } from '@/lib/server-sentence'
@@ -38,8 +39,8 @@ export default function AddAdjustment({ kind }: { kind: AdjustmentKind }) {
     // let them fill it in and the server refused it.
     const mayAdjust = can('salary_adjustments.add')
     const own = !!viewer?.id && viewer.id === id
-    const person = useSWR<{ data: { firstName: string; lastName: string } }>(mayAdjust && id && !own ? `/api/users?id=${id}` : null, fetcher)
-    const name = person.data?.data ? `${person.data.data.firstName} ${person.data.data.lastName}`.trim() : ''
+    const person = useSWR<{ data: PersonNames }>(mayAdjust && id && !own ? `/api/users?id=${id}` : null, fetcher)
+    const name = person.data?.data ? personName(person.data.data, locale) : ''
 
     const [unit, setUnit] = useState<AdjustmentUnit>('DAYS')
     const [amount, setAmount] = useState('')

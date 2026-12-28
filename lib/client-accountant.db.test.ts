@@ -254,7 +254,7 @@ describe.skipIf(!ADMIN_URL)("the responsible accountant, in Postgres", () => {
     describe("the clients a person answers for", () => {
         it("are named, by name, an archived client left out", async () => {
             await db.query(`UPDATE "Client" SET "responsibleAccountantId" = 't1' WHERE id IN ('noor', 'old')`)
-            expect(await accountants.clientsAnsweredFor("t1")).toEqual(["Al Noor", "Delta Foods"])
+            expect((await accountants.clientsAnsweredFor("t1")).map(c => c.name)).toEqual(["Al Noor", "Delta Foods"])
             expect(await accountants.clientsAnsweredFor("e1")).toEqual([])
         })
     })

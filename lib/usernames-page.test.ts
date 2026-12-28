@@ -133,7 +133,7 @@ describe("The Excel file", () => {
     it("has a row for each person, their role in the reader's language and an empty cell for no username", async () => {
         const { sheetRows } = await import("@/lib/usernames-list")
         const roleWord = (r: string) => ({ EMPLOYEE: "Employee", TEAM_LEADER: "Team leader", ADMIN: "Admin" } as Record<string, string>)[r]
-        expect(sheetRows(PEOPLE, roleWord)).toEqual([
+        expect(sheetRows(PEOPLE, roleWord, "en")).toEqual([
             { name: "Mona Adel", role: "Employee", username: "mona.a" },
             { name: "Karim Fawzy", role: "Team leader", username: "karim.f" },
             { name: "Hana Saad", role: "Admin", username: "" },
