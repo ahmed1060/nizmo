@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma"
 import { roleParam } from "@/lib/notice"
+import { personParam } from "@/lib/notice-names"
 import { isBuiltInRole } from "@/lib/permissions/built-in"
 import { decodeGrants, type Grants } from "@/lib/permissions/grants"
 import { covers, grantsFromRows } from "@/lib/permissions/grant-rules"
@@ -207,7 +208,7 @@ export class RoleAssignmentService {
             where: { actingUntil: { lte: now }, companyId: { not: null } },
             select: {
                 id: true, role: true, roleId: true, companyId: true, status: true, teamLeaderId: true,
-                firstName: true, lastName: true, returnRoleId: true,
+                firstName: true, lastName: true, firstNameAr: true, lastNameAr: true, returnRoleId: true,
                 assignedRole: { select: { name: true, builtIn: true } },
                 returnRole: { select: { id: true, baseRole: true, name: true } },
             },
@@ -233,7 +234,7 @@ export class RoleAssignmentService {
                 await NotificationService.notifyMany(
                     deciders.map(d => d.id),
                     "ROLE_ACTING_HELD",
-                    { key: "notice_acting_held", params: { name: `${person.firstName} ${person.lastName}`, reason: { key: error.message === "LAST_ADMIN" ? "notice_acting_held_last_admin" : "notice_acting_held_reports" } } },
+                    { key: "notice_acting_held", params: { name: personParam(person), reason: { key: error.message === "LAST_ADMIN" ? "notice_acting_held_last_admin" : "notice_acting_held_reports" } } },
                     `/dashboard/employees/${person.id}`,
                 )
                 continue

@@ -9,6 +9,7 @@ import { encryptFacePhoto, decryptFacePhoto, isJpeg } from "@/lib/face-photo-cry
 import { holdersOf } from "@/lib/permissions/holders"
 import { noticeRow } from "@/lib/notice-row"
 import { optional } from "@/lib/notice"
+import { personParam } from "@/lib/notice-names"
 import { AuditLogService } from "./audit-log.service"
 import { NotificationService } from "./notification.service"
 import { AttendanceChallengeService } from "./attendance-challenge.service"
@@ -291,8 +292,7 @@ async function referenceOf(companyId: string, userId: string) {
  * Super Admin. A critical notice, red and pinned until someone decides (§13.4).
  */
 async function tellReviewers(tx: Prisma.TransactionClient, companyId: string, userId: string, reviewId: string) {
-    const person = await tx.user.findUnique({ where: { id: userId }, select: { firstName: true, lastName: true } })
-    const name = `${person?.firstName ?? ""} ${person?.lastName ?? ""}`.trim()
+    const person = await tx.user.findUnique({ where: { id: userId }, select: { firstName: true, lastName: true, firstNameAr: true, lastNameAr: true } })
     const [reviewers, superAdmins] = await Promise.all([
         tx.user.findMany({
             where: { id: { not: userId }, companyId, status: { in: ["ACTIVE", "OFFLINE"] }, ...holdersOf("attendance.approve_face", "COMPANY") },
@@ -300,7 +300,7 @@ async function tellReviewers(tx: Prisma.TransactionClient, companyId: string, us
         }),
         tx.superAdmin.findMany({ select: { id: true } }),
     ])
-    const row = { type: FACE_REVIEW, priority: "CRITICAL" as const, ...noticeRow({ key: "notice_face_review", params: { name } }) }
+    const row = { type: FACE_REVIEW, priority: "CRITICAL" as const, ...noticeRow({ key: "notice_face_review", params: { name: personParam(person) } }) }
     if (reviewers.length > 0) {
         await tx.notification.createMany({ data: reviewers.map(r => ({ userId: r.id, ...row, relatedId: faceReviewLink(reviewId) })) })
     }

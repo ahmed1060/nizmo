@@ -5978,6 +5978,8 @@ export const en = {
         notice_team_left: "{who} left your team.",
         notice_team_joined_left: "{joined} joined and {left} left your team.",
         notice_someone: "Someone",
+        // A name kept in both languages (lib/notice-names.ts): each language shows its own.
+        notice_name: "{en}",
         notice_people: "{count} people",
         notice_acting_held: "{name}'s acting role has ended, but they cannot return yet: {reason}.",
         notice_acting_held_last_admin: "they are the company's only Admin at work",

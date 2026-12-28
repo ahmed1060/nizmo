@@ -5950,6 +5950,7 @@ export const ar = {
         notice_team_left: "انتهت عضوية {who} في فريقك.",
         notice_team_joined_left: "عضو جديد في فريقك: {joined}، وانتهت عضوية {left} فيه.",
         notice_someone: "شخص ما",
+        notice_name: "{ar}",
         notice_people: "{count} أشخاص",
         notice_acting_held: "انتهى الدور المؤقت لـ {name}، ولا يمكن الرجوع إلى الدور السابق بعد: {reason}.",
         notice_acting_held_last_admin: "هذا الشخص هو المسؤول الوحيد العامل في الشركة",

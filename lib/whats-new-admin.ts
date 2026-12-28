@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-28",
+        prs: [642],
+        en: "Names in a notice's details are written by lib/notice-names.ts (personParam, firstNameParam, sessionParam, nameParam): plain text where there's one name, or the key notice_name with both, which each language fills with its own. The English copy in message is as it was. No migration, no new permission.",
+        ar: "تكتب lib/notice-names.ts الأسماء في تفاصيل الإشعار (personParam وfirstNameParam وsessionParam وnameParam): نص عادي حين يوجد اسم واحد، أو المفتاح notice_name مع الاسمين، وتعرض كل لغة اسمها. والنسخة الإنجليزية في message كما كانت. بلا ترحيل ولا صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-28",
         prs: [641],
         en: "The session keeps a person's first and last names in Arabic too (firstNameAr, lastNameAr), at sign-in and on its minute's check, which now catches a changed name up. After a save, update() makes the server read the names from the account; what the browser sends isn't used. No migration, no new permission.",
         ar: "تحتفظ الجلسة بالاسم الأول واسم العائلة بالعربية أيضًا (firstNameAr وlastNameAr) عند تسجيل الدخول وفي فحص كل دقيقة، الذي أصبح يلحق بالاسم إذا تغيّر. وبعد الحفظ يقرأ الخادم الاسم من الحساب، ولا يستخدم ما يرسله المتصفح. بلا ترحيل ولا صلاحية جديدة.",

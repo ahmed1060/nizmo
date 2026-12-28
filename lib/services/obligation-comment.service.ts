@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma"
 import { grantFor } from "@/lib/permissions/can"
 import { verifyResourceAccess } from "@/lib/security"
 import { personName, nameInArabic } from "@/lib/names"
+import { nameParam } from "@/lib/notice-names"
 import { changesOf } from "@/lib/audit-changes"
 import { loggedAs } from "@/lib/client-session"
 import { commentTextOf, commentSnippet } from "@/lib/obligation-comment"
@@ -67,7 +68,7 @@ export class ObligationCommentService {
             if (told.length > 0) {
                 const { NotificationService } = await import("./notification.service")
                 await NotificationService.notifyMany(told, "OBLIGATION_COMMENT",
-                    { key: "notice_obligation_comment" as never, params: { name: authorName, title: obligation.title, text: commentSnippet(text) } },
+                    { key: "notice_obligation_comment" as never, params: { name: nameParam({ en: authorName, ar: authorNameAr }), title: obligation.title, text: commentSnippet(text) } },
                     obligationId, tx)
             }
             const { AuditLogService } = await import("./audit-log.service")

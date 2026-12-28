@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma"
 import { noticeRow } from "@/lib/notice-row"
+import { personParam } from "@/lib/notice-names"
 import { planTeamNotifications, type TeamMove } from "@/lib/team-notifications"
 
 /**
@@ -29,9 +30,9 @@ export async function notifyTeamMoves(moves: TeamMove[]): Promise<void> {
         }
         const people = await prisma.user.findMany({
             where: { id: { in: [...ids] } },
-            select: { id: true, firstName: true, lastName: true },
+            select: { id: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true },
         })
-        const names = new Map(people.map(p => [p.id, `${p.firstName} ${p.lastName}`.trim()]))
+        const names = new Map(people.map(p => [p.id, personParam(p)]))
 
         const plan = planTeamNotifications(real, names)
         if (plan.length === 0) return

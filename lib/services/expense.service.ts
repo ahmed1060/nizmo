@@ -8,6 +8,7 @@ import { can, grantFor } from "@/lib/permissions/can"
 import { seenAt } from "@/lib/permissions/home"
 import { holdersOf } from "@/lib/permissions/holders"
 import { personName } from "@/lib/names"
+import { firstNameParam } from "@/lib/notice-names"
 import type { Locale } from "@/lib/translations"
 import {
     EXPENSE_PAGE, EXPENSE_STATUSES, amountOf, custodyPartOf, dateAllowed, detailsOf, mayChange, purposeOf, reasonOf, receiptNeeded,
@@ -59,9 +60,6 @@ const personId = (actor: ExpenseActor) => (isSuperAdmin(actor) ? null : actor.us
 
 /** Who's in the audit log as having done it. */
 const auditActor = (actor: ExpenseActor) => (isSuperAdmin(actor) ? { superAdminId: actor.user.id } : { userId: actor.user.id })
-
-/** A notification names someone by their first name, as a salary advance's does. */
-const firstNameOf = (u: { firstName: string } | null | undefined) => u?.firstName ?? ""
 
 const NAME = { firstName: true, lastName: true, firstNameAr: true, lastNameAr: true } as const
 
@@ -131,17 +129,17 @@ export class ExpenseService {
      */
     static async add(actor: ExpenseActor, draft: ExpenseDraft): Promise<{ id: string }> {
         const forSomeone = typeof draft.forUserId === "string" && draft.forUserId && draft.forUserId !== actor.user.id ? draft.forUserId : null
-        let person: { id: string; companyId: string; teamLeaderId: string | null; firstName: string }
+        let person: { id: string; companyId: string; teamLeaderId: string | null; firstName: string; firstNameAr: string | null }
         if (forSomeone) {
             if (!can(actor.user, "expenses.pay")) throw new Error("FORBIDDEN")
-            const found = await prisma.user.findUnique({ where: { id: forSomeone }, select: { id: true, companyId: true, teamLeaderId: true, firstName: true } })
+            const found = await prisma.user.findUnique({ where: { id: forSomeone }, select: { id: true, companyId: true, teamLeaderId: true, firstName: true, firstNameAr: true } })
             if (!found?.companyId || !can(actor.user, "expenses.pay", { companyId: found.companyId, userId: found.id, teamLeaderId: found.teamLeaderId })) throw new Error("EXPENSE_PERSON_NOT_FOUND")
             person = { ...found, companyId: found.companyId }
         } else {
             if (isSuperAdmin(actor) || !actor.user.companyId) throw new Error("FORBIDDEN")
             const own = { companyId: actor.user.companyId, userId: actor.user.id }
             if (!can(actor.user, "expenses.add_own", own) && !can(actor.user, "expenses.pay", own)) throw new Error("FORBIDDEN")
-            const found = await prisma.user.findUnique({ where: { id: actor.user.id }, select: { id: true, companyId: true, teamLeaderId: true, firstName: true } })
+            const found = await prisma.user.findUnique({ where: { id: actor.user.id }, select: { id: true, companyId: true, teamLeaderId: true, firstName: true, firstNameAr: true } })
             if (!found || found.companyId !== actor.user.companyId) throw new Error("FORBIDDEN")
             person = { ...found, companyId: found.companyId }
         }
@@ -174,11 +172,11 @@ export class ExpenseService {
             const { NotificationService } = await import("./notification.service")
             const leftOut = [person.id, ...(addedById ? [addedById] : [])]
             if (forSomeone) {
-                const adder = addedById ? await tx.user.findUnique({ where: { id: addedById }, select: { firstName: true } }) : null
-                await NotificationService.notify(person.id, "EXPENSE_ADDED", { key: "notice_expense_added", params: { name: firstNameOf(adder) || (actor.user.name ?? "") } }, row.id, tx)
+                const adder = addedById ? await tx.user.findUnique({ where: { id: addedById }, select: { firstName: true, firstNameAr: true } }) : null
+                await NotificationService.notify(person.id, "EXPENSE_ADDED", { key: "notice_expense_added", params: { name: firstNameParam(adder) || (actor.user.name ?? "") } }, row.id, tx)
             }
             const approvers = await this.approversOf(tx, person, leftOut)
-            await NotificationService.notifyMany(approvers, "EXPENSE_SENT", { key: "notice_expense_sent", params: { name: person.firstName } }, row.id, tx)
+            await NotificationService.notifyMany(approvers, "EXPENSE_SENT", { key: "notice_expense_sent", params: { name: firstNameParam(person) } }, row.id, tx)
             return row
         }, LOCK_WAIT)
     }

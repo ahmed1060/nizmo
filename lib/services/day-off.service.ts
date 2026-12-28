@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma"
 import { noticeRow } from "@/lib/notice-row"
 import { optional } from "@/lib/notice"
+import { sessionParam } from "@/lib/notice-names"
 import { can, type Target } from "@/lib/permissions/can"
 import { holdersOf } from "@/lib/permissions/holders"
 import { CreateDayOffInput, AdminUpdateDayOffInput } from "../validations/day-off.schema"
@@ -65,7 +66,6 @@ export class DayOffService {
     static async create(input: CreateDayOffInput, session: any) {
         const userId = session.user.id
         const userCompanyId = session.user.companyId
-        const userName = session.user.name
 
         const requestDateStr = new Date(input.date).toISOString().split('T')[0]
         // Only a regular day off runs over several days; the others are their one day, whatever end is sent.
@@ -164,7 +164,7 @@ export class DayOffService {
             await NotificationService.notifyMany(
                 admins.map(admin => admin.id),
                 'DAY_OFF_REQUEST',
-                { key: 'notice_dayoff_requested', params: { name: userName, type: { key: `notice_dayoff_type_${input.type}` }, when } },
+                { key: 'notice_dayoff_requested', params: { name: sessionParam(session.user), type: { key: `notice_dayoff_type_${input.type}` }, when } },
                 newRequest.id,
                 tx
             )

@@ -8,6 +8,7 @@ import { prisma } from "@/lib/prisma"
 import type { Prisma } from "@prisma/client"
 import { noticeRow } from "@/lib/notice-row"
 import { roleKindParam } from "@/lib/notice"
+import { sessionParam } from "@/lib/notice-names"
 import { can, canCompanyWide } from "@/lib/permissions/can"
 import { scopesToTeam, teamMemberWhere, and } from "@/lib/team-scope"
 import { checkAssignees } from "./assignee-guard"
@@ -578,7 +579,7 @@ export class TaskService {
                     data: assigneeIds.map((uid: string) => ({
                         userId: uid,
                         type: 'TASK_UPDATED',
-                        ...noticeRow({ key: 'notice_task_updated', params: { title: title || existingTask.title, role: roleKindParam(userRole), name: userName } }),
+                        ...noticeRow({ key: 'notice_task_updated', params: { title: title || existingTask.title, role: roleKindParam(userRole), name: sessionParam(session.user) } }),
                         relatedId: id
                     }))
                 })
@@ -832,7 +833,7 @@ export class TaskService {
             }
 
             // Whoever may review it, not only who made it (work-notices.ts).
-            if (readyForReview) await tellTaskReviewers(tx, id, userId, 'notice_task_submitted', { title: task.title, name: session.user.name ?? '' })
+            if (readyForReview) await tellTaskReviewers(tx, id, userId, 'notice_task_submitted', { title: task.title, name: sessionParam(session.user) })
 
             return task
         }, LOCK_WAIT)

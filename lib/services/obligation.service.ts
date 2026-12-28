@@ -1,6 +1,8 @@
 import { TASK_NOTE_MAX } from "@/lib/new-task"
 import { reassignedHandIns, recordAssigneeHandIn, reopenAssigneeHandIns, requestAssigneeHandIns, requiredAssigneeIds } from "@/lib/assignee-hand-ins"
 import { prisma } from "@/lib/prisma"
+import type { NoticeParam } from "@/lib/notice"
+import { sessionParam } from "@/lib/notice-names"
 import { can, canCompanyWide, grantFor } from "@/lib/permissions/can"
 import { holdersOf } from "@/lib/permissions/holders"
 import { scopesToTeam, assignedToReportsWhere, and } from "@/lib/team-scope"
@@ -168,7 +170,7 @@ async function approversOf(db: Db, companyId: string, people: { id: string; team
 }
 
 /** Tells these people, but whoever did it, of an obligation (§7.33, 33a). */
-async function tell(db: Db, people: string[], actorId: string, type: string, key: string, params: Record<string, string>, relatedId: string | null) {
+async function tell(db: Db, people: string[], actorId: string, type: string, key: string, params: Record<string, NoticeParam>, relatedId: string | null) {
     const told = people.filter(id => id !== actorId)
     if (told.length === 0) return
     const { NotificationService } = await import("./notification.service")
@@ -675,7 +677,7 @@ export class ObligationService {
             if (newStatus === 'PENDING_CONFIRMATION' && current.status !== 'PENDING_CONFIRMATION' && updated.companyId) {
                 const approvers = await approversOf(tx, updated.companyId, Array.isArray(updated.assignees) ? updated.assignees : [])
                 if (submitting) {
-                    await tell(tx, approvers, userId, 'OBLIGATION_HANDED_IN', 'notice_obligation_handed_in', { name: userName, title: updated.title }, id)
+                    await tell(tx, approvers, userId, 'OBLIGATION_HANDED_IN', 'notice_obligation_handed_in', { name: sessionParam(session.user), title: updated.title }, id)
                 } else {
                     await tell(tx, approvers, "", 'OBLIGATION_HANDED_IN', 'notice_obligation_all_handed_in', { title: updated.title }, id)
                 }
