@@ -38,7 +38,6 @@ statement below was checked against the code of that day (`891a5fc1`).
   seconds, and the icon brings it out and puts it back (§1.4).
 - Not now takes the bar away for good and moves the offer to the bell's
   list, where it stays until the person says it's installed (§1.4).
-
 - The check-in app keeps Nizmo's name and icon outside (§1.5).
 
 ### 1.2 What shows today
@@ -191,15 +190,20 @@ installed copy, the bell then offers to turn notifications on, as now.
 
 ### 1.6 The steps
 
-No migration, and no new package. Each is a PR with a Codex review, merged
+No migration. `sharp`, which draws the icons, came with Next.js already and
+is now named in `package.json`. Each is a PR with a Codex review, merged
 on the owner's word:
 
 1. **The tab:** the name, the icon and the title bug, for a company's people
    and for clients. The Branding tab's hint says the logo shows there too.
+   **Built, merged on the owner's word and live on 28 December 2026 (#648).**
+   Not tried yet on a signed-in account.
 2. **What's installed:** the logo drawn as a square icon at the sizes phones
    ask for; the manifest and the iPhone's name and icon for the signed-in
    person's company; none on the sign-in page, and the phone icon with its
-   line.
+   line. **Built, in #650, not merged.** The icon's address is signed and
+   opens with no session, as a phone may ask for it without one; it gives
+   only the small picture of the logo.
 3. **The bar:** the offer, the iPhone's steps, the item in the bell's list,
    the cookie that keeps the choice, and the bell's steps in the company's
    name.
@@ -247,3 +251,7 @@ computers is Nizmo's, though its title is the company's.
 - **2026-12-28, code started:** The owner agreed that the check-in app keeps
   Nizmo's name and icon outside, so nothing in §1 is Open, and started the
   code: §1.6's three steps, in order.
+- **2026-12-28, step 1 live, step 2 built:** The tab went live on the owner's
+  word (#648). What's installed, with the sign-in page's line, is #650. A
+  WebP logo is drawn like the others, and a letter is drawn from outlines of
+  the app's own typefaces.
