@@ -12,8 +12,8 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-28",
-        en: "Once you sign in, the browser tab shows the page you're on, then your company's name and logo, in place of Nizmo's. In the client's area, it's the office's. The sign-in page is as it was.",
-        ar: "بعد تسجيل الدخول، يعرض تبويب المتصفح اسم الصفحة ثم اسم شركتك وشعارها بدلًا من Nizmo، ويعرض في بوابة العملاء اسم المكتب وشعاره. وتبقى صفحة تسجيل الدخول كما هي.",
+        en: "Once you sign in, the browser tab shows the page you're on, then the name and logo at the top of your side menu, in place of Nizmo's. In the client's area, it's the office's. The sign-in page is as it was.",
+        ar: "بعد تسجيل الدخول، يعرض تبويب المتصفح اسم الصفحة ثم الاسم والشعار الظاهرين أعلى القائمة الجانبية بدلًا من Nizmo، ويعرض في بوابة العملاء اسم المكتب وشعاره. وتبقى صفحة تسجيل الدخول كما هي.",
     },
     {
         on: "2026-12-28",
