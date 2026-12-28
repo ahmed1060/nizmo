@@ -82,7 +82,7 @@ export function TaskNotFound() {
  * decision; what needs saying about it; its details, notes and files; then
  * its costs, location history and what its assignee hands in.
  */
-export default function TaskDetailClient({ task: initialTask, now, userRole, userId, creator, isRestricted, isFormer = false, costNamesFromList = false, rating = null, moreTimeAsked = false, authorsAr = {}, nested }: {
+export default function TaskDetailClient({ task: initialTask, now, userRole, userId, creator, isRestricted, isFormer = false, costNamesFromList = false, rating = null, moreTimeAsked = false, authorsAr, nested }: {
     task: any
     /** When the server drew it, so its deadline reads the same on the server and here. */
     now: number
@@ -885,9 +885,6 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
     const transferable = !isRestricted && !nested?.finished && canTransfer && ['IN_PROGRESS', 'PENDING'].includes(task.status)
     // What the last edit changed, for whoever it's for to see.
     const seesChanges = (task.isEdited || isEditedPersistent) && isOnTask
-    const lastEdit = [...(Array.isArray(task.comments) ? task.comments : [])].reverse().find((l: any) => l.type === 'TASK_EDITED')
-    // Its name and id alone: the compiler takes a line of the log passed on as one that may be changed.
-    const editedBy = logAuthor({ author: lastEdit?.author, authorId: lastEdit?.authorId }, authorsAr, locale) || t('an_admin')
     const place = (task.place || task.location) ? placeOf(task) : null
 
     const showReturnInHeader = ['PENDING_CONFIRMATION', 'IN_PROGRESS'].includes(task.status) && mayReturnToProgress && !hasReimbursements
@@ -971,7 +968,7 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
             {/* Changed since it was given: whoever it's for sees what changed, and says they've seen it. */}
             {task.isEdited && (!seesOthersTasks || isOnTask) && (
                 <Card title={t('task_updated_alert')}>
-                    <p>{t('task_updated_msg').replace('{author}', editedBy)}</p>
+                    <LastEditLine task={task} authorsAr={authorsAr} />
                     <div className="ui-form-actions">
                         <Button variant="primary" onClick={() => action.run('dismiss', handleDismiss)} disabled={action.running} busy={action.is('dismiss')}>{t('i_understand_button')}</Button>
                         {/* They stay until the change is seen, so it can be opened again and closing it
@@ -1241,14 +1238,24 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
     return <div className={nested ? "ui-nested-task-body" : "ui-page"}>{content}</div>
 }
 
+const NO_NAMES: Record<string, string> = {}
+
+/** Who changed the task last, said to whoever it's for. */
+function LastEditLine({ task, authorsAr = NO_NAMES }: { task: any; authorsAr?: Record<string, string> }) {
+    const { t, locale } = useLanguage()
+    const lastEdit = [...(Array.isArray(task.comments) ? task.comments : [])].reverse().find((l: any) => l.type === 'TASK_EDITED')
+    const editedBy = (lastEdit && logAuthor(lastEdit, authorsAr, locale)) || t('an_admin')
+    return <p>{t('task_updated_msg').replace('{author}', editedBy)}</p>
+}
+
 /**
  * The notes on a task, newest first: everything in its log that isn't a cost
  * or a location, which have blocks of their own. The SectionBoundary around
  * it means a malformed log costs only this block, not the page.
  */
-function TaskCommentsLog({ task, authorsAr, userId, locked, onDeleteNote }: {
+function TaskCommentsLog({ task, authorsAr = NO_NAMES, userId, locked, onDeleteNote }: {
     task: any
-    authorsAr: Record<string, string>
+    authorsAr?: Record<string, string>
     userId: string
     /** Past its deadline, for whoever does it: a note stays. */
     locked: boolean
