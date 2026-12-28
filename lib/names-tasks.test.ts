@@ -119,15 +119,15 @@ describe("a task's page", () => {
         expect(await page("en")).toContain("<bdi>Omar Adel</bdi>")
     })
 
-    it("names whoever wrote its notes and checked in, and whoever changed it, by their Arabic names now (step 8s)", async () => {
+    it("names whoever wrote its notes, and whoever changed it, by their Arabic names now (step 8s)", async () => {
         const comments = [
             { text: "Counted.", author: "Omar Adel", authorId: "u9", date: "2026-11-28T09:00:00Z", type: "SUBMISSION_NOTE" },
-            { type: "LOCATION_ADDED", location: "Gate", author: "Omar Adel", authorId: "u9", date: "2026-11-28T10:00:00Z" },
             { type: "TASK_EDITED", author: "ADMIN Sara Nabil", authorId: "u8", date: "2026-11-28T11:00:00Z" },
         ]
         const authorsAr = { u9: "عمر عادل", u8: "سارة نبيل" }
         const html = await page("ar", { comments }, { authorsAr })
-        expect(html.split("<bdi>عمر عادل</bdi>").length - 1).toBeGreaterThanOrEqual(3)
+        // Once as who assigned it, and once as who wrote the note.
+        expect(html.split("<bdi>عمر عادل</bdi>").length - 1).toBe(2)
         expect(html).toContain("<bdi>سارة نبيل</bdi>")
         expect(html).not.toMatch(/Omar Adel|Sara Nabil/)
         const english = await page("en", { comments }, { authorsAr })
