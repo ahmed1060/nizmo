@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma"
 import type { Prisma } from "@prisma/client"
 import { checkTeamAssignment } from "@/lib/team-assignment"
+import type { PersonNames } from "@/lib/names"
 
 /**
  * Where a leader's team goes when the leader stops leading.
@@ -18,7 +19,7 @@ import { checkTeamAssignment } from "@/lib/team-assignment"
 
 export type Rehome = { ids: string[]; to: string | null }
 
-export type Report = { id: string; firstName: string; lastName: string }
+export type Report = PersonNames & { id: string }
 
 export class TeamHandOff {
     /**
@@ -36,7 +37,7 @@ export class TeamHandOff {
     ): Promise<Rehome | null> {
         const reports: Report[] = await prisma.user.findMany({
             where: { teamLeaderId: leader.id, status: { notIn: ['DELETED', 'ARCHIVED'] } },
-            select: { id: true, firstName: true, lastName: true },
+            select: { id: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true },
         })
         if (reports.length === 0) return null
 

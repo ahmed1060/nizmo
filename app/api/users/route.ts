@@ -92,7 +92,7 @@ export const GET = withStandardHandler(async (req, session) => {
                 // fields rather than the relation, for the same reason the
                 // list does it: a leader is a User, and `teamLeader: true`
                 // would attach their whole row, salary included.
-                teamLeader: { select: { id: true, firstName: true, lastName: true } },
+                teamLeader: { select: { id: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true } },
                 // Their WhatsApp number, for their clients, which the profile's
                 // Contacting clients card shows (CLIENT_PORTAL_PLAN.md §7, PR 340).
                 whatsappNumber: true,

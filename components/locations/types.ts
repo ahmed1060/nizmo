@@ -9,7 +9,7 @@ export type LocationItem = {
     radiusMeters?: number | null
     archivedAt: string | null
     createdAt: string
-    client: { id: string; name: string } | null
+    client: { id: string; name: string; nameAr?: string | null } | null
     company: { name: string; nameAr?: string | null }
     /** A task has used it, so it's archived, never deleted (LATER_CHANGES_PLAN.md §7.21). */
     inUse?: boolean

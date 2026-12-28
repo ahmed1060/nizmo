@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-28",
+        en: "Names now show in the page's language on the last screens that kept them in English: a person's profile and history, the team leaders to pick from, Usernames and its Excel file, and the client on Locations.",
+        ar: "أصبحت الأسماء تظهر بلغة الصفحة في آخر الشاشات التي كانت تعرضها بالإنجليزية: صفحة الموظف وسجله، وقائمة قادة الفرق عند الاختيار، وأسماء المستخدمين وملف Excel الخاص بها، والعميل في صفحة المواقع.",
+    },
+    {
+        on: "2026-12-28",
         en: "On an Arabic page, whoever wrote a task's notes or checked in, paid a cost charged to a client, or handed custody on now shows by their Arabic name, including on what was recorded before.",
         ar: "في الصفحة العربية، أصبح مَن كتب ملاحظات المهمة أو سجّل موقعه فيها، ومَن دفع تكلفة محمّلة على عميل، ومَن سلّم عهدة، يظهر باسمه العربي، حتى فيما سُجّل من قبل.",
     },

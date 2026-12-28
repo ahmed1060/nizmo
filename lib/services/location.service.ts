@@ -45,7 +45,7 @@ const likeText = (text: string) => text.replace(/[\\%_]/g, c => `\\${c}`)
 
 const ROW = {
     id: true, name: true, isHq: true, latitude: true, longitude: true, radiusMeters: true, archivedAt: true, createdAt: true,
-    client: { select: { id: true, name: true } },
+    client: { select: { id: true, name: true, nameAr: true } },
     _count: { select: { tasks: true } },
     company: { select: { name: true, nameAr: true } },
 } satisfies Prisma.LocationSelect
@@ -120,7 +120,7 @@ async function holdClient(tx: Tx, clientId: string) {
 }
 
 export class LocationService {
-    /** Locations, by client (shared ones last), each client's HQ first. A search finds one by its name or its client's. */
+    /** Locations, by client (shared ones last), each client's HQ first. A search finds one by its name or its client's, in either language. */
     static async list(session: Session, query: LocationListQuery) {
         const sa = isSuperAdmin(session)
         const companyId = sa ? query.companyId || null : session.user.companyId
@@ -132,7 +132,7 @@ export class LocationService {
             ...(companyId ? { companyId } : {}),
             ...(query.clientId === "shared" ? { clientId: null } : query.clientId ? { clientId: query.clientId } : {}),
             archivedAt: query.archived ? { not: null } : null,
-            ...(search ? { OR: [{ name: { contains: search, mode: "insensitive" } }, { client: { name: { contains: search, mode: "insensitive" } } }] } : {}),
+            ...(search ? { OR: [{ name: { contains: search, mode: "insensitive" } }, { client: { OR: [{ name: { contains: search, mode: "insensitive" } }, { nameAr: { contains: search, mode: "insensitive" } }] } }] } : {}),
         }
         const [data, total] = await Promise.all([
             prisma.location.findMany({

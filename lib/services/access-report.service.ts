@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma"
+import { nameInArabic } from "@/lib/names"
 import { PERMISSIONS, isPermission, type Permission, type Scope } from "@/lib/permissions/catalogue"
 import { rowsHeld } from "@/lib/permissions/grant-rules"
 import { holdersOf } from "@/lib/permissions/holders"
@@ -18,7 +19,7 @@ export class AccessReportService {
         const people = await prisma.user.findMany({
             where: { companyId, status: { not: "DELETED" }, ...holdersOf(permission) },
             select: {
-                id: true, firstName: true, lastName: true, status: true,
+                id: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true, status: true,
                 assignedRole: { select: { id: true, name: true, builtIn: true, grants: { where: { permission }, select: { scope: true } } } },
             },
             orderBy: [{ firstName: "asc" }, { lastName: "asc" }],
@@ -27,7 +28,7 @@ export class AccessReportService {
             permission,
             module: PERMISSIONS[permission].module,
             holders: people.map(p => ({
-                user: { id: p.id, name: `${p.firstName} ${p.lastName}`, status: p.status },
+                user: { id: p.id, name: `${p.firstName} ${p.lastName}`, nameAr: nameInArabic(p), status: p.status },
                 role: { id: p.assignedRole!.id, name: p.assignedRole!.name, builtIn: p.assignedRole!.builtIn },
                 scope: p.assignedRole!.grants[0]?.scope as Scope,
             })),
@@ -38,7 +39,7 @@ export class AccessReportService {
         const user = await prisma.user.findUnique({
             where: { id: userId },
             select: {
-                id: true, firstName: true, lastName: true, status: true, companyId: true,
+                id: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true, status: true, companyId: true,
                 assignedRole: { select: { id: true, name: true, builtIn: true, baseRole: true, grants: { select: { permission: true, scope: true } } } },
             },
         })
@@ -50,7 +51,7 @@ export class AccessReportService {
         const grants = rowsHeld(role?.grants ?? [])
             .map(g => ({ permission: g.permission, module: PERMISSIONS[g.permission].module, scope: g.scope }))
         return {
-            user: { id: user.id, name: `${user.firstName} ${user.lastName}`, status: user.status, companyId: user.companyId },
+            user: { id: user.id, name: `${user.firstName} ${user.lastName}`, nameAr: nameInArabic(user), status: user.status, companyId: user.companyId },
             role: role ? { id: role.id, name: role.name, builtIn: role.builtIn, baseRole: role.baseRole } : null,
             grants,
         }

@@ -32,7 +32,9 @@ import { SuspensionPayDialog } from './profile/SuspensionPayDialog'
 import { askedSuspension, type SuspensionAnswer, type SuspensionQuestion } from '@/lib/suspension-pay'
 import { handoffRefusal } from '@/lib/end-contract'
 import { keepsBothNames, nameAskedFor, profileAccess } from '@/lib/profile-access'
-import { missingLanguages, personName } from '@/lib/names'
+import { missingLanguages, peopleInOrder, personName, type PersonNames } from '@/lib/names'
+import { companyLabel } from '@/lib/company-name'
+import type { ClientName } from '@/lib/client-list'
 import { inPageOrder, savedName } from '@/lib/names/name-fields'
 import { mistakeText } from '@/lib/new-employee-form'
 import { askedNameRefused, dayAfter, PROFILE_FIELDS, profileErrors, refusedField, salaryChanged, salaryMonths, type ProfileField } from '@/lib/profile-form'
@@ -107,19 +109,19 @@ export default function EmployeeProfileForm({ userId, isViewMode = false }: Empl
     // explicit null in the payload, because absent means "leave it alone" and
     // an Admin resolving a hand-off needs to be able to say "unassign".
     const [teamLeaderId, setTeamLeaderId] = useState('')
-    const [myLeader, setMyLeader] = useState<{ firstName: string; lastName: string } | null>(null)
-    const [leaders, setLeaders] = useState<{ id: string; firstName: string; lastName: string }[]>([])
+    const [myLeader, setMyLeader] = useState<PersonNames | null>(null)
+    const [leaders, setLeaders] = useState<(PersonNames & { id: string })[]>([])
     // Set when the server refuses a change because this person still leads a
     // team. It carries the names, so the modal asks about these people rather
     // than about a count.
-    const [handoff, setHandoff] = useState<{ id: string; firstName: string; lastName: string }[] | null>(null)
+    const [handoff, setHandoff] = useState<(PersonNames & { id: string })[] | null>(null)
     // Set when the server asks whether a suspension's days come out of pay,
     // as the save lifts it (LATER_CHANGES_PLAN.md §7.69), and the answers
     // given to this save so far, sent again with the next one.
     const [suspended, setSuspended] = useState<SuspensionQuestion | null>(null)
     const answers = useRef<{ suspensionPay?: SuspensionAnswer; reassignTo?: string | null }>({})
     // Each with its package, which the Super Admin's session doesn't carry.
-    const [companies, setCompanies] = useState<{ id: string, name: string, package?: PackageFacts }[]>([])
+    const [companies, setCompanies] = useState<{ id: string, name: string, nameAr?: string | null, package?: PackageFacts }[]>([])
     // Nothing to load without a user id; the effect below warns about that
     // case rather than loading anything.
     const [loading, setLoading] = useState(Boolean(userId))
@@ -129,7 +131,7 @@ export default function EmployeeProfileForm({ userId, isViewMode = false }: Empl
     // Their WhatsApp number, as kept, for its own card (PR 340).
     const [whatsappNumber, setWhatsappNumber] = useState<string | null>(null)
     // The clients they're the responsible accountant for, which that card names (PR 343).
-    const [accountantFor, setAccountantFor] = useState<string[] | null>(null)
+    const [accountantFor, setAccountantFor] = useState<ClientName[] | null>(null)
     // The id is the request's on the Requests page; one just asked for has none yet.
     // Each name in Arabic too, where it was asked with them (PR 404).
     const [pendingRequest, setPendingRequest] = useState<{ id?: string, newFirstName: string, newLastName: string, newFirstNameAr?: string | null, newLastNameAr?: string | null } | null>(null)
@@ -381,7 +383,9 @@ export default function EmployeeProfileForm({ userId, isViewMode = false }: Empl
     // being typed. Whose it is is known from the first paint, from the layout,
     // before the session hook has loaded.
     const own = userId === viewer?.id
-    const name = `${originalFirstName} ${originalLastName}`.trim() || email
+    const name = personName({ firstName: originalFirstName, lastName: originalLastName, firstNameAr: savedNames.firstNameAr, lastNameAr: savedNames.lastNameAr }, locale) || email
+    const theirCompany = companies.find(c => c.id === companyId)
+    const companyShown = role === 'SUPER_ADMIN' ? 'SHSD' : companyLabel(locale, theirCompany?.name, theirCompany?.nameAr) ?? null
     // One's own name changed, in either language, from the names as they were
     // loaded: asked for where it's asked for (PR 404).
     const nameChanged = firstName !== savedNames.firstName || firstNameAr !== savedNames.firstNameAr || lastName !== savedNames.lastName || lastNameAr !== savedNames.lastNameAr
@@ -697,10 +701,10 @@ export default function EmployeeProfileForm({ userId, isViewMode = false }: Empl
                         email,
                         username: savedUsername,
                         gender,
-                        company: role === 'SUPER_ADMIN' ? 'SHSD' : companies.find(c => c.id === companyId)?.name ?? null,
+                        company: companyShown,
                         role: role === 'SUPER_ADMIN' ? t('role_super_admin') : roleLabel(currentRole, t),
                         acting: actingNote,
-                        teamLeader: myLeader ? `${myLeader.firstName} ${myLeader.lastName}`.trim() : null,
+                        teamLeader: myLeader ? personName(myLeader, locale) : null,
                         status,
                         salary,
                         dayOffCredit: baseDayOffCredit,
@@ -801,9 +805,9 @@ export default function EmployeeProfileForm({ userId, isViewMode = false }: Empl
                     missing={namesMissing}
                     companyId={viewer?.role === 'SUPER_ADMIN' ? companyId || null : null}
                     salaryMonths={salaryMoved ? salaryMonths(today, locale) : null}
-                    company={role === 'SUPER_ADMIN' ? 'SHSD' : companies.find(c => c.id === companyId)?.name ?? null}
-                    ownTeamLeader={myLeader ? `${myLeader.firstName} ${myLeader.lastName}`.trim() : null}
-                    leaders={leaders.filter(l => l.id !== userId).map(l => ({ id: l.id, name: `${l.firstName} ${l.lastName}`.trim() }))}
+                    company={companyShown}
+                    ownTeamLeader={myLeader ? personName(myLeader, locale) : null}
+                    leaders={peopleInOrder(leaders.filter(l => l.id !== userId), locale).map(l => ({ id: l.id, name: personName(l, locale) }))}
                     busy={saving}
                     // Their role, as the form may change it (components/profile/RoleFields.tsx).
                     role={access.role && (
@@ -844,7 +848,7 @@ export default function EmployeeProfileForm({ userId, isViewMode = false }: Empl
             {handoff && (
                 <TeamHandOffDialog
                     leaderId={userId}
-                    leaderName={`${firstName} ${lastName}`.trim()}
+                    leaderName={name}
                     reports={handoff}
                     leaders={leaders}
                     onCancel={() => setHandoff(null)}

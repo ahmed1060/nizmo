@@ -1,15 +1,14 @@
 'use client'
 import { useRef, useState, type FormEvent } from 'react'
 import { useLanguage } from '@/context/LanguageContext'
+import { peopleInOrder, personName, type PersonNames } from '@/lib/names'
 import { focusFirstWrong } from '@/components/attendance-calendar/focus'
 import { Button, Dialog, DialogActions, Field, Select } from '@/components/ui'
 import { handoffLeaders } from '@/lib/end-contract'
 import { countOf } from '@/lib/plural'
 
-export type Person = { id: string; firstName: string; lastName: string }
+export type Person = PersonNames & { id: string }
 export type Leader = Person & { status?: string | null }
-
-const fullName = (p: Person) => `${p.firstName} ${p.lastName}`.trim()
 
 /**
  * "Move their team first", asked whenever something would take a Team Leader
@@ -48,7 +47,7 @@ export function TeamHandOffDialog({ leaderId, leaderName, reports, leaders, onCa
     // While they load, the picker says so, and nothing's answered yet.
     const options = leaders === null
         ? [{ value: '', label: t('loading') }]
-        : [{ value: '', label: t('handoff_unassign') }, ...handoffLeaders(leaders, leaderId).map(l => ({ value: l.id, label: fullName(l) }))]
+        : [{ value: '', label: t('handoff_unassign') }, ...peopleInOrder(handoffLeaders(leaders, leaderId), locale).map(l => ({ value: l.id, label: personName(l, locale) }))]
 
     const cancel = () => { if (!busy) onCancel() }
     const submit = async (e: FormEvent<HTMLFormElement>) => {
@@ -75,7 +74,7 @@ export function TeamHandOffDialog({ leaderId, leaderName, reports, leaders, onCa
                 {/* Named, not counted. "7 people" is a number to accept; a
                     list is a decision an Admin can actually make. */}
                 <ul className="ui-dialog-list">
-                    {reports.map(r => <li key={r.id}><bdi>{fullName(r)}</bdi></li>)}
+                    {peopleInOrder(reports, locale).map(r => <li key={r.id}><bdi>{personName(r, locale)}</bdi></li>)}
                 </ul>
                 <Field label={t('handoff_move_to')} hint={leaders !== null && handoffTo === '' ? t('handoff_unassign_note') : undefined} error={error ?? undefined}>{p => (
                     <Select {...p} name="handoffTo" value={handoffTo} options={options} disabled={busy || leaders === null}

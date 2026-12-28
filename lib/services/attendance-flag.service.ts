@@ -7,6 +7,7 @@ import { LOCK_WAIT, lockPunchMonths, lockedMonths, punchMonthsOf, settledPunches
 import type { Visibility } from "./attendance-punch.service"
 import { addDays } from "@/lib/attendance/calendar"
 import { optional } from "@/lib/notice"
+import { nameInArabic } from "@/lib/names"
 
 /**
  * Check-ins flagged for a person to decide (ATTENDANCE_PLAN.md §9.6, §13.1):
@@ -49,7 +50,7 @@ function visibleSql(v: Visibility): Prisma.Sql {
 
 const SHOWN = {
     id: true, companyId: true, userId: true, punchAtLocal: true, direction: true, flagReasons: true, checkIn: true, receivedAt: true,
-    user: { select: { firstName: true, lastName: true, teamLeaderId: true } },
+    user: { select: { firstName: true, lastName: true, firstNameAr: true, lastNameAr: true, teamLeaderId: true } },
     workLocation: { select: { name: true, latitude: true, longitude: true, radiusMeters: true } },
     phone: { select: { model: true, platform: true } },
     company: { select: { name: true, nameAr: true } },
@@ -57,7 +58,7 @@ const SHOWN = {
 
 const shown = (p: Prisma.AttendancePunchGetPayload<{ select: typeof SHOWN }>) => {
     const { user, punchAtLocal, company, ...rest } = p
-    return { ...rest, at: wallClockText(punchAtLocal), name: `${user!.firstName} ${user!.lastName}`.trim(), teamLeaderId: user!.teamLeaderId, companyName: company.name, companyNameAr: company.nameAr }
+    return { ...rest, at: wallClockText(punchAtLocal), name: `${user!.firstName} ${user!.lastName}`.trim(), nameAr: nameInArabic(user!), teamLeaderId: user!.teamLeaderId, companyName: company.name, companyNameAr: company.nameAr }
 }
 
 export class AttendanceFlagService {
@@ -195,12 +196,12 @@ export class AttendanceFlagService {
                 ) t LEFT JOIN reasons r ON r."companyId" = t."companyId"`,
         ])
         const ids = [...new Set([...refusals.map(r => r.companyId), ...totals.map(t => t.companyId)])]
-        const companies = await prisma.company.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } })
-        const names = new Map(companies.map(c => [c.id, c.name]))
-        type Row = { companyId: string; name: string; checkIns: number; accepted: number; flagged: number; refused: number; refusedBy: Record<string, number>; flaggedBy: Record<string, number> }
+        const companies = await prisma.company.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, nameAr: true } })
+        const names = new Map(companies.map(c => [c.id, c]))
+        type Row = { companyId: string; name: string; nameAr: string | null; checkIns: number; accepted: number; flagged: number; refused: number; refusedBy: Record<string, number>; flaggedBy: Record<string, number> }
         const rows = new Map<string, Row>()
         const row = (companyId: string) => {
-            if (!rows.has(companyId)) rows.set(companyId, { companyId, name: names.get(companyId) ?? "?", checkIns: 0, accepted: 0, flagged: 0, refused: 0, refusedBy: {}, flaggedBy: {} })
+            if (!rows.has(companyId)) rows.set(companyId, { companyId, name: names.get(companyId)?.name ?? "?", nameAr: names.get(companyId)?.nameAr ?? null, checkIns: 0, accepted: 0, flagged: 0, refused: 0, refusedBy: {}, flaggedBy: {} })
             return rows.get(companyId)!
         }
         for (const t of totals) Object.assign(row(t.companyId), { checkIns: t.checkIns, accepted: t.accepted, flagged: t.flagged, flaggedBy: t.flaggedBy })

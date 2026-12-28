@@ -18,7 +18,7 @@ import {
 } from '@/components/ui'
 import type { TranslationKey } from '@/lib/translations'
 import type { LocationAction } from '@/lib/locations'
-import { CLIENT_PAGE_LIMIT } from '@/lib/client-list'
+import { CLIENT_PAGE_LIMIT, clientName } from '@/lib/client-list'
 import { googleMapsLink } from '@/lib/attendance/geo'
 import { locationActions, locationLabel } from '@/lib/locations'
 import { forScope, loadFailed, scopedFetcher, scopedKey } from '@/lib/swr-scoped'
@@ -195,8 +195,8 @@ export default function LocationsList({ clientId, adding = false, onAddingChange
     const owner = (l: LocationItem) => !l.client
         ? t('locations_shared')
         : opensClient
-            ? <Link href={`/dashboard/clients/${l.client.id}`} prefetch={false} className="ui-item-link"><bdi>{l.client.name}</bdi></Link>
-            : <bdi>{l.client.name}</bdi>
+            ? <Link href={`/dashboard/clients/${l.client.id}`} prefetch={false} className="ui-item-link"><bdi>{clientName(l.client, locale)}</bdi></Link>
+            : <bdi>{clientName(l.client, locale)}</bdi>
     const pin = (l: LocationItem) => l.latitude === null || l.longitude === null
         ? <StatusBadge tone="problem">{t('locations_needs_pin')}</StatusBadge>
         : <a href={googleMapsLink(l.latitude, l.longitude)} target="_blank" rel="noopener noreferrer" className="ui-item-link">{t('locations_view_map')}<span className="ui-visually-hidden"> {t('ui_opens_new_tab')}</span></a>

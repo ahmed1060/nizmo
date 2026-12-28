@@ -1,6 +1,7 @@
 'use client'
 import { Fragment, useRef, useState, type FormEvent } from 'react'
 import { useLanguage } from '@/context/LanguageContext'
+import { clientName, clientsInOrder, type ClientName } from '@/lib/client-list'
 import { useToast } from '@/context/ToastContext'
 import { Button, Card, Field, TextInput } from '@/components/ui'
 import { apiErrorText } from '@/lib/api-error-text'
@@ -21,7 +22,7 @@ import { EMPLOYEE_MOBILE_MAX, requiredMobileNumber } from '@/lib/employee-mobile
  * The box under the field names the clients this account is the responsible
  * accountant for, or says it's no client's yet (step 9b, PR 343).
  */
-export function WhatsAppCard({ userId, saved, clients }: { userId: string; saved: string | null; clients: string[] | null }) {
+export function WhatsAppCard({ userId, saved, clients }: { userId: string; saved: string | null; clients: ClientName[] | null }) {
     const { t, locale } = useLanguage()
     const { showToast } = useToast()
     const [value, setValue] = useState(saved ?? '')
@@ -100,7 +101,7 @@ export function WhatsAppCard({ userId, saved, clients }: { userId: string; saved
                         <>
                             <p>{t('profile_whatsapp_note')}</p>
                             {/* Each name as typed, whichever way it reads, joined as the page's language joins a list. */}
-                            <p className="ui-whatsapp-note-clients">{clients.map((name, i) => <Fragment key={i}>{i > 0 && (locale === 'ar' ? '، ' : ', ')}<bdi>{name}</bdi></Fragment>)}</p>
+                            <p className="ui-whatsapp-note-clients">{clientsInOrder(clients, locale).map((client, i) => <Fragment key={i}>{i > 0 && (locale === 'ar' ? '، ' : ', ')}<bdi>{clientName(client, locale)}</bdi></Fragment>)}</p>
                         </>
                     ) : <p>{t('profile_whatsapp_no_clients')}</p>}
                     {!hasMobile && <p className="ui-whatsapp-note-none">{t('profile_whatsapp_none')}</p>}
