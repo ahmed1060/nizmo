@@ -11,10 +11,10 @@ import { readFileSync } from "node:fs"
  */
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, refresh: () => {} }) }))
-vi.mock("@/context/LanguageContext", () => ({ useLanguage: () => ({ locale: "en", t: (key: string) => key }) }))
+vi.mock("@/context/LanguageContext", () => ({ useLanguage: () => ({ locale: viewer.locale, t: (key: string) => key }) }))
 vi.mock("@/context/ToastContext", () => ({ useToast: () => ({ showToast: () => {} }) }))
 vi.mock("@/lib/useModules", () => ({ useModules: () => ({ label: (k: string) => k === "costs" ? "Costs" : k }) }))
-const viewer = { can: true }
+const viewer = { can: true, locale: "en" }
 vi.mock("@/lib/useCan", () => ({ useCan: () => ({ can: () => viewer.can, companyWide: () => viewer.can, scope: () => viewer.can ? "COMPANY" : null }) }))
 vi.mock("@/lib/features/useFeatures", () => ({ useFeatures: () => ({ has: () => true }) }))
 vi.mock("@/components/cash-advances/AdvanceBalanceHint", () => ({ default: () => null }))
@@ -94,10 +94,10 @@ describe("a task's costs", () => {
     })
 })
 
-async function places(t: object, { locked = false, can = true, userId = "u2" } = {}) {
+async function places(t: object, { locked = false, can = true, userId = "u2", authorsAr = undefined as Record<string, string> | undefined } = {}) {
     viewer.can = can
     const { default: TaskLocationHistorySection } = await import("@/components/TaskLocationHistorySection")
-    return renderToStaticMarkup(h(TaskLocationHistorySection, { task: t, setTask: () => {}, userId, locked, setLocationToDelete: () => {} }))
+    return renderToStaticMarkup(h(TaskLocationHistorySection, { task: t, setTask: () => {}, authorsAr, userId, locked, setLocationToDelete: () => {} }))
 }
 const checkIn = (fields: object = {}) => ({
     type: "LOCATION_ADDED", author: "Mona Adel", authorId: "u2", date: "2026-10-29T09:00:00Z",
@@ -115,6 +115,18 @@ describe("a task's location history", () => {
         expect(html).toContain("ui_opens_new_tab")
         expect(html).toContain("Tahrir Square")
         noStyles(html)
+    })
+
+    it("names whoever checked in in the page's language (LATER_CHANGES_PLAN.md §3.1, step 8s)", async () => {
+        const authorsAr = { u2: "منى عادل" }
+        expect(await places(task({ comments: [checkIn()] }), { authorsAr })).toContain("<bdi>Mona Adel</bdi>")
+        viewer.locale = "ar"
+        try {
+            expect(await places(task({ comments: [checkIn()] }), { authorsAr })).toContain("<bdi>منى عادل</bdi>")
+            expect(await places(task({ comments: [checkIn({ authorId: null })] }), { authorsAr })).toContain("<bdi>Mona Adel</bdi>")
+        } finally {
+            viewer.locale = "en"
+        }
     })
 
     it("says how it was checked as a status, in words", async () => {

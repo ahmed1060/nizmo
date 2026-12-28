@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-28",
+        en: "On an Arabic page, whoever wrote a task's notes or checked in, paid a cost charged to a client, or handed custody on now shows by their Arabic name, including on what was recorded before.",
+        ar: "في الصفحة العربية، أصبح مَن كتب ملاحظات المهمة أو سجّل موقعه فيها، ومَن دفع تكلفة محمّلة على عميل، ومَن سلّم عهدة، يظهر باسمه العربي، حتى فيما سُجّل من قبل.",
+    },
+    {
+        on: "2026-12-28",
         en: "On a task or an obligation decided from now on, the name of whoever decided it, beside its status, shows in the page's language. Those decided before keep the name they were saved with.",
         ar: "في المهام والالتزامات التي يُتخذ فيها قرار من الآن، يظهر اسم مَن اتخذه بجوار الحالة بلغة الصفحة. أما ما اتُّخذ فيه قرار من قبل فيبقى بالاسم المحفوظ معه.",
     },

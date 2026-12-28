@@ -5468,3 +5468,4 @@ changed:
 - **2026-12-28:** A notification names a person in the reader's language (§5.1, `LATER_CHANGES_PLAN.md` §3.1, step 8p).
 - **2026-12-28:** A notification names a client or a company in the reader's language too (§5.1, `LATER_CHANGES_PLAN.md` §3.1, step 8q).
 - **2026-12-28:** Who decided a task or an obligation, beside its status, is named in the page's language (§5.5, `LATER_CHANGES_PLAN.md` §3.1, step 8r).
+- **2026-12-28:** Who wrote a task's notes and check-ins, paid a charged cost, passed custody on or changed a client message is named in the page's language (§5.5, `LATER_CHANGES_PLAN.md` §3.1, step 8s).

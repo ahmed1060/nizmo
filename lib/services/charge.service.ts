@@ -125,10 +125,10 @@ export async function toCollect(user: Actor, filters: ChargeFilters, where: Pris
 
 /** A charge as the tab lists it. */
 export const CHARGE_ROW = {
-    id: true, amount: true, serviceFee: true, description: true, authorName: true, receiptUrl: true,
+    id: true, amount: true, serviceFee: true, description: true, authorId: true, authorName: true, receiptUrl: true,
     notCharged: true, collectedAt: true, createdAt: true,
     // The client in Arabic too, for the page's language (LATER_CHANGES_PLAN.md §3.1, 8m).
-    task: { select: { id: true, title: true, client: { select: { id: true, name: true, nameAr: true } } } },
+    task: { select: { id: true, title: true, companyId: true, client: { select: { id: true, name: true, nameAr: true } } } },
 } satisfies Prisma.TaskCostSelect
 
 /** An amount as sent: a number, or one typed, to the piastre. */

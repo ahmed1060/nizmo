@@ -7,6 +7,7 @@ import MessageEditor from '@/components/client-messages/MessageEditor'
 import { Button, EmptyState, Page, PageHeader } from '@/components/ui'
 import { useLanguage } from '@/context/LanguageContext'
 import { useViewer } from '@/lib/useCan'
+import { nameIn } from '@/lib/names'
 import { fetcher, SWRError } from '@/lib/swr-fetcher'
 import type { CompanyMessage, MessageKind } from '@/lib/client-message-template'
 import { MESSAGE_NAME, clientPortalTabHref, companyMessageApi, companyMessagesApi } from '@/lib/client-message-pages'
@@ -21,7 +22,7 @@ import { MESSAGE_NAME, clientPortalTabHref, companyMessageApi, companyMessagesAp
  * refuses anyone without client_messages.manage.
  */
 export default function CompanyMessagePage({ kind, companyId }: { kind: MessageKind; companyId?: string }) {
-    const { t } = useLanguage()
+    const { t, locale } = useLanguage()
     // Who is looking comes from the layout on the first paint, so neither page flashes refused while the session loads.
     const viewer = useViewer()
     const superAdmin = companyId !== undefined
@@ -72,7 +73,7 @@ export default function CompanyMessagePage({ kind, companyId }: { kind: MessageK
                 saveUrl={(kind, language) => companyMessageApi(scope, kind, language)}
                 reload={async () => (await mutate())?.data?.messages}
                 noteOf={(message, day) => message.own
-                    ? t('cmsg_company_own_note').replace('{name}', message.changedBy ?? '').replace('{date}', day ?? '')
+                    ? t('cmsg_company_own_note').replace('{name}', nameIn(locale, { en: message.changedBy ?? '', ar: message.changedByAr })).replace('{date}', day ?? '')
                     : t('cmsg_company_nizmo_note')}
                 savedSay="cmsg_company_saved"
             />

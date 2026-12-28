@@ -4,7 +4,9 @@ export type ChargeRow = {
     amount: number
     serviceFee: number
     description: string | null
+    /** Who paid it, as they were named then, and the Arabic name they have now. */
     authorName: string | null
+    authorNameAr?: string | null
     receiptUrl: string | null
     notCharged: boolean
     collectedAt: string | null

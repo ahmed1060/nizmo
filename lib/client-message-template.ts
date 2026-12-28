@@ -40,7 +40,7 @@ export type ClientMessages = Record<MessageKind, Record<MessageLanguage, string>
  * was last written; none for one never changed. That time is also what a
  * save says it started from.
  */
-export type NizmoMessage = { kind: MessageKind; language: MessageLanguage; text: string; changedBy: string | null; changedAt: string | null }
+export type NizmoMessage = { kind: MessageKind; language: MessageLanguage; text: string; changedBy: string | null; changedByAr?: string; changedAt: string | null }
 
 /**
  * One of a company's messages, as it uses it (§7.1, step 10c-1; PR 348):

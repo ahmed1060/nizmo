@@ -11,6 +11,7 @@ import { useCan } from '@/lib/useCan'
 import { Button, Card, Choice, Dialog, StatusBadge, type StatusTone } from '@/components/ui'
 import { extractAccuracy } from '@/lib/location'
 import { personName } from '@/lib/names'
+import { logAuthor } from '@/lib/task-authors'
 import type { TranslationKey } from '@/lib/translations'
 
 // Where whoever does a task checked in, as a card of the building blocks.
@@ -20,11 +21,15 @@ import type { TranslationKey } from '@/lib/translations'
 interface TaskLocationHistorySectionProps {
     task: any
     setTask: (task: any) => void
+    /** The Arabic names of whoever checked in, by their ids. */
+    authorsAr?: Record<string, string>
     userId: string
     setLocationToDelete: (v: { index?: number, date?: string } | null) => void
     /** Past its deadline, for whoever does it: a location stays. */
     locked?: boolean
 }
+
+const NO_NAMES: Record<string, string> = {}
 
 /** A lateness penalty's share of a day's pay. */
 const PENALTIES: { amount: number; label: TranslationKey }[] = [
@@ -44,7 +49,7 @@ const VERIFIED: Record<string, { tone: StatusTone; label: TranslationKey }> = {
     UNVERIFIED: { tone: 'waiting', label: 'verified_unclear_title' },
 }
 
-function TaskLocationHistorySectionBody({ task, setTask, userId, setLocationToDelete, locked = false }: TaskLocationHistorySectionProps) {
+function TaskLocationHistorySectionBody({ task, setTask, authorsAr = NO_NAMES, userId, setLocationToDelete, locked = false }: TaskLocationHistorySectionProps) {
     const { t, locale } = useLanguage()
     const { can } = useCan()
     const { showToast } = useToast()
@@ -153,7 +158,7 @@ function TaskLocationHistorySectionBody({ task, setTask, userId, setLocationToDe
                                             : <bdi>{displayLoc}</bdi>}
                                     </span>
                                     {/* One span: a detail line lays its children side by side, so each part would wrap as a column of its own. */}
-                                    <span className="ui-item-detail"><span><bdi>{loc.author}</bdi> · <SafeDate date={loc.date} locale={locale} /></span></span>
+                                    <span className="ui-item-detail"><span><bdi>{logAuthor(loc, authorsAr, locale)}</bdi> · <SafeDate date={loc.date} locale={locale} /></span></span>
                                     {/* Why, for whoever settles it: a title is only read on hover, never on a phone. */}
                                     {canVerify && loc.verificationStatus === 'UNVERIFIED' && <span className="ui-item-detail">{t(why)}</span>}
                                 </span>

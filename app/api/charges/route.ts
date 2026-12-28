@@ -1,6 +1,7 @@
 import { withStandardHandler } from "@/lib/api-utils"
 import { ApiResponse } from "@/lib/api-response"
 import { prisma } from "@/lib/prisma"
+import { arabicNames } from "@/lib/names/arabic"
 import { parsePaging } from "@/lib/pagination"
 import { CHARGE_ROW, chargeClient, chargeTotals, chargesWhere, toCollect, type ChargeFilters } from "@/lib/services/charge.service"
 
@@ -30,8 +31,13 @@ export const GET = withStandardHandler(async (req, session) => {
         toCollect(session.user as any, filters, where),
         filters.clientId ? chargeClient(session.user as any, filters.clientId) : null,
     ])
+    // Who paid each, in Arabic too, by the id beside their name; the id itself isn't sent.
+    const arabic = new Map<string, string>()
+    for (const companyId of new Set(rows.map(r => r.task.companyId))) {
+        for (const [id, name] of await arabicNames(prisma, companyId, rows.filter(r => r.task.companyId === companyId).map(r => r.authorId))) arabic.set(id, name)
+    }
     return ApiResponse.success({
-        data: rows.map(r => ({ ...r, amount: Number(r.amount), serviceFee: Number(r.serviceFee) })),
+        data: rows.map(({ authorId, task: { id, title, client }, ...r }) => ({ ...r, task: { id, title, client }, authorNameAr: arabic.get(authorId ?? "") ?? null, amount: Number(r.amount), serviceFee: Number(r.serviceFee) })),
         total,
         totalPages: Math.ceil(total / limit),
         totals,

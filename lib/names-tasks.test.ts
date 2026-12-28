@@ -106,10 +106,10 @@ describe("a task's page", () => {
         client: NOOR, clientId: "k1", place: { name: "Maadi branch", latitude: 29.96, longitude: 31.25, client: NOOR },
         location: null, locationId: "l1", lastStatusUpdateBy: null,
     }
-    const page = async (locale: "en" | "ar", fields: object = {}) => {
+    const page = async (locale: "en" | "ar", fields: object = {}, props: object = {}) => {
         state.reach = "COMPANY"
         const { default: TaskDetailClient } = await import("@/app/(dashboard)/dashboard/tasks/[id]/client")
-        return render(h(TaskDetailClient, { task: { ...task, ...fields }, now: NOW, isRestricted: false, userRole: "ADMIN", userId: "admin", creator: OMAR, currentUserName: "Admin" }), locale)
+        return render(h(TaskDetailClient, { task: { ...task, ...fields }, now: NOW, isRestricted: false, userRole: "ADMIN", userId: "admin", creator: OMAR, currentUserName: "Admin", ...props }), locale)
     }
 
     it("names who it's for, and who assigned it, in the page's language", async () => {
@@ -117,6 +117,22 @@ describe("a task's page", () => {
         expect(html).toContain("هناء سعد")
         expect(html).toContain("<bdi>عمر عادل</bdi>")
         expect(await page("en")).toContain("<bdi>Omar Adel</bdi>")
+    })
+
+    it("names whoever wrote its notes, and whoever changed it, by their Arabic names now (step 8s)", async () => {
+        const comments = [
+            { text: "Counted.", author: "Omar Adel", authorId: "u9", date: "2026-11-28T09:00:00Z", type: "SUBMISSION_NOTE" },
+            { type: "TASK_EDITED", author: "ADMIN Sara Nabil", authorId: "u8", date: "2026-11-28T11:00:00Z" },
+        ]
+        const authorsAr = { u9: "عمر عادل", u8: "سارة نبيل" }
+        const html = await page("ar", { comments }, { authorsAr })
+        // Once as who assigned it, and once as who wrote the note.
+        expect(html.split("<bdi>عمر عادل</bdi>").length - 1).toBe(2)
+        expect(html).toContain("<bdi>سارة نبيل</bdi>")
+        expect(html).not.toMatch(/Omar Adel|Sara Nabil/)
+        const english = await page("en", { comments }, { authorsAr })
+        expect(english).toContain("<bdi>Sara Nabil</bdi>")
+        expect(english).not.toContain("ADMIN Sara")
     })
 
     it("says so when someone it's for was deleted, by their name in the page's language", async () => {

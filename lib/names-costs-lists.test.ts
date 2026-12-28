@@ -62,12 +62,12 @@ const render = (node: ReactNode) => unescape(renderToStaticMarkup(h("div", null,
 beforeEach(() => { state.locale = "ar"; state.swr = {} })
 
 describe("Charged to clients, in the page's language", () => {
-    const charge = (id: string, client: object | null) => ({
+    const charge = (id: string, client: object | null, more: object = {}) => ({
         id, amount: 100, serviceFee: 0, description: null, authorName: "Hana Saad", receiptUrl: null, notCharged: false, collectedAt: null,
-        createdAt: "2026-11-20T09:00:00Z", task: { id: `t-${id}`, title: "Fix the gate", client },
+        createdAt: "2026-11-20T09:00:00Z", task: { id: `t-${id}`, title: "Fix the gate", client }, ...more,
     })
     async function charges() {
-        state.swr["/api/charges"] = { data: { data: [charge("c1", NOOR), charge("c2", DELTA)], total: 2, totalPages: 1, totals: { paidOut: 200, serviceFees: 0, totalDue: 200 }, summary: null, collect: null } }
+        state.swr["/api/charges"] = { data: { data: [charge("c1", NOOR, { authorNameAr: "هناء سعد" }), charge("c2", DELTA, { authorName: "Omar Adel" })], total: 2, totalPages: 1, totals: { paidOut: 200, serviceFees: 0, totalDue: 200 }, summary: null, collect: null } }
         const { default: ChargesList } = await import("@/components/charges/ChargesList")
         return render(h(ChargesList))
     }
@@ -84,6 +84,15 @@ describe("Charged to clients, in the page's language", () => {
         const html = await charges()
         expect(html).toContain("Al Noor Trading")
         expect(html).not.toContain("النور للتجارة")
+    })
+
+    it("names whoever paid each in the page's language too, or by the name kept with it (step 8s)", async () => {
+        const html = await charges()
+        expect(html).toContain("هناء سعد")
+        expect(html).not.toContain("Hana Saad")
+        expect(html).toContain("Omar Adel")
+        state.locale = "en"
+        expect(await charges()).toContain("Hana Saad")
     })
 })
 

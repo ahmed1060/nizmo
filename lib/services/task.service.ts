@@ -435,6 +435,7 @@ export class TaskService {
             text: "Task details updated",
             type: "TASK_EDITED",
             author: `${userRole} ${userName}`,
+            authorId: session.user.id,
             changes: changes,
             date: new Date().toISOString()
         }]

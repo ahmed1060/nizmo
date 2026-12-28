@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-28",
+        prs: [645],
+        en: "logAuthor (lib/task-authors.ts) names a task's log by its writers' ids, and arabicOfNames (lib/names/arabic.ts) finds someone custody keeps by name alone, only where that name is one person's in the company. /api/charges and /api/cash-advances send the Arabic beside each name. No migration, no new permission.",
+        ar: "تسمّي logAuthor (lib/task-authors.ts) كُتّاب سجل المهمة بمعرّفاتهم، وتجد arabicOfNames (lib/names/arabic.ts) مَن تحفظه العهدة بالاسم وحده، فقط حين يكون الاسم لشخص واحد في الشركة. ويرسل /api/charges و/api/cash-advances الاسم العربي بجوار كل اسم. بلا ترحيل ولا صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-28",
         prs: [644],
         en: "Task.lastStatusUpdateBy and Obligation.lastStatusUpdateBy hold both names in one text, the Arabic on a second line, written by decidedBySaved and read by decidedByName (lib/decided-by.ts). Older rows and a Super Admin's have one line and read as before. No migration, no new permission.",
         ar: "يحفظ الحقلان Task.lastStatusUpdateBy وObligation.lastStatusUpdateBy الاسمين في نص واحد، والعربي في سطر ثانٍ، تكتبه decidedBySaved وتقرؤه decidedByName (lib/decided-by.ts). والسجلات الأقدم وما يخص السوبر أدمن سطر واحد، وتُقرأ كما كانت. بلا ترحيل ولا صلاحية جديدة.",

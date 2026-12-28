@@ -823,9 +823,19 @@ other filled in when one is typed, if that's possible.
        Arabic on a line of its own. Nothing in the database changes;
      - one decided before keeps the one name it was written with;
      - a Super Admin has one name, as before.
-   - **Then, by area,** one PR or more each, in this order: a cost's, a
-     location's and the rest's author; and the staff screens found left when
-     these started (2026-12-28).
+   - **8s. Who wrote, paid or passed something on (Done, #645):** in the
+     page's language, by the Arabic name they have now, as a cost's author on
+     a task's page is already, what was written before included:
+     - on a task's page: who wrote each note, checked in at a location, and
+       made the last edit. An edit's no longer starts with their role's code;
+     - Charged to clients: who paid each cost;
+     - custody's history: whom an amount passed to or came from. It's kept by
+       name alone, so the Arabic is found by that name, where only one person
+       of the company has it;
+     - the two messages a client's people are given: who changed each.
+     A location keeps no author on any page. Who uploaded a client's tax file
+     is the tax portal's, left as it is.
+   - **Then** the staff screens found left when these started (2026-12-28).
 
 ## 4. A development database (Done)
 
@@ -8148,3 +8158,7 @@ No migration.
 - **2026-12-28:** Names, step 8r (#644): who decided a task or an obligation
   is said in the page's language, from the next decision on. Both names are
   kept in the text that held one, so there's no migration.
+- **2026-12-28:** Names, step 8s (#645): who wrote a task's notes, check-ins
+  and last edit, paid a cost charged to a client, passed custody on, or changed
+  a client message is named in the page's language. An edit keeps its author's
+  id from now on. No migration.
