@@ -65,6 +65,11 @@ npm run ios       # syncs, then opens Xcode: pick your team under Signing, then 
 
 `npm run sync` (or `cap sync`) must run again whenever `NIZMO_URL` or
 `capacitor.config.ts` changes; the files it writes are not committed.
+Keep the HTTPS origin in `server.url` and the check-in route in
+`server.appStartPath`. Capacitor iOS uses the first as the in-app
+navigation boundary, so the sign-in redirect stays in the WebView. The
+config generates a local file at the start path because Capacitor iOS
+checks that it exists before loading the remote page.
 
 The app ID is `com.shsd.nizmo`; change it in `capacitor.config.ts`,
 `android/app/build.gradle` and the Xcode project before the first store

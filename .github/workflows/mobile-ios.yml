@@ -85,6 +85,7 @@ jobs:
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Info.plist")" = "$NIZMO_BUILD_NUMBER"
           cmp ios/App/App/capacitor.config.json "$app/capacitor.config.json"
           cmp www/site.js "$app/public/site.js"
+          cmp www/dashboard/check-in "$app/public/dashboard/check-in"
 
       - name: Package the .ipa
         if: github.event_name == 'workflow_dispatch'

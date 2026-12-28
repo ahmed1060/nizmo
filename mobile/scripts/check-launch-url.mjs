@@ -7,8 +7,11 @@ async function verifyLaunch() {
     }
     const launch = new URL("/dashboard/check-in", site)
     const config = JSON.parse(await readFile(process.argv[2], "utf8"))
-    if (config.server?.url !== launch.href) {
-        throw new Error("The native Capacitor configuration does not match the requested check-in URL.")
+    // Android concatenates these fields. iOS uses server.url as the
+    // in-app navigation prefix, so it must be the origin, not the launch URL.
+    if (config.server?.url !== site.href || config.server.appStartPath !== "dashboard/check-in" ||
+        config.server.url + config.server.appStartPath !== launch.href) {
+        throw new Error("The native config must use the site's HTTPS origin and the separate check-in start path.")
     }
     console.log(`App launch URL: ${launch.href}`)
 
