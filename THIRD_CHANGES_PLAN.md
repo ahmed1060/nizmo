@@ -14,7 +14,7 @@ Status: **§1 in planning, started by the owner on 28 December 2026. No code
 until the owner approves its mock-up; then each merge is on the owner's
 word.**
 
-## 1. The company's name and icon after sign-in (Decided, some points Open)
+## 1. The company's name and icon after sign-in (Decided, one point Open)
 
 Moved here from `LATER_CHANGES_PLAN.md` §1 on 2026-11-22, as the owner
 asked. The owner took it up on a call on 28 December 2026, and every
@@ -33,6 +33,14 @@ statement below was checked against the code of that day (`891a5fc1`).
   - after sign-in, a small bar offers to install, with a button;
   - an iPhone has no such button for a site to use, so the bar shows the
     steps there.
+- The tab's order, a company with no logo, the Super Admin's tab and a
+  client's are as proposed (§1.3).
+- The sign-in page's line shows at first, goes into its phone icon after 7
+  seconds, and the icon brings it out and puts it back (§1.4).
+- Not now takes the bar away for good and moves the offer to the bell's
+  list, where it stays until the person says it's installed (§1.4).
+
+Still Open: the check-in app's own name and icon (§1.5).
 
 ### 1.2 What shows today
 
@@ -52,18 +60,18 @@ still say Nizmo.
 - **The icon** is the side bar's mark: the logo whole on its light plate, so
   a dark logo reads on a dark browser. It follows a changed logo.
 - **The name** is in the page's language, as in the side bar.
-- **The order (Open).** Proposed: the page, then the company, "Tasks — Nile
+- **The order (Decided).** The page, then the company, "Tasks — Nile
   Accounting and Auditing". Today Nizmo is first, and it's short. A
   company's name can be 50 characters, and first it would push the page's
   name out of the tab, so all of someone's tabs would read the same. The
   icon says the company either way.
-- **A company with no logo (Open).** Proposed: the first letter of its name
-  on its brand colour, as the side bar draws it.
-- **The Super Admin (Open).** Proposed: Nizmo's always, with a company in
+- **A company with no logo (Decided).** The first letter of its name on its
+  brand colour, as the side bar draws it.
+- **The Super Admin (Decided).** Nizmo's always, with a company in
   view too, as notifications already have it (#632). The side bar goes on
   showing the company in view.
-- **A client signed in to the client's area (Open).** Proposed: their
-  office's name and logo, as its top bar has, with the page's name.
+- **A client signed in to the client's area (Decided).** Their office's name
+  and logo, as its top bar has, with the page's name.
 - **Every page of a signed-in person's**, the step that asks for a mobile
   number included. Signing out, or a session that ends, goes back to
   Nizmo's.
@@ -92,23 +100,59 @@ Sources: web.dev (manifest updates; install criteria; installation prompt),
 developer.chrome.com (improvements to web app updates), Chrome Help (Use web
 apps), webkit.org (Safari 26.0).
 
-**The line on the sign-in page.** On phones and tablets, under the card: to
-have the site on this device under the company's name, sign in first. Not
-inside the installed site or the check-in app.
+**The line on the sign-in page (Decided).** On phones and tablets, under the
+card, a phone icon with a line beside it: to have the site on this device
+under the company's name, sign in first.
 
-**The bar after sign-in (its behaviour Open).** Proposed:
+- The line shows as the page opens. After 7 seconds it's drawn into the
+  icon, as if it had come out of it.
+- Pressing the icon brings the line out, and pressing it again puts it back.
+  Brought out by a press, it stays out until the next one. A press before
+  the 7 seconds are up stops the count.
+- The icon is a button with a name for screen readers, and says whether its
+  line is out. Its row keeps its height, so nothing else moves. With reduced
+  motion asked for, the line goes and comes with no movement.
+- Not inside the installed site or the check-in app.
 
-- a note above the page (DESIGN.md §5.5), on the Dashboard and on the
-  client's area's first page only, not on every page;
-- **Install app** and **Not now**. Not now takes it away for good in that
-  browser, as the bell's offer does, and **Install app** stays in the
-  account menu for later;
-- on Android and computers it's there only while the browser says it can
-  install: so never once it's installed, and not in a browser that can't.
-  Chrome waits for a tap and 30 seconds on the site before it says so;
-- on an iPhone, Safari can't tell the site that it's already on the home
-  screen, so the bar stays in Safari until Not now;
-- never inside the installed site itself, nor in the check-in app.
+**The bar after sign-in (Decided).**
+
+- A note above the page (DESIGN.md §5.5), on the Dashboard and on the
+  client's area's first page only. It has **Install app** (an iPhone has the
+  steps in its place), **Installed** and **Not now**.
+- It stays until one of them is chosen. **Not now** takes it off the page
+  for good, however many times the site is opened, and moves the offer to
+  the bell's list: the bar is drawn into the bell, with no movement where
+  reduced motion is asked for.
+- In the bell it's under the panel's top, where the offer to turn on
+  notifications is (`components/notifications/DeviceAsk.tsx`), with
+  **Install app** or the steps, and **Installed**. It isn't counted in the
+  bell's red number, which is for unread notifications.
+- **Installed**, on the bar or in the bell, ends it: it's shown nowhere
+  again in that browser. The bell takes the place of the account menu's
+  Install app that was proposed first.
+- On Android and computers it's there only while the browser says it can
+  install, and the browser says when it's done, so it ends by itself. Chrome
+  waits for a tap and 30 seconds on the site before it says so.
+- On an iPhone, Safari can't tell the site that it's on the home screen, so
+  the person's own **Installed** is what ends it. The steps there are the
+  same as those for notifications, so the bell shows the two as one item.
+- Never inside the installed site itself, in the check-in app, or in an
+  office's preview of the client's area.
+
+**Where the choice is kept: in the browser, with no database change.**
+
+- Installing belongs to one browser on one device, so the choice does too.
+  Someone who presses Installed on their phone is still offered it on their
+  computer, where it isn't installed.
+- It's a cookie that the server sets, renewed as the site is used, and it
+  stays through signing out. The page's own storage would not do: Safari
+  clears it after 7 days of use without a visit to the site, and the bar
+  would come back.
+- Clearing the browser's data, or a private window, brings the bar back.
+- The other way, a choice kept with the person's account, needs new columns
+  for staff and for clients, and one press on a phone would hide the offer on
+  a computer that never had it. Not proposed. If it's wanted, the database
+  change needs the owner's own yes.
 
 **Those who installed it already.**
 
@@ -130,7 +174,8 @@ is a shared device's case alone, and it's left as it is.
 
 **Notifications on an iPhone** need the site installed (iOS 16.4 or later),
 so the bell's own steps there (`device_notices_iphone`) say the company's
-name in place of Nizmo's, and are the same steps as the bar's.
+name in place of Nizmo's, and are the same steps as the bar's. In the
+installed copy, the bell then offers to turn notifications on, as now.
 
 ### 1.5 The check-in app (`mobile/`, Capacitor around the website)
 
@@ -156,9 +201,11 @@ on the owner's word:
    and for clients. The Branding tab's hint says the logo shows there too.
 2. **What's installed:** the logo drawn as a square icon at the sizes phones
    ask for; the manifest and the iPhone's name and icon for the signed-in
-   person's company; none on the sign-in page, and the line on it.
-3. **The bar:** the offer, the iPhone's steps, Install app in the account
-   menu, and the bell's steps in the company's name.
+   person's company; none on the sign-in page, and the phone icon with its
+   line.
+3. **The bar:** the offer, the iPhone's steps, the item in the bell's list,
+   the cookie that keeps the choice, and the bell's steps in the company's
+   name.
 
 **To try on the preview before step 2 is merged,** as documents alone don't
 settle it:
@@ -193,3 +240,10 @@ computers is Nizmo's, though its title is the company's.
   order in the tab, a company with no logo, the Super Admin's tab, a
   client's, the bar's behaviour and the app's way are Open, each with what's
   proposed.
+- **2026-12-28, later:** On the same call the owner agreed to the order in
+  the tab, the first letter for a company with no logo, Nizmo's own for the
+  Super Admin, and the office's for a client. The sign-in page's line goes
+  into its phone icon after 7 seconds. Not now moves the offer to install
+  to the bell's list until the person says it's installed, in place of the
+  account menu's Install app; the choice is kept in the browser, so there is
+  still no database change. Open: the check-in app's own name and icon.
