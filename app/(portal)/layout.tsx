@@ -7,6 +7,7 @@ import { statementsEnabled } from "@/lib/services/client-statement.service"
 import { prisma } from "@/lib/prisma"
 import { PortalTopBar } from "@/components/portal/PortalTopBar"
 import { PortalTitle } from "@/components/portal/PortalTitle"
+import { ManifestLink } from "@/components/ManifestLink"
 import { companyTab } from "@/lib/company-tab"
 import { brandStyleSheet } from "@/lib/brand-colour"
 import { portalCompanyFrame, portalFrame } from "@/lib/client-portal-frame"
@@ -28,7 +29,7 @@ const readArea = cache(async () => {
 /** The tab of a client's people: the name and icon of the office they deal with. */
 export async function generateMetadata(): Promise<Metadata> {
     const { frame, tab } = await readArea()
-    return companyTab(tab, frame?.brand ?? null)
+    return companyTab(tab, frame?.brand ?? null, frame?.logoPath)
 }
 
 /**
@@ -53,6 +54,7 @@ export default async function PortalLayout({ children }: { children: React.React
                 Moving between the sign-in page and the area draws this layout
                 afresh, so signing out leaves the colour behind. */}
             {frame?.brand && <style id="company-brand-colour" dangerouslySetInnerHTML={{ __html: brandStyleSheet(frame.brand) }} />}
+            <ManifestLink />
             <PortalTitle company={tab} />
             <div className="ui-portal">
                 {frame && viewer && (

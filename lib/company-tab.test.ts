@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from "node:fs"
 import type { Metadata } from "next"
 import { brandTokens } from "./brand-colour"
 import { keepTitle } from "./tab-title"
+import { readAppIcon } from "./app-icon"
 import { NIZMO_ICONS, companyIcons, logoOnPlate } from "./tab-icon"
 
 /**
@@ -10,6 +11,8 @@ import { NIZMO_ICONS, companyIcons, logoOnPlate } from "./tab-icon"
  * company's name and its icon, for its people and its clients; Nizmo's for the
  * Super Admin and for whoever isn't signed in.
  */
+
+vi.stubEnv("NEXTAUTH_SECRET", "a-secret-for-these-tests")
 
 const state = {
     user: null as Record<string, unknown> | null,
@@ -43,6 +46,8 @@ const PNG = readFileSync("public/icons/nizmo-192.png")
 
 const icons = (tab: Metadata) => tab.icons as ReturnType<typeof companyIcons>
 const urls = (tab: Metadata) => (icons(tab).icon as { url: string }[]).map(i => i.url)
+/** What the icon on an iPhone's home screen is drawn from. */
+const onHomeScreen = (tab: Metadata) => readAppIcon((icons(tab).apple as { url: string }[])[0].url.split("/").pop()!)
 const drawn = (tab: Metadata) => decodeURIComponent(urls(tab)[0].replace("data:image/svg+xml,", ""))
 
 beforeEach(() => {
@@ -70,6 +75,16 @@ describe("the tab the dashboard sends", () => {
         expect(drawn(await tab())).toContain(`fill="${brandTokens("#0d9488").light["--brand"]}"`)
         state.company!.brandColour = null
         expect(drawn(await tab())).toContain(`fill="${brandTokens("#2563eb").light["--brand"]}"`)
+    })
+
+    it("gives an iPhone's home screen the same name, and an icon of the same logo or letter", async () => {
+        state.user = ADMIN
+        expect(await tab()).toMatchObject({ appleWebApp: { title: "Nile Works" } })
+        expect(onHomeScreen(await tab())).toEqual({ logo: "co-1/logos/1-a.png" })
+        state.user = { ...ADMIN, logoUrl: null }
+        state.locale = "ar"
+        expect(await tab()).toMatchObject({ appleWebApp: { title: "أعمال النيل" } })
+        expect(onHomeScreen(await tab())).toEqual({ letter: "أ", brand: "#0d9488" })
     })
 
     it("stays Nizmo's for the Super Admin, and with nobody signed in", async () => {
@@ -101,6 +116,7 @@ describe("the tab of the client's area", () => {
         state.user = CLIENT
         expect(await tab()).toMatchObject({ title: "Nile Works" })
         expect(urls(await tab())).toEqual(["/api/portal/logo/1-a.png", "/api/portal/logo/1-a.png?tab-icon"])
+        expect(onHomeScreen(await tab())).toEqual({ logo: "co-1/logos/1-a.png" })
     })
 
     it("is the office's in its people's preview of it, and Nizmo's in the Super Admin's", async () => {
@@ -118,12 +134,12 @@ describe("the icons", () => {
         // Next.js puts app/favicon.ico first on every page, whatever the page sends.
         expect(existsSync("app/favicon.ico")).toBe(false)
         for (const file of ["public/favicon.ico", "app/icon.svg", "app/apple-icon.png"]) expect(existsSync(file), file).toBe(true)
-        const own = companyIcons({ name: "Nile Works", logoHref: "/logo.png", brand: "#0d9488" })
+        const own = companyIcons({ name: "Nile Works", logoHref: "/logo.png", brand: "#0d9488", app: null })
         for (const { url } of NIZMO_ICONS.icon) expect(JSON.stringify(own.icon)).not.toContain(url)
     })
 
     it("draw a letter that means something in the drawing's own code as a letter", () => {
-        const letter = (name: string) => drawn({ icons: companyIcons({ name, logoHref: null, brand: "#0d9488" }) })
+        const letter = (name: string) => drawn({ icons: companyIcons({ name, logoHref: null, brand: "#0d9488", app: null }) })
         expect(letter("<b>")).toContain(">&lt;</text>")
         expect(letter("& Sons")).toContain(">&amp;</text>")
         expect(letter("delta")).toContain(">D</text>")

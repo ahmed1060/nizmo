@@ -3475,6 +3475,73 @@ tbody + tbody .ui-doc-group-row th {
   justify-content: center;
   gap: var(--space-3) var(--space-6);
 }
+/* That the site is added to a phone's screen once signed in: a line that goes
+   into its icon, and comes out of it. On a touch screen, and not where the
+   site is installed already. The line keeps its own width and height while
+   it's in, so nothing around it moves. */
+.ui-signin-install {
+  display: none;
+  --line: min(272px, 100vw - 2 * var(--space-4) - 44px);
+}
+@media (pointer: coarse) and (display-mode: browser) {
+  .ui-signin-install {
+    display: flex;
+    flex: 1 0 100%;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+  }
+}
+.ui-signin-install button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--brand-tint);
+  color: var(--brand-text);
+  cursor: pointer;
+}
+.ui-signin-install button:hover {
+  background: var(--brand-tint-strong);
+}
+.ui-signin-install button:focus-visible {
+  outline: 2px solid var(--brand-text);
+  outline-offset: 2px;
+}
+.ui-signin-install > div {
+  display: flex;
+  justify-content: flex-end;
+  overflow: hidden;
+  inline-size: 0;
+  opacity: 0;
+  visibility: hidden;
+  transition: inline-size 450ms var(--ease-drawer), opacity 350ms ease-out, visibility 0s 450ms;
+}
+.ui-signin-install[data-out="true"] > div {
+  inline-size: var(--line);
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 0s;
+}
+.ui-signin-install p {
+  flex: none;
+  box-sizing: border-box;
+  inline-size: var(--line);
+  margin: 0;
+  padding-inline-start: var(--space-3);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-signin-install > div {
+    transition: none;
+  }
+}
 .ui-signin-links {
   display: flex;
   flex-wrap: wrap;

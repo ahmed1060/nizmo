@@ -6,6 +6,7 @@ import UserHeartbeat from "@/components/UserHeartbeat"
 import { accountRefusal } from "@/lib/account-refusal"
 import { EMPLOYEE_MOBILE_PATH, employeeMobileSetupPending } from "@/lib/employee-mobile"
 import { pageSession } from "@/lib/page-session"
+import { ManifestLink } from "@/components/ManifestLink"
 import { companyTab } from "@/lib/company-tab"
 import { SESSION_ENDED_PATH } from "@/lib/session-ended"
 import DashboardShell from "@/components/DashboardShell"
@@ -109,6 +110,7 @@ export default async function DashboardLayout({
         {/* After the root layout's default in the page, so it wins; and before
             the shell, so the shell opens in it. */}
         {ownBrand && <style id="company-brand-colour" dangerouslySetInnerHTML={{ __html: brandStyleSheet(ownBrand) }} />}
+        <ManifestLink />
         <CompanyBrandingProvider value={scopedBranding}>
         {/* Who is looking, grants included, for every screen's useCan() on
             its first paint — before the session hook has loaded. */}

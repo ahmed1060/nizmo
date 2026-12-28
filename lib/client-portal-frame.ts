@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma"
 import { isClientAccount } from "@/lib/client-session"
 import { ownColour } from "@/lib/page-brand-colour"
-import { portalLogoHref } from "@/lib/stored-files"
+import { logoPathOf, portalLogoHref } from "@/lib/stored-files"
 
 /**
  * What the client's area's frame draws around its pages (DESIGN.md §5.5;
@@ -13,6 +13,8 @@ import { portalLogoHref } from "@/lib/stored-files"
 export type PortalFrame = {
     /** Its name in both languages, shown in the page's (PR 409), and where the area shows its logo (lib/stored-files.ts). */
     company: { name: string; nameAr: string | null; logoUrl: string | null }
+    /** The logo's own path in the storage, for the icon of what's installed (lib/app-icon.ts). */
+    logoPath: string | null
     /** The company's own colour, or null for the system's default the root layout draws (UI_PLAN.md §4.6). */
     brand: string | null
 }
@@ -33,6 +35,7 @@ export async function portalCompanyFrame(companyId: string): Promise<PortalFrame
     if (!company) return null
     return {
         company: { name: company.name, nameAr: company.nameAr, logoUrl: portalLogoHref(company.logoUrl) },
+        logoPath: logoPathOf(company.logoUrl),
         brand: ownColour({ role: "CLIENT_ACCOUNT", companyId }, company.brandColour),
     }
 }

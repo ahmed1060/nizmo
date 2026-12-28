@@ -1,6 +1,6 @@
 // The website's own home screen icons, from the same mark as the app's
 // (app/icon.svg), so adding the site to a phone's home screen shows the icon
-// the app has. app/manifest.ts names them; `npm run assets` writes them again
+// the app has. lib/app-manifest.ts names them; `npm run assets` writes them again
 // after the mark changes.
 import { fileURLToPath } from "node:url"
 

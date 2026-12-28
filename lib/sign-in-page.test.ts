@@ -348,10 +348,35 @@ describe("the page", () => {
     })
 
     it("names each step and what to type at the code", () => {
-        expect(PAGE()).toContain("<SignInScreen title={t('sign_in_title')}>")
-        expect(PAGE()).toContain("<SignInScreen title={t('sign_in_code_title')} subtitle={t(stage === 'app' ? 'sign_in_code_app_hint' : 'sign_in_code_email_hint')}>")
+        expect(PAGE()).toContain("<SignInScreen installLine title={t('sign_in_title')}>")
+        expect(PAGE()).toContain("<SignInScreen installLine title={t('sign_in_code_title')} subtitle={t(stage === 'app' ? 'sign_in_code_app_hint' : 'sign_in_code_email_hint')}>")
         // Remounted for each, so its code field takes the focus again.
         expect(PAGE()).toContain("<CodeStep key={stage}")
+    })
+
+    it("says on a phone to sign in before adding the site to it, here alone (THIRD_CHANGES_PLAN.md §1.4)", async () => {
+        const { default: LoginPage } = await import("@/app/(auth)/login/page")
+        for (const [locale, words] of [["en", en], ["ar", ar]] as const) {
+            state.locale = locale
+            const html = render(h(LoginPage))
+            expect(html).toContain('<div class="ui-signin-install" data-out="true">')
+            expect(html).toMatch(new RegExp(`<button type="button" aria-expanded="true" aria-controls="([^"]+)" aria-label="${re(words.sign_in_install_label)}">.*?</button><div id="\\1"><p>${re(words.sign_in_install_line)}</p></div>`))
+        }
+        expect(await screen({ title: "Reset your password" })).not.toContain("ui-signin-install")
+        // Neither on a computer nor in the installed site, and in the check-in app it isn't drawn.
+        expect(rule(".ui-signin-install")).toContain("display: none")
+        expect(css()).toMatch(/@media \(pointer: coarse\) and \(display-mode: browser\) \{\s*\.ui-signin-install \{\s*display: flex/)
+        expect(source(`${FOLDER}/InstallLine.tsx`)).toContain("if (inApp) return null")
+    })
+
+    it("puts the line into its icon after 7 seconds, unless the icon was pressed first", () => {
+        const line = source(`${FOLDER}/InstallLine.tsx`)
+        expect(line).toContain("const SHOWN_MS = 7_000")
+        expect(line).toContain("setTimeout(() => setOut(false), SHOWN_MS)")
+        expect(line).toMatch(/const press = \(\) => \{\s*clearTimeout\(timer\.current\)\s*setOut\(!out\)/)
+        // Out of a screen reader's way too, and with no movement where that's asked for.
+        expect(rule(".ui-signin-install > div")).toContain("visibility: hidden")
+        expect(css()).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.ui-signin-install > div \{\s*transition: none/)
     })
 
     // Ticked at a code, then Back to sign in and another account without
