@@ -10,10 +10,10 @@ import letters from "@/lib/app-icon-letters.json"
  *
  * Its address says what to draw and is signed, and opens with no session: a
  * phone may ask for the icon outside the page, without the person's cookies,
- * or when they're signed out. It can't be made up or changed, only had from a page of someone signed in,
- * and it opens nothing but this small picture; the logo's file itself is still
- * sent only to who may see it (lib/stored-files.ts). A new logo, name or
- * colour is a new address.
+ * or when they're signed out. It can't be made up or changed, only had from a
+ * page of someone signed in, and it opens nothing but this small picture; the
+ * logo's file itself is still sent only to who may see it
+ * (lib/stored-files.ts). A new logo, name or colour is a new address.
  */
 export type AppIcon = { logo: string } | { letter: string; brand: string }
 

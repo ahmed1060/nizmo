@@ -3481,7 +3481,6 @@ tbody + tbody .ui-doc-group-row th {
    it's in, so nothing around it moves. */
 .ui-signin-install {
   display: none;
-  --line: min(272px, 100vw - 2 * var(--space-4) - 44px);
 }
 @media (pointer: coarse) and (display-mode: browser) {
   .ui-signin-install {
@@ -3522,7 +3521,7 @@ tbody + tbody .ui-doc-group-row th {
   transition: inline-size 450ms var(--ease-drawer), opacity 350ms ease-out, visibility 0s 450ms;
 }
 .ui-signin-install[data-out="true"] > div {
-  inline-size: var(--line);
+  inline-size: min(272px, 100vw - 2 * var(--space-4) - 44px);
   opacity: 1;
   visibility: visible;
   transition-delay: 0s;
@@ -3530,17 +3529,12 @@ tbody + tbody .ui-doc-group-row th {
 .ui-signin-install p {
   flex: none;
   box-sizing: border-box;
-  inline-size: var(--line);
+  inline-size: min(272px, 100vw - 2 * var(--space-4) - 44px);
   margin: 0;
   padding-inline-start: var(--space-3);
   color: var(--ink-2);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
-}
-@media (prefers-reduced-motion: reduce) {
-  .ui-signin-install > div {
-    transition: none;
-  }
 }
 .ui-signin-links {
   display: flex;
@@ -6473,6 +6467,7 @@ a.ui-donut-row:focus-visible {
   .ui-camera-time > span,
   .ui-camera-turn-dot,
   .ui-camera-close,
+  .ui-signin-install > div,
   .ui-toast-close {
     transition: none;
   }

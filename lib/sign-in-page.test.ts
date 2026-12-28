@@ -376,7 +376,7 @@ describe("the page", () => {
         expect(line).toMatch(/const press = \(\) => \{\s*clearTimeout\(timer\.current\)\s*setOut\(!out\)/)
         // Out of a screen reader's way too, and with no movement where that's asked for.
         expect(rule(".ui-signin-install > div")).toContain("visibility: hidden")
-        expect(css()).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.ui-signin-install > div \{\s*transition: none/)
+        expect(css()).toMatch(/@media \(prefers-reduced-motion: reduce\) \{[^}]*\.ui-signin-install > div,[^}]*transition: none;/)
     })
 
     // Ticked at a code, then Back to sign in and another account without
