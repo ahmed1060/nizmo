@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-28",
+        prs: [643],
+        en: "clientParam and companyParam (lib/notice-names.ts) write a client's or a company's name into a notice in both languages: records, recurring fees, and the Super Admin's notices of subscriptions and silent terminals. The tax portal's notices are unchanged. No migration, no new permission.",
+        ar: "تكتب clientParam وcompanyParam (lib/notice-names.ts) اسم العميل أو الشركة في الإشعار باللغتين: السجلات، والأتعاب المتكررة، وإشعارات السوبر أدمن عن الاشتراكات وأجهزة البصمة الصامتة. وإشعارات بوابة الضرائب كما هي. بلا ترحيل ولا صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-28",
         prs: [642],
         en: "Names in a notice's details are written by lib/notice-names.ts (personParam, firstNameParam, sessionParam, nameParam): plain text where there's one name, or the key notice_name with both, which each language fills with its own. The English copy in message is as it was. No migration, no new permission.",
         ar: "تكتب lib/notice-names.ts الأسماء في تفاصيل الإشعار (personParam وfirstNameParam وsessionParam وnameParam): نص عادي حين يوجد اسم واحد، أو المفتاح notice_name مع الاسمين، وتعرض كل لغة اسمها. والنسخة الإنجليزية في message كما كانت. بلا ترحيل ولا صلاحية جديدة.",

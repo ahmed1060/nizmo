@@ -12,6 +12,7 @@ import { assertRecentStepUp } from "@/lib/step-up"
 import { SystemSettingsService } from "./system-settings.service"
 import { CreateCompanyInput, UpdateCompanyInput } from "../validations/company.schema"
 import { arabicBeside, arabicMissing } from "@/lib/names"
+import { companyParam } from "@/lib/notice-names"
 import { companiesInOrder, companyMatches } from "@/lib/company-name"
 import type { Locale } from "@/lib/translations"
 import { parseModuleIcons, parseModuleOverrides, planOverrideWrite, sameOverrides } from "@/lib/modules"
@@ -126,7 +127,7 @@ export class CompanyService {
     static async checkSubscriptionLifecycle(now: Date = new Date()) {
         const companies = await prisma.company.findMany({
             select: {
-                id: true, name: true, createdAt: true,
+                id: true, name: true, nameAr: true, createdAt: true,
                 trialPreset: true, trialExtensionDays: true, lifecycleNoticesSent: true,
                 payments: {
                     where: { status: 'PAID' },
@@ -197,7 +198,7 @@ export class CompanyService {
                 await NotificationService.notifySuperAdmins(
                     superAdminIds,
                     'SUBSCRIPTION_LIFECYCLE',
-                    lifecycleOperatorNotice(notice, company.name),
+                    lifecycleOperatorNotice(notice, company),
                     `/dashboard/companies/${company.id}/payments`
                 )
                 notificationsSent += superAdminIds.length
@@ -210,7 +211,7 @@ export class CompanyService {
                 await NotificationService.notifySuperAdmins(
                     superAdminIds,
                     'SUBSCRIPTION_LIFECYCLE',
-                    lifecycleOperatorNotice('LOCKED', company.name),
+                    lifecycleOperatorNotice('LOCKED', company),
                     `/dashboard/companies/${company.id}/payments`
                 )
                 notificationsSent += superAdminIds.length
@@ -1015,7 +1016,7 @@ export class CompanyService {
                 status: 'PAID',
                 endDate: { gt: now, lte: windowEnd }
             },
-            include: { company: { select: { id: true, name: true } } }
+            include: { company: { select: { id: true, name: true, nameAr: true } } }
         })
 
         if (expiringPayments.length === 0) {
@@ -1079,7 +1080,7 @@ export class CompanyService {
             }
 
             const endsOn = { date: payment.endDate!.toISOString() }
-            const operatorMessage = { key: 'notice_subscription_expiring_operator' as const, params: { company: payment.company.name, days: decision.send, date: endsOn } }
+            const operatorMessage = { key: 'notice_subscription_expiring_operator' as const, params: { company: companyParam(payment.company), days: decision.send, date: endsOn } }
             const customerMessage = { key: 'notice_subscription_expiring' as const, params: { days: decision.send, date: endsOn } }
 
             // relatedId carries a dashboard path rather than the payment id. The

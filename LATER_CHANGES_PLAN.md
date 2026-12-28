@@ -803,10 +803,21 @@ other filled in when one is typed, if that's possible.
        name;
      - one already sent keeps the name it was written with;
      - nothing on a phone's locked screen changes: it names nobody (§7.76).
-   - **Then, by area,** one PR or more each, in this order: a client's and
-     the company's names in notifications written from then on; who last
-     changed a status; a cost's, a location's and the rest's author; and the
-     staff screens found left when these started (2026-12-28).
+   - **8q. Clients' and companies' names in notifications (Done, #643):** as
+     people's are (8p), in the ones sent from now on:
+     - the client, in a record's expiry and its reminder, and in a recurring
+       fee stopped as its client was archived;
+     - the company, in what the Super Admin is told: its subscription, and a
+       fingerprint terminal gone silent. In Arabic these put it between
+       guillemets, not after the word for a company, which an Arabic name
+       often starts with;
+     - the manager report's email is addressed to its reader by their name in
+       its language, which its text said already.
+     The tax portal's own notices still name the client and the company in
+     English: they're left alone while the tax portal is worked on.
+   - **Then, by area,** one PR or more each, in this order: who last changed a
+     status; a cost's, a location's and the rest's author; and the staff
+     screens found left when these started (2026-12-28).
 
 ## 4. A development database (Done)
 
@@ -8123,3 +8134,6 @@ No migration.
   named in the reader's language, from the ones sent from now on. The notice
   keeps both names in its details, so there's no migration. A tab still open
   from before shows no name in a new notice until it's reloaded.
+- **2026-12-28:** Names, step 8q (#643): a client or a company named in a
+  notification is named in the reader's language, but in the tax portal's. No
+  migration.

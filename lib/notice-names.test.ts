@@ -1,9 +1,10 @@
 import { describe, it, expect } from "vitest"
-import { firstNameParam, nameParam, personParam, sessionParam } from "@/lib/notice-names"
+import { clientParam, companyParam, firstNameParam, nameParam, personParam, sessionParam } from "@/lib/notice-names"
 import { renderNotice, type NoticeText } from "@/lib/notice"
 import { noticeRow } from "@/lib/notice-row"
 import { planTeamNotifications } from "@/lib/team-notifications"
 import { sessionNames } from "@/lib/names"
+import { LIFECYCLE_NOTICES, lifecycleOperatorNotice } from "@/lib/billing/lifecycle"
 import { en } from "@/lib/translations/en"
 import { ar } from "@/lib/translations/ar"
 
@@ -56,5 +57,31 @@ describe("a name inside a notification", () => {
         expect(read(leaders.text, ar)).toContain("آخر تجريبي")
         const many = planTeamNotifications([{ userId: "one", from: null, to: "lead" }, { userId: "two", from: null, to: "lead" }], names)
         expect(many.at(-1)!.text.params!.who).toEqual({ key: "notice_people", params: { count: 2 } })
+    })
+})
+
+describe("a client or a company in a notification (step 8q)", () => {
+    const CLIENT = { name: "Test Client", nameAr: "عميل تجريبي" }
+
+    it("reads in the reader's language too", () => {
+        const text: NoticeText = { key: "notice_client_fee_stopped", params: { purpose: "Audit", client: clientParam(CLIENT) } }
+        expect(read(text, en)).toBe('The recurring fee "Audit" stopped because Test Client was archived.')
+        expect(read(text, ar)).toContain("عميل تجريبي")
+        expect(read(text, ar)).not.toContain("Test Client")
+        expect(clientParam({ name: "Test Client", nameAr: null })).toBe("Test Client")
+    })
+
+    it("around another notice, says which company it's of", () => {
+        const inside: NoticeText = { key: "notice_expense_sent", params: { name: personParam(PERSON) } }
+        const text: NoticeText = { key: "notice_att_in_company", params: { company: companyParam(CLIENT), notice: inside } }
+        expect(read(text, ar)).toBe(`«عميل تجريبي»: ${ar.notice_expense_sent.replace("{name}", "شخص تجريبي")}`)
+    })
+
+    it("in each notice of a company's subscription to the Super Admin", () => {
+        for (const notice of LIFECYCLE_NOTICES) {
+            const text = lifecycleOperatorNotice(notice, CLIENT)
+            expect(read(text, ar), notice).toContain("عميل تجريبي")
+            expect(read(text, en), notice).toContain("Test Client")
+        }
     })
 })

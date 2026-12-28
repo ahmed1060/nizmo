@@ -4,6 +4,7 @@ import { addDocumentReminder, notifyDocumentChange, remindOfMovedRecord } from "
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { noticeRow } from "@/lib/notice-row"
+import { clientParam } from "@/lib/notice-names"
 import { supabase } from "@/lib/storage"
 import { calendarDateStr, endOfDayIn } from "@/lib/time"
 import { resolveTimeZone } from "@/lib/timezone"
@@ -964,7 +965,7 @@ export class RecordService {
     private static async checkExpiriesOn(today: string, section: Prisma.RecordSectionWhereInput) {
         const start = parseExpiryDay(today)!
         const tomorrow = parseExpiryDay(addDays(today, 1))!
-        const include = { section: { select: { clientId: true, sharedWithClientAt: true, client: { select: { name: true } } } } } as const
+        const include = { section: { select: { clientId: true, sharedWithClientAt: true, client: { select: { name: true, nameAr: true } } } } } as const
         const link = (id: string) => `/dashboard/records/${id}`
 
         const expiringToday = await prisma.clientRecord.findMany({
@@ -983,7 +984,7 @@ export class RecordService {
                         data: {
                             ...to,
                             type: "NOTE_EXPIRING",
-                            ...noticeRow({ key: "notice_note_expiring_today", params: { snippet: record.content.slice(0, 20), client: record.section.client!.name } }),
+                            ...noticeRow({ key: "notice_note_expiring_today", params: { snippet: record.content.slice(0, 20), client: clientParam(record.section.client!) } }),
                             relatedId: link(record.id),
                         },
                     })
@@ -1011,7 +1012,7 @@ export class RecordService {
                         data: {
                             ...to,
                             type: "NOTE_REMINDER",
-                            ...noticeRow({ key: "notice_note_expiring", params: { snippet: record.content.slice(0, 20), client: record.section.client!.name, days: daysBetween(today, expires) } }),
+                            ...noticeRow({ key: "notice_note_expiring", params: { snippet: record.content.slice(0, 20), client: clientParam(record.section.client!), days: daysBetween(today, expires) } }),
                             relatedId: link(record.id),
                         },
                     })

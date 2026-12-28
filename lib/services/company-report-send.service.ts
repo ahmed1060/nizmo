@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma"
 import { companyReportEmail, monthReportEmail, monthSaysSomething, saysSomething, type ReportEmailFacts } from "@/lib/company-report-email"
+import { personName } from "@/lib/names"
 import { REPORT_NOTICE, reportNotice, type PutOut } from "@/lib/company-report-notice"
 import { weekNeeds } from "@/lib/company-report-week"
 import type { DueReport, ReportKind } from "@/lib/company-reports"
@@ -118,7 +119,7 @@ async function sendOne(company: Company, person: Person, { copyId, write }: Emai
     const late = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("The mail server didn't answer in time")), to.sendBy - Date.now()) })
     try {
         const outcome = await Promise.race([sendOfficeEmail({
-            to: { name: `${person.firstName} ${person.lastName}`.trim(), address: person.email },
+            to: { name: personName(person, language), address: person.email },
             fromName: email.fromName, replyTo: email.replyTo, subject: email.subject, text: email.text, html: email.html,
         }), late])
         // A demo address takes none: its copy stays taken, and isn't marked as sent.

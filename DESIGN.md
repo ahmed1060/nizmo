@@ -459,8 +459,8 @@ These are built once, in the building-blocks PR, and every page uses them
       date in what it says is written as the phone's notice writes it,
       day, month, year: "05/12/2026" in English and "٥‏/١٢‏/٢٠٢٦" in
       Arabic, in Arabic digits as all Arabic copy is (§3.3). Whoever it
-      names is named in the reader's language, as they were when it was
-      sent, or as it was written if that was before both were kept;
+      names, a person, a client or a company, is named in the reader's
+      language, as they were when it was sent, or as it was written if that was before both were kept;
     - an unread one is on `--brand-tint`, what it says at weight 500, its
       circle in `--brand-text` on `--brand-tint-strong`, with an 8px
       `--brand` dot at its end, and a screen reader hears "Unread" before
@@ -5466,3 +5466,4 @@ changed:
 - **2026-12-28:** The invitation's email names the office, the client and the sender in the email's language, and the page it opens does in the page's (§5.5, `LATER_CHANGES_PLAN.md` §3.1, step 8n).
 - **2026-12-28:** The account button and its menu name whoever is signed in in the page's language (§5.1, `LATER_CHANGES_PLAN.md` §3.1, step 8o).
 - **2026-12-28:** A notification names a person in the reader's language (§5.1, `LATER_CHANGES_PLAN.md` §3.1, step 8p).
+- **2026-12-28:** A notification names a client or a company in the reader's language too (§5.1, `LATER_CHANGES_PLAN.md` §3.1, step 8q).
