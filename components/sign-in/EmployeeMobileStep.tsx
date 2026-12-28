@@ -6,7 +6,9 @@ import { CompanyMark, Button, Field, TextInput } from "@/components/ui"
 import { useLanguage } from "@/context/LanguageContext"
 import { companyNameIn } from "@/lib/company-name"
 import { EMPLOYEE_MOBILE_MAX, requiredMobileNumber } from "@/lib/employee-mobile"
+import { buildTitle } from "@/lib/page-title"
 import { refreshSession } from "@/lib/refresh-session"
+import { useTabTitle } from "@/lib/useTabTitle"
 import { SignInScreen } from "./SignInScreen"
 
 export function EmployeeMobileStep({ company, clientsSeeIt }: { clientsSeeIt: boolean; company: { name: string; nameAr?: string | null; logoUrl: string | null } }) {
@@ -16,6 +18,8 @@ export function EmployeeMobileStep({ company, clientsSeeIt }: { clientsSeeIt: bo
     const [saving, setSaving] = useState(false)
     const [leaving, setLeaving] = useState(false)
     const field = useRef<HTMLInputElement>(null)
+    const companyName = companyNameIn(locale, company)
+    useTabTitle(buildTitle(t("employee_mobile_title"), companyName))
 
     const submit = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault()
@@ -48,7 +52,7 @@ export function EmployeeMobileStep({ company, clientsSeeIt }: { clientsSeeIt: bo
 
     return (
         <SignInScreen localLanguage title={t("employee_mobile_title")} subtitle={t(clientsSeeIt ? "employee_mobile_note" : "employee_mobile_note_no_portal")}
-            mark={<CompanyMark name={companyNameIn(locale, company)} logoUrl={company.logoUrl} />}>
+            mark={<CompanyMark name={companyName} logoUrl={company.logoUrl} />}>
             <form className="ui-form ui-signin-form" noValidate onSubmit={submit}>
                 <Field label={t("profile_whatsapp_label")} hint={t("profile_whatsapp_hint")} error={error}>
                     {control => <TextInput {...control} ref={field} name="whatsappNumber" type="tel" inputMode="tel"

@@ -355,6 +355,11 @@ These are built once, in the building-blocks PR, and every page uses them
     The name is beside it in `--ink` at `--text-lg` and weight 500, on two
     lines at most. The Super Admin, looking at no one company, sees
     Nizmo's;
+  - the browser's tab has the same mark as its icon, and is named the page,
+    then the company: "Tasks — Nile Works" (`THIRD_CHANGES_PLAN.md` §1.3).
+    The client's area's has the office's. The Super Admin's stays Nizmo's
+    with a company in view too, and so do the sign-in page, the privacy
+    policy and the terms;
   - groups as in `UI_PLAN.md` §2.1, each with a `--text-sm` group name in
     `--muted`;
   - a group is hidden when the person can't see anything in it;
@@ -5470,3 +5475,4 @@ changed:
 - **2026-12-28:** Who decided a task or an obligation, beside its status, is named in the page's language (§5.5, `LATER_CHANGES_PLAN.md` §3.1, step 8r).
 - **2026-12-28:** Who wrote a task's notes and check-ins, paid a charged cost, passed custody on or changed a client message is named in the page's language (§5.5, `LATER_CHANGES_PLAN.md` §3.1, step 8s).
 - **2026-12-28:** The last staff screens that named people in English on an Arabic page name them in the page's language, their pick lists in its order (§5.3, `LATER_CHANGES_PLAN.md` §3.1, step 8t).
+- **2026-12-28:** The browser's tab shows the page, then the company's name, with its mark as the icon, once someone signs in (§5.1, `THIRD_CHANGES_PLAN.md` §1.3).

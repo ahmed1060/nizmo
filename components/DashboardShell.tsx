@@ -166,7 +166,7 @@ export default function DashboardShell({ children, user, showPoweredBy = true, p
             {/* Renders nothing; sets the browser tab title for the current route.
                 Mounted once here rather than per page, because 27 of the 35
                 dashboard pages are Client Components and cannot export metadata. */}
-            <PageTitle />
+            <PageTitle company={user?.role === 'SUPER_ADMIN' ? null : displayName} />
 
             {/* The first thing Tab reaches: past the 10 to 20 sidebar links, to the page itself. */}
             <a href="#main-content" className="skip-link">{t('skip_to_content' as any)}</a>

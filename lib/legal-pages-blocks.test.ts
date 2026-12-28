@@ -101,8 +101,8 @@ describe("the documents (app/(legal)/privacy and terms)", () => {
     })
 
     it("name themselves in the browser's tab as the app's pages do", () => {
-        expect(privacyMetadata.title).toBe("Nizmo — Privacy policy")
-        expect(termsMetadata.title).toBe("Nizmo — Terms of service")
+        expect(privacyMetadata.title).toBe("Privacy policy — Nizmo")
+        expect(termsMetadata.title).toBe("Terms of service — Nizmo")
     })
 
     it("name each other as the links do, in sentence case", () => {
