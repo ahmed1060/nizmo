@@ -15,16 +15,15 @@ type Icons = Exclude<Metadata["icons"], null | undefined | string | URL | unknow
  * Nizmo's: on the sign-in page, the privacy policy and the terms, and for the
  * Super Admin. Named here rather than left to Next.js, which would put
  * app/favicon.ico before a company's own on every page: that file is in
- * public/, where a browser asks for it by itself too. `v` goes up when a
- * drawing changes, as Next.js has a browser keep these for a year.
+ * public/, where a browser asks for it by itself too.
  */
 export const NIZMO_ICONS = {
     icon: [
         // An older Safari's, which draws no SVG here.
         { url: "/favicon.ico", sizes: "48x48", type: "image/x-icon" },
-        { url: "/icon.svg?v=1", sizes: "any", type: "image/svg+xml" },
+        { url: "/icon.svg", sizes: "any", type: "image/svg+xml" },
     ],
-    apple: [{ url: "/apple-icon.png?v=1", sizes: "180x180", type: "image/png" }],
+    apple: [{ url: "/apple-icon.png", sizes: "180x180", type: "image/png" }],
 } satisfies Icons
 
 /** On a logo's own address (lib/stored-files.ts): asks for it as the tab draws it, on its plate. */
