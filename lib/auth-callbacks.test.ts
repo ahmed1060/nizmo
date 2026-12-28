@@ -135,9 +135,19 @@ describe("a client updating its own session", () => {
         expect(token.emailVerified).toBe(false)
     })
 
-    it("still takes what is only shown: names, picture, language", async () => {
-        const token = await jwt({ token: fresh({ sub: "e1", role: "EMPLOYEE" }), trigger: "update", session: { firstName: "Nour", language: "ar", avatar: "a.png" } })
-        expect(token).toMatchObject({ firstName: "Nour", language: "ar", avatar: "a.png" })
+    it("still takes what is only shown: picture, language", async () => {
+        const token = await jwt({ token: fresh({ sub: "e1", role: "EMPLOYEE" }), trigger: "update", session: { language: "ar", avatar: "a.png" } })
+        expect(token).toMatchObject({ language: "ar", avatar: "a.png" })
+    })
+
+    // It's what others are told did something, in either language (§3.1, step 8o).
+    it("asks for its name to be read again, and gets the account's, whatever it sends", async () => {
+        db.users.e1 = row({ firstName: "Nour", lastName: "Samy", firstNameAr: "نور", lastNameAr: "سامي" })
+        const token = await jwt({ token: fresh({ sub: "e1", role: "EMPLOYEE", firstName: "Noor", name: "Noor Samy" }), trigger: "update", session: { firstName: "The Owner", lastName: "Himself", firstNameAr: "المالك" } })
+        expect(token).toMatchObject({ name: "Nour Samy", firstName: "Nour", lastName: "Samy", firstNameAr: "نور", lastNameAr: "سامي" })
+        db.superAdmins.sa = row({ firstName: "Sara", lastName: "Adel" })
+        const own = await jwt({ token: fresh({ sub: "sa", role: "SUPER_ADMIN" }), trigger: "update", session: { firstName: "x" } })
+        expect(own).toMatchObject({ name: "Sara Adel", firstName: "Sara", firstNameAr: null })
     })
 })
 

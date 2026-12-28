@@ -9,6 +9,7 @@ import type { TranslationKey } from '@/lib/translations'
 import NotificationBell from './NotificationBell'
 import { addressWithCompanyInView, companyLinkToFollow } from '@/lib/company-link'
 import { sessionCompanyName } from '@/lib/company-name'
+import { sessionPersonName } from '@/lib/names'
 import { useCompany } from '@/context/CompanyContext'
 import { useLanguage } from '@/context/LanguageContext'
 import ConnectionBadge from '@/components/ConnectionBadge'
@@ -29,6 +30,8 @@ interface DashboardHeaderProps {
         id: string
         firstName: string
         lastName: string
+        firstNameAr?: string | null
+        lastNameAr?: string | null
         role: string
         avatar?: string | null
         image?: string | null
@@ -300,7 +303,8 @@ export default function DashboardHeader({ user, company, onMenuClick, menuOpen =
     const showHistory = features.has('PAYROLL') && !['ADMIN', 'SUPER_ADMIN'].includes(currentUser.role)
     const person: AccountPerson = {
         id: currentUser.id,
-        name: `${currentUser.firstName} ${currentUser.lastName}`.trim(),
+        // In the page's language, as their company's (LATER_CHANGES_PLAN.md §3.1, step 8o).
+        name: sessionPersonName(currentUser, locale),
         role: t(getRoleKey(currentUser.role)),
         // The company's name in the page's language (PR 409), from the live
         // session, as the side bar's.

@@ -22,6 +22,9 @@ declare module "next-auth" {
             stepUpWait?: number | null
             firstName: string
             lastName: string
+            // In Arabic, for the page's language (LATER_CHANGES_PLAN.md §3.1, step 8o).
+            firstNameAr?: string | null
+            lastNameAr?: string | null
             gender?: string
             avatar?: string | null
             companyId?: string | null
@@ -104,6 +107,8 @@ declare module "next-auth" {
         role: string
         firstName: string
         lastName: string
+        firstNameAr?: string | null
+        lastNameAr?: string | null
         gender?: string
         avatar?: string | null
         companyId?: string | null
@@ -151,6 +156,8 @@ declare module "next-auth/jwt" {
         stepUpPausedUntil?: number
         firstName: string
         lastName: string
+        firstNameAr?: string | null
+        lastNameAr?: string | null
         gender?: string
         avatar?: string | null
         companyId?: string | null

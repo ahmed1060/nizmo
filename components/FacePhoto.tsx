@@ -5,6 +5,7 @@ import { useSession } from 'next-auth/react'
 import { Button, Dialog } from '@/components/ui'
 import { useLanguage } from '@/context/LanguageContext'
 import { dateTimeBreakable } from '@/lib/calendar-text'
+import { sessionPersonName } from '@/lib/names'
 
 /** Who opened the photos, and when: the watermark across them. */
 export interface Watermark { who: string; when: string }
@@ -43,7 +44,7 @@ export function useWatermark(): Watermark {
     const { locale } = useLanguage()
     // Fixed when the photos open, said in the page's language as it is now.
     const [openedAt] = useState(() => new Date().toISOString())
-    return { who: session?.user?.name ?? session?.user?.email ?? '', when: dateTimeBreakable(openedAt, locale) ?? openedAt }
+    return { who: (session?.user && sessionPersonName(session.user, locale)) || (session?.user?.email ?? ''), when: dateTimeBreakable(openedAt, locale) ?? openedAt }
 }
 
 /**

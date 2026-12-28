@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { BuildingsIcon, CalendarBlankIcon, HourglassIcon, PlusIcon, ReceiptIcon, UserIcon, WalletIcon, WarningCircleIcon } from '@phosphor-icons/react/ssr'
 import { useLanguage } from '@/context/LanguageContext'
+import { sessionPersonName } from '@/lib/names'
 import {
     Button, ButtonLink, DataList, EmptyState, Field, FileLink, FilterBar, ItemTitle, ListCard, Page, Pager, pageInRange, SearchInput, SearchSelect, Select, StatusBadge, TotalTiles, type Column,
 } from '@/components/ui'
@@ -74,7 +75,7 @@ export default function ExpensesTab({ tabs, waiting, adds, reports = true }: { t
     // Review shows the expense as the list now has it, changed meanwhile (Codex on PR 460).
     const reviewed = latest(reviewing, rows)
     const paid = latest(paying, rows)
-    const viewerName = (viewer as { name?: string } | null)?.name ?? ''
+    const viewerName = viewer ? sessionPersonName(viewer as Parameters<typeof sessionPersonName>[0], locale) : ''
 
     const badge = (r: ExpenseRow) => <StatusBadge tone={statusTone(r.status)}>{t(STATUS_KEYS[r.status])}</StatusBadge>
     const who = (r: ExpenseRow) => (
