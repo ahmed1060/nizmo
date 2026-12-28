@@ -10,6 +10,7 @@ import { ar } from '@/lib/translations/ar'
 import { parseTheme, themeAttribute, THEME_COOKIE } from '@/lib/theme'
 import { brandStyleSheet } from '@/lib/brand-colour'
 import { defaultBrandColour } from '@/lib/page-brand-colour'
+import { NIZMO_ICONS } from '@/lib/tab-icon'
 import NavigationProgress from '@/components/NavigationProgress'
 import { Suspense } from 'react'
 
@@ -19,6 +20,8 @@ import { fontVariables } from './fonts'
 
 export const metadata = {
   title: 'Nizmo',
+  // Those of whoever is signed in take their place (lib/company-tab.ts).
+  icons: NIZMO_ICONS,
   description: 'Operations platform for companies — tasks, workforce, leave, payroll and clients in one system.',
   // The name under the icon on an iPhone's home screen. Without it, iOS offers
   // the title of whichever page it was added from. Android's is in

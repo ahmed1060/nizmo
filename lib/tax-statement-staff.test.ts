@@ -193,7 +193,7 @@ describe("its title, which names the PDF", () => {
         expect(ownsItsTitle("/dashboard/clients/noor")).toBe(false)
         expect(ownsItsTitle("/dashboard/clients/noor/statement")).toBe(false)
         expect(ownsItsTitle("/dashboard/clients/noor/tax-statement/more")).toBe(false)
-        expect(source("components/PageTitle.tsx")).toMatch(/useEffect\(\(\) => \{\s*if \(ownsItsTitle\(pathname \|\| ""\)\) return/)
+        expect(source("components/PageTitle.tsx")).toContain("useTabTitle(ownsItsTitle(pathname) ? null : buildTitle(section, company))")
     })
 })
 

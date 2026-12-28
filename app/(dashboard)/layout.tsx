@@ -1,10 +1,12 @@
-import { getServerSession } from "next-auth"
+import { cache } from "react"
+import type { Metadata } from "next"
 import { redirect } from "next/navigation"
 import ReturnPlaces from "@/components/ReturnPlaces"
 import UserHeartbeat from "@/components/UserHeartbeat"
 import { accountRefusal } from "@/lib/account-refusal"
 import { EMPLOYEE_MOBILE_PATH, employeeMobileSetupPending } from "@/lib/employee-mobile"
-import { authOptions } from "@/lib/auth"
+import { pageSession } from "@/lib/page-session"
+import { companyTab } from "@/lib/company-tab"
 import { SESSION_ENDED_PATH } from "@/lib/session-ended"
 import DashboardShell from "@/components/DashboardShell"
 import { ViewerProvider } from "@/lib/useCan"
@@ -26,12 +28,23 @@ import { LiveUpdates } from "@/components/LiveUpdates"
 
 export const dynamic = 'force-dynamic'
 
+// Read once for the page and its tab.
+const settingsExposure = cache((companyId: string) => CompanyService.settingsExposure(companyId))
+
+/** The tab of a company's people: its name and icon. The Super Admin's stays Nizmo's, with a company in view too. */
+export async function generateMetadata(): Promise<Metadata> {
+    const user = (await pageSession())?.user
+    if (!user?.companyId || user.role === 'SUPER_ADMIN') return {}
+    const exposure = await settingsExposure(user.companyId)
+    return companyTab({ name: user.companyName ?? '', nameAr: user.companyNameAr, logoUrl: user.logoUrl ?? null }, ownColour(user, exposure?.brandColour))
+}
+
 export default async function DashboardLayout({
     children,
 }: {
     children: React.ReactNode
 }) {
-    const session = await getServerSession(authOptions)
+    const session = await pageSession()
     // Only a session the server has ended gets here without one: proxy.ts
     // lets nobody into the dashboard without a token. Its cookie is cleared
     // on the way to sign in (lib/session-ended.ts).
@@ -76,7 +89,7 @@ export default async function DashboardLayout({
     // them any tab and their role lets them see it (ATTENDANCE_PLAN.md §5.2).
     // Read per request, like the mark above, so the switch takes effect on the
     // next navigation. The page's API asks the same question.
-    const exposure = user.role !== 'SUPER_ADMIN' && user.companyId ? await CompanyService.settingsExposure(user.companyId) : null
+    const exposure = user.role !== 'SUPER_ADMIN' && user.companyId ? await settingsExposure(user.companyId) : null
     const showCompanySettings = !!exposure && visibleSettingsTabs(user, exposure).length > 0
 
     // The company's own brand colour, for its people (UI_PLAN.md §4.6). Drawn

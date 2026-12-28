@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-28",
+        en: "Once you sign in, the browser tab shows the page you're on, then the name and logo at the top of your side menu, in place of Nizmo's. In the client's area, it's the office's. The sign-in page is as it was.",
+        ar: "بعد تسجيل الدخول، يعرض تبويب المتصفح اسم الصفحة ثم الاسم والشعار الظاهرين أعلى القائمة الجانبية بدلًا من Nizmo، ويعرض في بوابة العملاء اسم المكتب وشعاره. وتبقى صفحة تسجيل الدخول كما هي.",
+    },
+    {
+        on: "2026-12-28",
         en: "Names now show in the page's language on the last screens that kept them in English: a person's profile and history, the team leaders to pick from, Usernames and its Excel file, and the client on Locations.",
         ar: "أصبحت الأسماء تظهر بلغة الصفحة في آخر الشاشات التي كانت تعرضها بالإنجليزية: صفحة الموظف وسجله، وقائمة قادة الفرق عند الاختيار، وأسماء المستخدمين وملف Excel الخاص بها، والعميل في صفحة المواقع.",
     },
