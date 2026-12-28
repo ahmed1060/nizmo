@@ -125,6 +125,13 @@ export function settlementBalanceAfter(balance: number, amount: number): number 
     return balance < 0 && amount > 0 && amount <= -balance ? cents(balance + amount) : null
 }
 
+/** Recipient balance after a recorded entry, using the already validated signed amount. */
+export function recordedBalanceAfter(kind: RecordedKind, balance: number, amount: number): number | null {
+    if (kind === "GIVEN") return cents(balance + amount)
+    if (kind === "SETTLED") return settlementBalanceAfter(balance, amount)
+    return balanceAfter(balance, amount)
+}
+
 /** A day as the form sends it, "2026-10-30", if it's one: a real day of the calendar. */
 export function dayOf(raw: unknown): string | null {
     if (typeof raw !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return null

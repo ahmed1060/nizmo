@@ -39,7 +39,8 @@ describe.skipIf(!maintenance)("cash accounts and custody in PostgreSQL", () => {
                     ('manager','manager@x','x','Manager','One','ADMIN',2026,'manager','one','ACTIVE'),
                     ('giver','giver@x','x','Giver','One','ADMIN',2026,'giver','one','ACTIVE'),
                     ('personal','personal@x','x','Personal','One','ADMIN',2026,'personal','one','ACTIVE'),
-                    ('receiver','receiver@x','x','Recipient','One','EMPLOYEE',2026,'receiver','one','ACTIVE');
+                    ('receiver','receiver@x','x','Recipient','One','EMPLOYEE',2026,'receiver','one','ACTIVE'),
+                    ('negative-receiver','negative@x','x','Negative','Recipient','EMPLOYEE',2026,'negativereceiver','one','ACTIVE');
             `)
         }
         await db.query(`
@@ -132,6 +133,28 @@ describe.skipIf(!maintenance)("cash accounts and custody in PostgreSQL", () => {
         const history = await custody.person(personal.user, "personal", page)
         expect(history.data).toEqual(expect.arrayContaining([expect.objectContaining({ kind: "TRANSFERRED", amount: -300, counterpartName: "Recipient One" })]))
         expect(await custody.hasOutstanding("one", "personal")).toBe(true)
+    })
+
+    it("credits a recipient who stays below zero from either funding source", async () => {
+        const receiver = "negative-receiver"
+        await prisma.cashAdvanceEntry.create({
+            data: { companyId: "one", userId: receiver, kind: "TRANSFERRED", amount: -3545, date: new Date(date), recordedById: "manager" },
+        })
+        const sourceBalance = (await custody.purposes(personal.user, receiver)).funding.personal
+        const ownTransfer = await custody.record(personal, receiver, {
+            kind: "GIVEN", amount: 882, date, sourceBalance, requestId: randomUUID(),
+        })
+        expect(ownTransfer).toMatchObject({ balance: -2663, entry: { kind: "GIVEN", amount: 882 } })
+        expect(await custody.heldBy("one", "personal")).toBe(Number(sourceBalance) - 882)
+
+        const account = await accounts.manage(manager, "one", {
+            action: "create", name: "Visa", opening: -155, roleIds: ["cash-role"], requestId: randomUUID(),
+        })
+        const accountTransfer = await custody.record(giver, receiver, {
+            kind: "GIVEN", amount: 155, date, accountId: account.id, transferTitle: "Filing", sourceBalance: -155, requestId: randomUUID(),
+        })
+        expect(accountTransfer).toMatchObject({ balance: -2508, entry: { kind: "GIVEN", amount: 155 } })
+        expect(Number((await prisma.cashAccount.findUniqueOrThrow({ where: { id: account.id } })).balance)).toBe(-310)
     })
 
     it("gives custody only to someone whose role has Hold custody, and lets only such a giver give from their own (§7.51)", async () => {

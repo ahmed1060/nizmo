@@ -7,7 +7,7 @@ import { useToast } from '@/context/ToastContext'
 import DatePickerSingle from '@/components/DatePickerSingle'
 import { Button, Choice, Details, Dialog, Field, FileChip, FileChips, FilePicker, PageNote, Select, TextArea, TextInput } from '@/components/ui'
 import {
-    CASH_ADVANCE_NOTE_MAX, HANDOVER_ACCEPT, HANDOVER_FOLDER, balanceAfter, clientChoices, purposeFor, heldPartKey, partsToPick, refusalText, settlementBalanceAfter, signedAmount, todayHere, type RecordedKind,
+    CASH_ADVANCE_NOTE_MAX, HANDOVER_ACCEPT, HANDOVER_FOLDER, clientChoices, purposeFor, heldPartKey, partsToPick, recordedBalanceAfter, refusalText, signedAmount, todayHere, type RecordedKind,
 } from '@/lib/cash-advances'
 import { CASH_ACCOUNT_TITLE_MAX, type CashFunding } from '@/lib/cash-accounts'
 import { cents } from '@/lib/task-costs'
@@ -124,7 +124,7 @@ export default function CashAdvanceDialog({ person, kind, today: companyToday, o
         : earmarking || (!parts.length && kind !== 'SETTLED') ? t('advances_col_balance') : t('advances_running')
     const typed = direction === 'take' && kind === 'CORRECTION' ? `-${amount.trim()}` : amount
     const signed = amount.trim() === '' ? null : signedAmount(kind, typed)
-    const after = signed === null ? null : kind === 'SETTLED' ? settlementBalanceAfter(balance, signed) : balanceAfter(balance, signed)
+    const after = signed === null ? null : recordedBalanceAfter(kind, balance, signed)
     const fundingAfter = kind === 'GIVEN' && signed !== null && sourceBalance !== null ? cents(sourceBalance - signed) : null
     const amountError = amount.trim() === '' ? undefined
         : signed === null ? t('advances_amount_invalid')
@@ -261,7 +261,7 @@ export default function CashAdvanceDialog({ person, kind, today: companyToday, o
                 )}
                 <Details items={[
                     { label: kind === 'GIVEN' ? t('cash_account_recipient_balance') : balanceLabel, value: <span className="ui-num">{money(balance)}</span> },
-                    ...(after !== null ? [{ label: t('advances_balance_after'), value: <span className="ui-num">{money(after)}</span> }] : []),
+                    ...(after !== null ? [{ label: t(kind === 'GIVEN' ? 'cash_account_recipient_balance_after' : 'advances_balance_after'), value: <span className="ui-num">{money(after)}</span> }] : []),
                 ]} />
                 {/* Only while the company has custody for a task or a client on (LATER_CHANGES_PLAN.md §7.42). */}
                 {kind === 'GIVEN' && offered?.data?.on && (

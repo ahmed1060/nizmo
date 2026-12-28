@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { CASH_ADVANCE_MAX, balanceAfter, cashAdvancesInUse, dayOf, forOf, heldPartKey, partsToPick, paysFirst, signedAmount, type HeldPart } from "./cash-advances"
+import { CASH_ADVANCE_MAX, balanceAfter, cashAdvancesInUse, dayOf, forOf, heldPartKey, partsToPick, paysFirst, recordedBalanceAfter, signedAmount, type HeldPart } from "./cash-advances"
 
 /** Cash advances' rules as the screens and the server both take them (CLIENTS_PLAN.md §7). */
 describe("cash advances", () => {
@@ -33,6 +33,17 @@ describe("cash advances", () => {
         expect(balanceAfter(0.3, -0.1)).toBe(0.2)
         expect(balanceAfter(700, -700.01)).toBeNull()
         expect(balanceAfter(0, 50)).toBe(50)
+    })
+
+    it("credits new custody even if the recipient still has a negative balance", () => {
+        expect(recordedBalanceAfter("GIVEN", -3545, 882)).toBe(-2663)
+        expect(recordedBalanceAfter("GIVEN", -3545, 155)).toBe(-3390)
+        expect(recordedBalanceAfter("GIVEN", -155, 155)).toBe(0)
+        expect(recordedBalanceAfter("GIVEN", -155, 200)).toBe(45)
+        expect(recordedBalanceAfter("RETURNED", 100, -101)).toBeNull()
+        expect(recordedBalanceAfter("CORRECTION", 100, -101)).toBeNull()
+        expect(recordedBalanceAfter("SETTLED", -155, 100)).toBe(-55)
+        expect(recordedBalanceAfter("SETTLED", -155, 200)).toBeNull()
     })
 
     it("are for one task or one client, or neither (§7.9)", () => {
