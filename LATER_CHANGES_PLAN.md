@@ -4722,7 +4722,9 @@ role may hold custody are given it.
   the giver's role may use (with Use cash accounts), or the giver's own
   running custody. A transfer from an account needs a note of what it's for.
   The form shows what's left after it; a source can go below zero, with a
-  warning first.
+  warning first. Giving custody credits the recipient even when their
+  running balance remains negative. The form shows the projected recipient
+  balance separately from the projected funding balance.
 - **Hold custody** (a permission of its own, for one's own): only someone
   whose role has it can be given custody, and only a giver whose role has it
   can give from their own custody. Without it, a person never holds custody.

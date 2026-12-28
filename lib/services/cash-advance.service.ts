@@ -21,7 +21,7 @@ import { changesOf } from "@/lib/audit-changes"
 import { AuditLogService } from "./audit-log.service"
 import { CashAccountService, lockCashAccount, lockCashRequest, postCashMovement } from "./cash-account.service"
 import {
-    CASH_ADVANCE_NOTE_MAX, HANDOVER_FOLDER, RECORDED_KINDS, balanceAfter, cashAdvancesInUse, dayOf, forOf, settlementBalanceAfter, signedAmount, type AdvanceFor, type RecordedKind,
+    CASH_ADVANCE_NOTE_MAX, HANDOVER_FOLDER, RECORDED_KINDS, balanceAfter, cashAdvancesInUse, dayOf, forOf, recordedBalanceAfter, signedAmount, type AdvanceFor, type RecordedKind,
 } from "@/lib/cash-advances"
 
 /**
@@ -540,8 +540,9 @@ export class CashAdvanceService {
                         throw new Error("CUSTODY_BALANCE_CHANGED")
                     }
                     if (before !== input.seenBalance) throw new Error("CUSTODY_BALANCE_CHANGED")
-                    if (settlementBalanceAfter(before, amount) === null) throw new Error("CASH_ADVANCE_SETTLEMENT_INVALID")
-                } else if (balanceAfter(before, amount) === null) {
+                }
+                if (recordedBalanceAfter(kind, before, amount) === null) {
+                    if (kind === "SETTLED") throw new Error("CASH_ADVANCE_SETTLEMENT_INVALID")
                     throw new Error(kind === "RETURNED" ? "CASH_ADVANCE_MORE_THAN_HELD" : "CASH_ADVANCE_BELOW_ZERO")
                 }
                 const after = cents(await balanceOf(tx, companyId, person.id) + amount)
