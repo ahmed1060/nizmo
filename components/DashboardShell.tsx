@@ -18,6 +18,7 @@ import useSWR from 'swr'
 import { fetcher } from '@/lib/swr-fetcher'
 import { WAITING_FOR_REVIEW_KEY } from '@/lib/requests/kinds'
 import DashboardHeader from './DashboardHeader'
+import { useSidebarSwipe } from './useSidebarSwipe'
 import { useLanguage } from '@/context/LanguageContext'
 import { useSession } from 'next-auth/react'
 import { companyNameIn, sessionCompanyName } from '@/lib/company-name'
@@ -65,6 +66,7 @@ export default function DashboardShell({ children, user, showPoweredBy = true, p
     const isPhone = useSyncExternalStore(subscribePhone, isPhoneNow, () => false)
     const [drawerOpen, setDrawerOpen] = useState(false)
     const { t, locale } = useLanguage()
+    useSidebarSwipe(isPhone, drawerOpen, locale === 'ar', setDrawerOpen)
     // The live session, for what its minute's check catches up, such as the
     // company's name: the layout's copy stays as the app moves between pages.
     const { data: session } = useSession()
