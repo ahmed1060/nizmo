@@ -886,7 +886,8 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
     // What the last edit changed, for whoever it's for to see.
     const seesChanges = (task.isEdited || isEditedPersistent) && isOnTask
     const lastEdit = [...(Array.isArray(task.comments) ? task.comments : [])].reverse().find((l: any) => l.type === 'TASK_EDITED')
-    const editedBy = (lastEdit && logAuthor(lastEdit, authorsAr, locale)) || t('an_admin')
+    // Its name and id alone: the compiler takes a line of the log passed on as one that may be changed.
+    const editedBy = logAuthor({ author: lastEdit?.author, authorId: lastEdit?.authorId }, authorsAr, locale) || t('an_admin')
     const place = (task.place || task.location) ? placeOf(task) : null
 
     const showReturnInHeader = ['PENDING_CONFIRMATION', 'IN_PROGRESS'].includes(task.status) && mayReturnToProgress && !hasReimbursements
