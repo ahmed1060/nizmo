@@ -28,7 +28,7 @@ env:
 jobs:
   ios:
     name: Build the .ipa
-    runs-on: ${{ github.event_name == 'workflow_dispatch' && (vars.IOS_RUNNER || 'macos-15') || 'macos-15-intel' }}
+    runs-on: macos-15-intel
     timeout-minutes: 60
     defaults:
       run:
