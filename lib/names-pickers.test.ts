@@ -198,10 +198,12 @@ describe("the client pickers", () => {
         const { default: TaskPlacePicker } = await import("@/components/locations/TaskPlacePicker")
         state.perms = new Set(["clients.view"])
         state.swr["/api/clients"] = { data: { data: [BETA, NOOR] } }
-        const props = { value: { clientId: "", locationId: "" }, onChange: () => {}, currentClient: { id: "k3", name: DELTA.name, nameAr: DELTA.nameAr } }
+        const props = { value: { clientId: "", locationId: "" }, onChange: () => {}, currentClient: { id: "k3", name: DELTA.name, nameAr: DELTA.nameAr, archived: true } }
         const html = render(h(TaskPlacePicker, props), "ar")
         inOrder(html, [">النور للتجارة</option>", ">Beta Supplies</option>", `>دلتا للأغذية · ${ar.clients_archived_mark}</option>`])
         inOrder(render(h(TaskPlacePicker, props), "en"), [">Beta Supplies</option>", ">Al Noor Trading</option>", `>Delta Foods · ${en.clients_archived_mark}</option>`])
+        // One in use that the editor isn't on is kept in the select, and not called archived (CLIENTS_PLAN.md §9.2).
+        inOrder(render(h(TaskPlacePicker, { ...props, currentClient: { ...props.currentClient, archived: false } }), "en"), [">Beta Supplies</option>", ">Al Noor Trading</option>", ">Delta Foods</option>"])
     })
 
     it("which names the client picked in the page's language, over its locations and to New location", async () => {
