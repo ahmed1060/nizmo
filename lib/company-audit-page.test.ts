@@ -115,7 +115,7 @@ describe("a company's audit log", () => {
         expect(await render({ [LIST]: { error: Object.assign(new Error("x"), { info: { error: "Down" } }) } }, { locale: "en" })).toContain("Down")
         // Asked again in another language and not loaded: the names kept are in the last one (Codex on PR 669).
         const kept = await render({ [LIST]: { ...listed([entry()]), scope: "ar//////", error: Object.assign(new Error("x"), { info: { error: "Down" } }) } }, { locale: "en" })
-        expect(kept).toContain(en.audit_load_failed)
+        expect(kept).toContain(en.audit_load_failed.replace("'", "&#x27;"))
         expect(kept).toContain(en.try_again)
         expect(kept).not.toContain("إقرار القيمة المضافة")
         expect(await render({ [LIST]: listed([]) }, { locale: "en" })).toContain(`<p class="ui-empty-title">${en.audit_none}</p>`)
