@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest"
 import { readFileSync, readdirSync } from "node:fs"
 import { Client } from "pg"
 import { withGrants } from "./permissions/test-actors"
+import { EVERYONE_ON_CLIENTS } from "@/lib/permissions/on-clients.harness"
 
 /**
  * Extending an obligation's deadline (LATER_CHANGES_PLAN.md §7.34, 34a-1;
@@ -75,6 +76,7 @@ describe.skipIf(!ADMIN_URL)("extending an obligation's deadline, in Postgres", (
             await db.query(sql(m))
             if (m === "20260920000000_team_leader") await db.query(PEOPLE)
         }
+        await db.query(EVERYONE_ON_CLIENTS)
         process.env.POSTGRES_PRISMA_URL = url.toString()
         prisma = (await import("@/lib/prisma")).prisma
         Obligations = (await import("@/lib/services/obligation.service")).ObligationService

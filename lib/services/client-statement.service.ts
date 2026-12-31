@@ -8,6 +8,7 @@ import { calendarDateStr } from "@/lib/time"
 import { lockReceipts } from "./cost-receipts"
 import { AuditLogService } from "./audit-log.service"
 import { lockExpenseClient, mayIssueClientStatement } from "./client-expense.service"
+import { seesClient } from "./client-visibility"
 import { PACKAGE_FACTS } from "./company-package"
 import { hasModule, resolveBundles } from "@/lib/features/bundles"
 import { cents } from "@/lib/task-costs"
@@ -23,7 +24,7 @@ import { STATEMENT_MAX_CHARGES, byCostName, numberReceipts, statementPeriod, sta
  * was picked from, as the list has it now, or a name a typed one matches,
  * the company's own saved cost names first.
  *
- * Only for whoever sees all the company's charges. A Team Leader sees their
+ * Only for whoever sees the client, and all the company's charges. A Team Leader sees their
  * team's tasks' only, and a statement that left some out would mislead the
  * client it's sent to. Read from the client's own company, so a Super Admin
  * gets any client's, whichever company they picked.
@@ -46,7 +47,7 @@ async function readStatement(db: Prisma.TransactionClient, user: Viewer, input: 
     if (!input.clientId) throw new Error("STATEMENT_CLIENT_REQUIRED")
     if (!canCompanyWide(user, "charges.view")) throw new Error("STATEMENT_COMPANY_WIDE")
     const client = await db.client.findUnique({ where: { id: input.clientId }, select: { id: true, name: true, nameAr: true, ownerName: true, ownerNameAr: true, companyId: true } })
-    if (!client || (user.role !== "SUPER_ADMIN" && client.companyId !== user.companyId)) throw new Error("CLIENT_NOT_FOUND")
+    if (!client || (user.role !== "SUPER_ADMIN" && client.companyId !== user.companyId) || !await seesClient(user, { clientId: client.id, companyId: client.companyId }, db)) throw new Error("CLIENT_NOT_FOUND")
 
     const portalEnabled = await statementsEnabled(db, client.companyId)
     if (input.issuedId) {
@@ -172,7 +173,7 @@ export async function issueClientStatement(user: Viewer, input: StatementInput &
     if (!clientId) throw new Error("STATEMENT_CLIENT_REQUIRED")
     return prisma.$transaction(async tx => {
         const client = await lockExpenseClient(tx, clientId)
-        if (!client || (user.role !== "SUPER_ADMIN" && client.companyId !== user.companyId)) throw new Error("CLIENT_NOT_FOUND")
+        if (!client || (user.role !== "SUPER_ADMIN" && client.companyId !== user.companyId) || !await seesClient(user, { clientId, companyId: client.companyId }, tx)) throw new Error("CLIENT_NOT_FOUND")
         // A package or logo update waits until this copy has finished saving.
         await tx.$queryRaw`SELECT id FROM "Company" WHERE id = ${client.companyId} FOR SHARE`
         const portalEnabled = await statementsEnabled(tx, client.companyId)

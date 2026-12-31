@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterAll, vi } from "vitest"
 import { readFileSync, readdirSync } from "node:fs"
 import { Client } from "pg"
 import { withGrants } from "@/lib/permissions/test-actors"
+import { EVERYONE_ON_CLIENTS } from "@/lib/permissions/on-clients.harness"
 
 // Adding a person emails them (PR 325): nothing here reaches a mail server.
 vi.mock("@/lib/email", async importOriginal => ({
@@ -107,6 +108,7 @@ describe.skipIf(!ADMIN_URL)("client accounts, in Postgres", () => {
             if (m === "20260920000000_team_leader") await db.query(PEOPLE)
         }
         await db.query(CLIENTS)
+        await db.query(EVERYONE_ON_CLIENTS)
         process.env.POSTGRES_PRISMA_URL = url.toString()
         accounts = await import("@/lib/services/client-account.service")
         emails = await import("@/lib/account-email")

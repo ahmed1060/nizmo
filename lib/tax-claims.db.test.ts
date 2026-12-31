@@ -3,6 +3,7 @@ import { readFileSync, readdirSync } from "node:fs"
 import { Client } from "pg"
 import { withGrants } from "@/lib/permissions/test-actors"
 import { figuresAge } from "@/lib/tax-claims"
+import { EVERYONE_ON_CLIENTS } from "@/lib/permissions/on-clients.harness"
 
 /**
  * A client's tax claims (CLIENT_PORTAL_PLAN.md §3, §3.5; PR 311), against a
@@ -88,6 +89,7 @@ describe.skipIf(!ADMIN_URL)("a client's tax claims, in Postgres", () => {
             if (m === "20260920000000_team_leader") await db.query(PEOPLE)
         }
         await db.query(CLAIMS)
+        await db.query(EVERYONE_ON_CLIENTS)
         process.env.POSTGRES_PRISMA_URL = url.toString()
         tax = await import("@/lib/services/tax-claim.service")
         prisma = (await import("@/lib/prisma")).prisma

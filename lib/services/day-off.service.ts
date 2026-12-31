@@ -11,6 +11,7 @@ import { policyOn } from "@/lib/attendance/policy"
 import { dayOffWindow, type DayOffDays } from "@/lib/day-off-window"
 import { LOCK_WAIT } from "./attendance-lock"
 import { changeLeaveDeduction, deductLeave, holdLeaveMonths } from "./day-off-salary"
+import { moveCredit } from "./day-off-credit.service"
 import { requestDaysBasis } from "./request-days"
 import type { Prisma } from "@prisma/client"
 
@@ -216,15 +217,9 @@ export class DayOffService {
                     // it's approved in (LATER_CHANGES_PLAN.md §7.68).
                     taken = await deductLeave(tx, requestToUpdate, deduction)
                 } else {
-                    // CONCURRENCY SAFE CREDIT DEDUCTION
-                    const updatedUser = await tx.user.update({
-                        where: {
-                            id: requestToUpdate.userId,
-                            dayOffCredit: { gte: deduction } // Atomic guard
-                        },
-                        data: { dayOffCredit: { decrement: deduction } }
-                    })
-                    if (!updatedUser) throw new Error("INSUFFICIENT_CREDIT")
+                    // Each day out of the credit of the year it falls in,
+                    // never more than is left there (LATER_CHANGES_PLAN.md §7.81).
+                    if (!await moveCredit(tx, requestToUpdate, 0, deduction)) throw new Error("INSUFFICIENT_CREDIT")
                 }
             }
 
@@ -342,7 +337,6 @@ export class DayOffService {
             const held = await tx.dayOffRequest.findUnique({ where: { id }, select: { status: true, daysDeducted: true, deductionType: true } })
             if (held?.status !== 'APPROVED' || held.deductionType !== requestToUpdate.deductionType) throw new Error("INVALID_STATE")
             const oldDays = held.daysDeducted || 0
-            const diff = oldDays - newDays
 
             await tx.dayOffRequest.update({
                 where: { id },
@@ -353,23 +347,9 @@ export class DayOffService {
             if (requestToUpdate.deductionType === 'SALARY') {
                 // Wherever its days were deducted, each month's part (LATER_CHANGES_PLAN.md §7.68).
                 moved = await changeLeaveDeduction(tx, requestToUpdate, newDays)
-            } else {
-                // Adjust Credit
-                if (diff < 0) { // Increasing deduction, check if user has enough credit
-                    const guardCheck = await tx.user.update({
-                        where: {
-                            id: requestToUpdate.userId,
-                            dayOffCredit: { gte: Math.abs(diff) }
-                        },
-                        data: { dayOffCredit: { increment: diff } }
-                    })
-                    if (!guardCheck) throw new Error("INSUFFICIENT_CREDIT")
-                } else {
-                    await tx.user.update({
-                        where: { id: requestToUpdate.userId },
-                        data: { dayOffCredit: { increment: diff } }
-                    })
-                }
+            } else if (!await moveCredit(tx, requestToUpdate, oldDays, newDays)) {
+                // Each year's part, as approving it took them (§7.81).
+                throw new Error("INSUFFICIENT_CREDIT")
             }
 
             // Audit Log (Centralized)

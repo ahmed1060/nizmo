@@ -13,6 +13,7 @@ import { filterTimeZone } from "./filter-zone"
 import { ListService } from "./list.service"
 import { NotificationService } from "./notification.service"
 import { lockExpenseClient } from "./client-expense.service"
+import { ofSeenClients, seenClients, seesClient } from "./client-visibility"
 import { mayDeleteWaitingCosts } from "@/lib/waiting-costs"
 
 /**
@@ -127,7 +128,7 @@ export async function createClientFee(actor: Viewer, draft: FeeDraft) {
     if (!mayKeepClientFees(actor)) throw new Error("CLIENT_FEE_FORBIDDEN")
     const clientId = typeof draft.clientId === "string" ? draft.clientId : ""
     const found = clientId ? await prisma.client.findUnique({ where: { id: clientId }, select: { companyId: true, archivedAt: true } }) : null
-    if (!found || found.archivedAt || !ownsCompany(actor, found.companyId)) throw new Error("CLIENT_NOT_FOUND")
+    if (!found || found.archivedAt || !ownsCompany(actor, found.companyId) || !await seesClient(actor, { clientId, companyId: found.companyId })) throw new Error("CLIENT_NOT_FOUND")
     const amount = feeAmountOf(draft.amount)
     const everyMonths = feeFrequencyOf(draft.everyMonths)
     const dayOfMonth = feeDayOf(draft.dayOfMonth)
@@ -160,7 +161,8 @@ export type FeeCommand = "edit" | "approve" | "reject" | "pause" | "resume"
 
 export async function changeClientFee(actor: Viewer, id: string, command: FeeCommand, draft: FeeDraft) {
     const lookup = await prisma.clientFeeSchedule.findUnique({ where: { id }, select: { companyId: true, clientId: true, nameEntryId: true } })
-    if (!lookup || !ownsCompany(actor, lookup.companyId)) throw new Error("CLIENT_FEE_NOT_FOUND")
+    // A client's they don't see is as if it weren't there (client-visibility.ts).
+    if (!lookup || !ownsCompany(actor, lookup.companyId) || !await seesClient(actor, lookup)) throw new Error("CLIENT_FEE_NOT_FOUND")
     const approves = mayApproveClientFees(actor)
     if (command === "approve" || command === "reject" ? !approves : !mayKeepClientFees(actor)) throw new Error("CLIENT_FEE_FORBIDDEN")
     const amount = command === "edit" ? feeAmountOf(draft.amount) : null
@@ -237,7 +239,8 @@ export async function changeClientFee(actor: Viewer, id: string, command: FeeCom
  */
 export async function deleteClientFee(actor: Viewer, id: string, seenAt: unknown) {
     const lookup = await prisma.clientFeeSchedule.findUnique({ where: { id }, select: { companyId: true, clientId: true } })
-    if (!lookup || !ownsCompany(actor, lookup.companyId)) throw new Error("CLIENT_FEE_NOT_FOUND")
+    // A client's they don't see is as if it weren't there (client-visibility.ts).
+    if (!lookup || !ownsCompany(actor, lookup.companyId) || !await seesClient(actor, lookup)) throw new Error("CLIENT_FEE_NOT_FOUND")
     if (!mayDeleteWaitingCosts(actor)) throw new Error("CLIENT_FEE_FORBIDDEN")
     return prisma.$transaction(async tx => {
         const { schedule } = await held(tx, id, lookup.companyId, lookup.clientId, seenAt ?? null)
@@ -264,13 +267,13 @@ export async function listClientFees(actor: Viewer, companyId: string): Promise<
     const [raw, today, clients] = await Promise.all([
         prisma.clientFeeSchedule.findMany({
             // Only those that can still add: rejected, stopped and those already added in full stay out, and none is cut off.
-            where: { companyId, stoppedAt: null, rejectedAt: null, OR: [{ approvedAt: null }, { nextDueOn: { not: null } }] },
+            where: { companyId, ...ofSeenClients(actor), stoppedAt: null, rejectedAt: null, OR: [{ approvedAt: null }, { nextDueOn: { not: null } }] },
             orderBy: [{ createdAt: "desc" }, { id: "desc" }],
             include: { client: { select: { id: true, name: true, nameAr: true, archivedAt: true } }, _count: { select: { expenses: true } } },
         }),
         todayFor(companyId),
         keeps ? prisma.client.findMany({
-            where: { companyId, archivedAt: null }, orderBy: [{ name: "asc" }, { id: "asc" }],
+            where: { AND: [{ companyId, archivedAt: null }, seenClients(actor)] }, orderBy: [{ name: "asc" }, { id: "asc" }],
             select: { id: true, name: true, nameAr: true },
         }) : [],
     ])

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
 import { withGrants } from "@/lib/permissions/test-actors"
+import { obligationsIn } from "@/lib/work-archive"
 
 /**
  * A Team Leader's obligations (LATER_CHANGES_PLAN.md §7.16; DESIGN.md §5.5,
@@ -123,11 +124,11 @@ describe("everyone else's list is as it was", () => {
     it("an Admin sees the company's, and only their team's where a number on Home counted that (§7.74)", async () => {
         for (const query of [{}, { view: "my" }] as Record<string, string>[]) {
             const { where } = await open(admin(), query)
-            expect(where).toBe('{"companyId":"c1"}')
+            expect(where).toBe(JSON.stringify({ companyId: "c1", AND: [obligationsIn(false)] }))
         }
         // Narrowed, never widened, and with no tab to show for it.
         const { where, view } = await open(admin(), { view: "active" })
-        expect(JSON.parse(where)).toEqual({ companyId: "c1", AND: [{ assignees: { some: { teamLeaderId: expect.any(String) } } }] })
+        expect(JSON.parse(where)).toEqual({ companyId: "c1", AND: [{ assignees: { some: { teamLeaderId: expect.any(String) } } }, obligationsIn(false)] })
         expect(view).toBe("my")
     })
 })

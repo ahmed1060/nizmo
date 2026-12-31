@@ -4,6 +4,7 @@ import { CalendarBlankIcon, HourglassIcon, TagIcon, UmbrellaIcon, WalletIcon, Wa
 import { Button, Card, DataList, Details, Dialog, DialogActions, EmptyState, Field, ListCard, Section, TextInput, type Column } from '@/components/ui'
 import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
+import { sumDays, type DayOffCarryAct } from '@/lib/day-off-carry'
 import { spansDays } from '@/lib/day-off-range'
 import { DAY_OFF_TYPE_LABEL } from '@/lib/day-off-types'
 import { RECONSTRUCTED_NOTE } from '@/lib/leave-reset'
@@ -24,6 +25,8 @@ export type DayOffRequest = {
     /** The last day of a day off of several days. */
     endDate?: string | null
     daysDeducted: number
+    /** Its days in the year it's listed under, where it runs over the new year. */
+    yearDays?: number
     /** CREDIT or SALARY: what the days came out of. */
     deductionType: string
     reason?: string | null
@@ -34,6 +37,8 @@ type Snapshot = {
     year: number
     baseCredit: number
     remainingCredit: number
+    /** Days of it carried into the year after (LATER_CHANGES_PLAN.md §7.82). */
+    carriedDays: number
     /** Set when the reset had to reconstruct this year rather than measure it. */
     note?: string | null
 }
@@ -41,6 +46,11 @@ type Snapshot = {
 export type DayOffHistory = {
     baseCredit: number
     remainingCredit: number
+    /** The year the balance is for, and the days carried into it from the one before. */
+    year: number
+    carriedIn: number
+    /** They still work here, so what was left of the last year can be carried into this one. */
+    carriesOver: boolean
     history: { year: number; snapshot: Snapshot | null; requests: DayOffRequest[] }[]
 }
 
@@ -62,7 +72,7 @@ function useDayOffWords() {
     }
 }
 
-export function DayOffTab({ history, loading, error, retrying, retry, canReconsider, onReconsider }: {
+export function DayOffTab({ history, loading, error, retrying, retry, canReconsider, onReconsider, canCarry, onCarry }: {
     history: DayOffHistory | null
     loading: boolean
     error: unknown
@@ -71,6 +81,9 @@ export function DayOffTab({ history, loading, error, retrying, retry, canReconsi
     /** dayoff.approve: the days of a day off taken from the credit can be changed. */
     canReconsider: boolean
     onReconsider: (request: DayOffRequest) => void
+    /** dayoff.adjust_credit, on somebody else: what was left of the last year can be carried into this one, or taken back. */
+    canCarry: boolean
+    onCarry: (does: DayOffCarryAct, year: number, left: number, carried: number) => void
 }) {
     const { t, date, days, year, type } = useDayOffWords()
 
@@ -91,12 +104,28 @@ export function DayOffTab({ history, loading, error, retrying, retry, canReconsi
     const reconsider = (r: DayOffRequest) => canReconsider && r.deductionType === 'CREDIT'
         ? <Button size="sm" aria-label={t('hist_reconsider_for').replace('{date}', date(r))} onClick={() => onReconsider(r)}>{t('reevaluate')}</Button>
         : null
+    // A closed year's own: what was carried into it, and what its leave took from the credit.
+    const carriedFrom = (y: number) => {
+        const before = history.history.find(h => h.year === y - 1)?.snapshot?.carriedDays ?? 0
+        return before > 0 ? [{ label: t('hist_dayoff_carried_from').replace('{year}', year(y - 1)), value: days(before) }] : []
+    }
+    const takenFromCredit = (requests: DayOffRequest[]) => sumDays(...requests.filter(r => r.deductionType === 'CREDIT').map(r => r.yearDays ?? r.daysDeducted ?? 0))
+    // Only the year just closed, as the leave credit by year has it (LATER_CHANGES_PLAN.md §7.82).
+    const carry = (y: number, snapshot: Snapshot | null) => {
+        if (!canCarry || !history.carriesOver || !snapshot || y !== history.year - 1) return undefined
+        const does = snapshot.carriedDays > 0 ? 'undo' : snapshot.remainingCredit > 0 ? 'carry' : null
+        return does && (
+            <Button size="sm" onClick={() => onCarry(does, y, snapshot.remainingCredit, snapshot.carriedDays)}>
+                {does === 'undo' ? t('dayoff_carry_undo_year') : t('dayoff_carry_to').replace('{year}', year(y + 1))}
+            </Button>
+        )
+    }
     const reason = (r: DayOffRequest) => (r.reason ? <bdi>{r.reason}</bdi> : null)
 
     const columns: Column<DayOffRequest>[] = [
         { key: 'date', header: t('hist_dayoff_col_date'), cell: r => <span className="ui-item-title">{date(r)}</span> },
         { key: 'type', header: t('hist_dayoff_col_type'), cell: type },
-        { key: 'days', header: t('hist_dayoff_col_days'), cell: r => days(r.daysDeducted), align: 'end' },
+        { key: 'days', header: t('hist_dayoff_col_days'), cell: r => days(r.yearDays ?? r.daysDeducted), align: 'end' },
         { key: 'from', header: t('hist_dayoff_col_from'), cell: from },
         { key: 'reason', header: t('hist_dayoff_col_reason'), cell: reason },
         ...(canReconsider ? [{ key: 'actions', header: t('actions_label'), hideHeader: true, align: 'end' as const, cell: reconsider }] : []),
@@ -107,6 +136,7 @@ export function DayOffTab({ history, loading, error, retrying, retry, canReconsi
             <Card>
                 <Details items={[
                     { label: t('hist_dayoff_base'), value: days(history.baseCredit) },
+                    ...(history.carriedIn > 0 ? [{ label: t('hist_dayoff_carried_from').replace('{year}', year(history.year - 1)), value: days(history.carriedIn) }] : []),
                     { label: t('hist_dayoff_left'), value: days(history.remainingCredit) },
                 ]} />
             </Card>
@@ -114,13 +144,16 @@ export function DayOffTab({ history, loading, error, retrying, retry, canReconsi
             {history.history.length === 0 && <div className="ui-panel"><EmptyState icon={UmbrellaIcon} title={t('hist_dayoff_none')} /></div>}
 
             {history.history.map(y => (
-                <Section key={y.year} title={year(y.year)}>
+                <Section key={y.year} title={year(y.year)} action={carry(y.year, y.snapshot)}>
                     {/* A closed year: its credit, and what was left when it ended. */}
                     {y.snapshot && (
                         <Card>
-                            <Details items={[
+                            <Details columns={4} items={[
                                 { label: t('hist_dayoff_year_base'), value: days(y.snapshot.baseCredit) },
+                                ...carriedFrom(y.year),
+                                { label: t('hist_dayoff_year_credit'), value: days(takenFromCredit(y.requests)) },
                                 { label: t('hist_dayoff_year_left'), value: days(y.snapshot.remainingCredit) },
+                                ...(y.snapshot.carriedDays > 0 ? [{ label: t('hist_dayoff_carried_to').replace('{year}', year(y.year + 1)), value: days(y.snapshot.carriedDays) }] : []),
                             ]} />
                             {/* A reconstructed year says so: its figures were
                                 carried through it, not measured, and somebody
@@ -144,7 +177,7 @@ export function DayOffTab({ history, loading, error, retrying, retry, canReconsi
                                 title={date(r)}
                                 details={[
                                     { icon: TagIcon, text: type(r) },
-                                    { icon: CalendarBlankIcon, text: days(r.daysDeducted) },
+                                    { icon: CalendarBlankIcon, text: days(r.yearDays ?? r.daysDeducted) },
                                     { icon: WalletIcon, text: <span>{t('hist_dayoff_col_from')}: {from(r)}</span> },
                                 ]}
                                 foot={reason(r) || reconsider(r)

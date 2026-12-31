@@ -31,6 +31,7 @@ const API_MODULE_ROUTES: ReadonlyArray<readonly [string, Module]> = [
     // --- HR ---
     ['/api/day-off-requests', 'DAY_OFF'],
     ['/api/admin/day-off-requests', 'DAY_OFF'],
+    ['/api/day-off-years', 'DAY_OFF'],  // each closed year's leave credit, and carrying what's left of it (LATER_CHANGES_PLAN.md §7.82)
     // The monthly run and everything that comes out of it. Listed as one
     // prefix rather than five entries, so the next route under it inherits the
     // gate instead of being the one that ships without it.
@@ -57,10 +58,6 @@ const API_MODULE_ROUTES: ReadonlyArray<readonly [string, Module]> = [
     ['/api/tax-notices', 'TAX_POSITION'],
     // A client's people who sign in to the client portal (§5.2).
     ['/api/client-accounts', 'TAX_POSITION'],
-    // A client's responsible accountant, whom its people write to (§7, PR
-    // 343): longer than /api/clients, so it's this module's, not the
-    // client's own.
-    ['/api/clients/accountant', 'TAX_POSITION'],
     // The company's own copy of the client messages on WhatsApp (§7.1, PR
     // 348). Nizmo's own, under /api/client-messages, stay the Super Admin's
     // whatever a package has.

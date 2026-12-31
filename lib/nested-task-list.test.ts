@@ -3,6 +3,7 @@ import type { ReactElement } from 'react'
 import TasksPage from '@/app/(dashboard)/dashboard/tasks/page'
 import { nestedTaskPageKeys } from './nested-task-list'
 import type { NestedTaskListGroup } from './nested-task-list'
+import { tasksIn } from './work-archive'
 
 const { findMany } = vi.hoisted(() => ({ findMany: vi.fn() }))
 vi.mock('next-auth', () => ({
@@ -45,7 +46,7 @@ describe('nested tasks on the Tasks list', () => {
             members: [{ id: root.id, status: root.status }, { id: child.id, status: child.status }],
         })
         const scope = { companyId: 'company', AND: [{ assignees: { some: { id: 'me' } } }] }
-        expect(findMany.mock.calls[0][0].where).toEqual({ ...scope, title: { contains: child.title, mode: 'insensitive' } })
+        expect(findMany.mock.calls[0][0].where).toEqual({ ...scope, AND: [...scope.AND, tasksIn(false)], title: { contains: child.title, mode: 'insensitive' } })
         expect(findMany.mock.calls[2][0].where.AND[0]).toEqual(scope)
     })
 
