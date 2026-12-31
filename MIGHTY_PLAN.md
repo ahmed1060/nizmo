@@ -5,8 +5,8 @@ word, with a status for each point. New plans go in it too. It was put together
 on 31 December 2026, from `main` at `4b57c297`, and the 14 files it came from
 were then deleted.
 
-It holds 1797 points: 1390 done, and 152 pieces of work still open (§2).
-Of the ones done, 70 are verified and 1320 aren't yet.
+It holds 1797 points: 1394 done, and 151 pieces of work still open (§2).
+Of the ones done, 70 are verified and 1324 aren't yet.
 
 ## 1. How to read it
 
@@ -70,14 +70,14 @@ View raw, or in an editor.
 | `ATTENDANCE_PLAN.md` | 247 | 164 | 10 | 43 | 14 | 16 | 14 |
 | `CLIENTS_PLAN.md` | 159 | 134 | 0 | 0 | 19 | 6 | 8 |
 | `CLIENT_PORTAL_PLAN.md` | 112 | 84 | 1 | 10 | 13 | 4 | 0 |
-| `CLIENT_PORTAL_ROUND_2_PLAN.md` | 70 | 60 | 3 | 3 | 1 | 3 | 0 |
+| `CLIENT_PORTAL_ROUND_2_PLAN.md` | 70 | 64 | 0 | 2 | 1 | 3 | 0 |
 | `CLIENT_PORTAL_ROUND_2_HANDOFF.md` | 8 | 2 | 0 | 1 | 0 | 5 | 0 |
 | `ROLES_PLAN.md` | 72 | 51 | 0 | 2 | 13 | 6 | 0 |
 | `REALTIME_PLAN.md` | 32 | 17 | 0 | 5 | 7 | 3 | 3 |
 | `UI_PLAN.md` | 420 | 389 | 1 | 0 | 10 | 20 | 7 |
 | `mobile/RELEASE_PLAN.md` | 52 | 4 | 5 | 41 | 0 | 2 | 0 |
 | Everything else (§5.15) | 34 | 25 | 2 | 3 | 2 | 2 | 1 |
-| **All** | 1797 | 1390 | 32 | 170 | 121 | 84 | 70 |
+| **All** | 1797 | 1394 | 29 | 169 | 121 | 84 | 70 |
 
 ## 2. What's open now
 
@@ -132,9 +132,8 @@ is listed once. The first groups are in the owner's order.
 - **Not started** · LATER_CHANGES_PLAN.md §7.35 · moved-place-recheck: Moving a task's place re-checks only locations with proof
 - **Not started** · LATER_CHANGES_PLAN.md §7.35 · company-without-app: A company without the app: browser locations wait for their reviewer. Part of the same decision; waits for the review
 
-### Decided in a plan, and found missing or partial in the code (2)
+### Decided in a plan, and found missing or partial in the code (1)
 
-- **Not started** · CLIENT_PORTAL_ROUND_2_PLAN.md §3, What is sent · tax-position-bell: Tax position updated: a line in the client's bell. Decided (lines 257 and 265) and never built, though every plan says round 2 is done; the email exists
 - **Not started** · ROLES_PLAN.md §3.2 · audit-view: A company's own people can read its audit log. The permission exists and nothing checks it; no other plan file takes it up
 
 ### Face checks (paused by the owner until there are more customers) (12)
@@ -462,7 +461,7 @@ CLIENTS is `CLIENTS_PLAN.md`, THIRD is `THIRD_CHANGES_PLAN.md`.
 
 ### Client portal, both rounds
 
-- **The bell for a tax position update.** CLIENT_PORTAL_ROUND_2_PLAN lines 257 and 265 decide a line in the client's bell. LATER_CHANGES_PLAN.md §7.65 (line 5185) and CLIENT_PORTAL_ROUND_2_PLAN call the round done. On main neither lib/services/tax-claim.service.ts nor tax-server-receive.service.ts adds one, and no text for it is in lib/translations. **The code holds: not built.** Only the email goes.
+- **The bell for a tax position update.** CLIENT_PORTAL_ROUND_2_PLAN lines 257 and 265 decide a line in the client's bell. LATER_CHANGES_PLAN.md §7.65 (line 5185) and CLIENT_PORTAL_ROUND_2_PLAN call the round done, but nothing added one until #668, on 31 December 2026. **It's built now**: both ways a position is updated add the line, worded «تم تحديث الموقف الضريبي.» as the owner agreed that day, in place of the plan's example.
 - **How claims come in.** CLIENT_PORTAL_PLAN lines 59-60 ("the only way claims come in") and 1783-1785 against 412-416 and TAX_SERVER_PLAN.md §3. **The later one holds**: the bookmark's file or the office's tax server, one at a time (#624).
 - **Nizmo and the tax portal's sign-in.** CLIENT_PORTAL_PLAN line 1766 turns down Nizmo signing in, with every client's password. #625 has a program on the office's own server sign in. **Both hold**: Nizmo itself never signs in or gets a password.
 - **Matching by tax number.** Turned down at CLIENT_PORTAL_PLAN line 1769, built for the office's server (#623, #624). **Both hold**: the uploaded file still isn't matched.
@@ -1694,12 +1693,12 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | §2, Rules · any-period | Done | No | A statement with task costs only can be issued | #574; the portalEnabled check in lib/services/client-statement.service.ts. only where the package has the client portal |
 | §2, Rules · older-statements | Done | No | Statements issued before round 2 wait for approval like new ones | #574; legacyApprovable in issued-statement.service.ts. one whose issuer the audit log no longer holds can't be approved by anyone, only deleted if latest and issued again |
 | §2, Data and permissions | Done | No | The statement columns and the approve and delete permissions | #574; client_statements.approve (built-in Admin only) and client_statements.delete, migration 20270405000000_client_portal_statements. both need company-wide See charges since Codex's review |
-| §3 | In progress | No | A bell in the portal, and email for what's urgent | #575, #576, #578; lib/services/client-notifications.service.ts. all built but the bell for a tax position update |
-| §3, What the client sees | Done | No | The portal's bell and its panel | #575; NotificationBell in components/portal/PortalTopBar.tsx. one of its four example texts, the tax position's, isn't in the app |
-| §3, What is sent | In progress | No | Which events reach the bell, and which are emailed too | six of the seven events send; the tax position's sends its email alone |
+| §3 | Done | No | A bell in the portal, and email for what's urgent | #575, #576, #578, #668; lib/services/client-notifications.service.ts |
+| §3, What the client sees | Done | No | The portal's bell and its panel | #575; NotificationBell in components/portal/PortalTopBar.tsx. the tax position's text is the owner's of 31 December, not the example's |
+| §3, What is sent | Done | No | Which events reach the bell, and which are emailed too | all seven events send since #668 |
 | §3, What is sent · statement-approved | Done | No | A new statement approved: bell and email | #575; addStatementApprovalNotices, sendStatementApprovalEmails |
 | §3, What is sent · document-expiring | Done | No | A shared document about to expire: bell and email | #576; addDocumentReminder, document-reminder-email.service.ts |
-| §3, What is sent · tax-position-bell | Not started | No | Tax position updated: a line in the client's bell | tax-claim.service.ts and tax-server-receive.service.ts call no addPortalNotices, and no notice text for it is in lib/translations. decided (lines 257 and 265) and never built, though every plan says round 2 is done; the email exists |
+| §3, What is sent · tax-position-bell | Done | No | Tax position updated: a line in the client's bell | #668; tellPositionUpdated in client-notifications.service.ts, called by tax-claim.service.ts and tax-server-receive.service.ts. one line a day, put back on top unread by a later change that day. not tried: no client has an account yet |
 | §3, What is sent · security | Done | No | Password and two-factor changes: bell and email to that person | #578; lib/services/client-security-notice.service.ts |
 | §3, What is sent · new-device | Done | No | Sign-in from a new device: bell and email to that person | #578; lib/client-browser-recognition.ts |
 | §3, What is sent · section-shown | Done | No | A section newly shown, a record or file added: bell alone | #576; documentNotices in lib/portal-document.ts |
@@ -1733,7 +1732,7 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | §8 · decision-5 | Done | No | Staff remove a client person's two-factor after their own code | api/client-accounts/[id]/mfa, assertRecentStepUp |
 | §8 · decision-6 | Done | No | A permission of its own to preview the portal | client_portal.preview |
 | §8 · decision-7 | Done | No | A preview lasts 30 minutes | CLIENT_PREVIEW_MS |
-| §8 · decision-8 | In progress | No | The bell for everything, email only for what's urgent | the emails are as decided; the bell has nothing for a tax position update |
+| §8 · decision-8 | Done | No | The bell for everything, email only for what's urgent | the emails are as decided, and the bell has the tax position update since #668 |
 | §8 · decision-9 | Done | No | Round 2 part of the portal, not a separate add-on | every new permission is in the TAX_POSITION module |
 | §8 · decision-10 | Done | No | A person can turn their notice emails off, but not security ones | PortalNotificationPreferences.tsx |
 | §8 · decision-11 | Done | No | An approved statement is unapproved before it's deleted | STATEMENT_DELETE_UNAVAILABLE |
@@ -22171,7 +22170,7 @@ Receipts show only on a statement issued with receipts.
 
 ## CLIENT_PORTAL_ROUND_2_PLAN.md §3. Client notifications (Decided)
 
-> **Status: In progress** · **Verified: No**
+> **Status: Done** · **Verified: No**
 
 The client's people join the existing notifications: a bell in the portal
 top bar for everything new, and email for urgent things only (Decision 8).
@@ -22194,7 +22193,7 @@ existing panel (`ui-notices`): title `التنبيهات`, quiet sm button
 
 ### CLIENT_PORTAL_ROUND_2_PLAN.md: What is sent
 
-> **Status: In progress** · **Verified: No** · open inside it: tax-position-bell
+> **Status: Done** · **Verified: No**
 
 | Event | Bell | Email |
 |---|---|---|
@@ -22545,6 +22544,15 @@ a feature listed there.
 - **2026-12-22:** Review of PR 572: security emails named the office in English to those who read Arabic; they now name it in the reader's language, which the email's type requires. The switch that requires two-factor says that it applies at once, to those signed in too. The Security settings page keeps the space other portal pages have under their heading.
 - **2026-12-22:** Codex's finding on PR 578: a client's person who reset a forgotten password wasn't told in the portal or by email, as they are when they change it in the portal. They now are, and the browsers they trusted for two-factor no longer are, as after a change.
 - **2026-12-22:** Review of PR 573: the screen that asks for a mobile number says clients' people can see it only where the company has the client portal, and the client's page no longer calls it a WhatsApp number when the accountant has none. The company's mark has space under it on that screen.
+- **2026-12-31:** The tax position's line in the client's bell (#668), decided
+  in §3 and left out until now; the owner asked for it that day, worded «تم
+  تحديث الموقف الضريبي.» It's added as the position is saved, from an uploaded
+  file or from the office's tax server, to every active person of the client,
+  whether or not the email is on. The first figures from the server are quiet,
+  and so is a run that changes nothing, as for the email. A client has one line
+  a day: a later change that day puts it back on top, unread, and isn't sent to
+  a device again. It opens the tax position, says no amount, and staff's preview
+  shows it. No migration.
 <!-- END CLIENT_PORTAL_ROUND_2_PLAN.md -->
 
 <!-- BEGIN CLIENT_PORTAL_ROUND_2_HANDOFF.md -->

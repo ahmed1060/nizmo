@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-31",
+        prs: [668],
+        en: "Each save of a client's tax position, uploaded or from the office's tax server, writes one CLIENT_TAX_POSITION notice a day for each activated account (tellPositionUpdated), whatever the company's taxUpdateEmails switch says. A later change that day marks it unread again and isn't pushed twice. Quiet as the email is: the server's first figures, and a run that changes nothing. No migration, no new permission.",
+        ar: "كل حفظ للموقف الضريبي لعميل، من ملف مرفوع أو من خادم الضرائب في المكتب، يكتب تنبيه CLIENT_TAX_POSITION واحدًا في اليوم لكل حساب مفعّل (tellPositionUpdated)، أيًا كان مفتاح taxUpdateEmails للشركة. وأي تغيير لاحق في اليوم نفسه يعيده غير مقروء ولا يُرسل إلى الأجهزة مرة ثانية. ولا يُرسل شيء، كما في البريد، مع أول أرقام تصل من الخادم أو مع تشغيل لم يغيّر شيئًا. بلا ترحيل ولا صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-31",
         prs: [677],
         en: "Whoever is on an open task or obligation (PENDING, IN_PROGRESS or PENDING_CONFIRMATION) sees its client as those on it do. It's part of the one rule, lib/services/client-visibility.ts, for queries and SQL alike, and is read from Task, Obligation and their assignees each time, so nothing is written to ClientStaff. A task's former assignees don't count, nor an earlier repeat of an obligation that's closed. Notices of the client's records and tax position that go to whoever sees it reach them too, by their role's permissions. No migration, no new permission.",
         ar: "أصبح من لديه مهمة أو التزام مفتوح (PENDING أو IN_PROGRESS أو PENDING_CONFIRMATION) يظهر له عميل هذا العمل كما يظهر للمضافين إليه. وهو جزء من القاعدة الواحدة في lib/services/client-visibility.ts، في الاستعلامات وSQL معًا، ويُقرأ من المهام والالتزامات ومن عليها في كل مرة، فلا يُكتب شيء في ClientStaff. ولا يُحتسب من نُقلت عنه المهمة، ولا التكرار السابق المغلق من الالتزام. وتصله كذلك إشعارات سجلات العميل وموقفه الضريبي الموجهة إلى من يظهر له العميل، بحسب صلاحيات دوره. بلا ترحيل ولا صلاحية جديدة.",

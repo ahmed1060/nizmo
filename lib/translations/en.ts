@@ -6306,6 +6306,7 @@ export const en = {
         notice_portal_tax_ALERTS: "A new alert from the Tax Authority\n{title}",
         notice_portal_tax_BELL: "A new notification from the Tax Authority\n{title}",
         notice_portal_tax_more: "From the Tax Authority: {what}.",
+        notice_portal_tax_position: "The tax position was updated.",
         // What a notice says on a device's lock screen (lib/device-notice.ts):
         // no name, title, amount or reason, as anyone beside it can read it.
         push_task_new: "You have a new task.",
@@ -6365,6 +6366,7 @@ export const en = {
         push_company_subscription: "A company's subscription needs your attention.",
         push_subscription: "Your company's subscription ends soon.",
         push_client_tax: "There's something new from the Tax Authority in the portal.",
+        push_client_tax_position: "The tax position was updated.",
         push_client_statement: "A new statement is available in the portal.",
         push_client_documents: "There's something new in your documents.",
         push_client_document_expiring: "One of your documents expires soon.",

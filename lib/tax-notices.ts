@@ -50,6 +50,9 @@ export const PORTAL_TAX_NOTICES = "/portal/tax-authority"
 export const PORTAL_NOTICES_PAGE = 10
 /** A client's own notification of them: one line, or how many came in a run. */
 export const CLIENT_TAX_NOTICE = "CLIENT_TAX_NOTICE"
+/** Where a client's people read their tax position, and their notification that it was updated. */
+export const PORTAL_TAX_POSITION = "/portal"
+export const CLIENT_TAX_POSITION = "CLIENT_TAX_POSITION"
 /** How long a line is new to the client, from when they could first see it. */
 export const NEW_FOR_MS = 3 * 86_400_000
 
