@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-31",
+        en: "An absent day can now be turned into leave from Attendance's Exceptions, for someone who was on leave and didn't record it: pick the type, and whether its days come out of the leave balance or the salary. If they've already asked for leave on that day, their request is approved from there. It's for whoever both corrects attendance and approves leave, and it can be undone until the month's payroll is approved.",
+        ar: "أصبح من الممكن تحويل يوم الغياب إلى إجازة من الاستثناءات في صفحة الحضور، لمن كان في إجازة ولم يسجّلها: يُختار نوعها، وخصم أيامها من رصيد الإجازات أو من الراتب. وإذا كان للموظف طلب إجازة في ذلك اليوم، تتم الموافقة عليه من المكان نفسه. ويظهر ذلك لمن يصحّح الحضور ويوافق على الإجازات معًا، ويمكن التراجع عنه حتى اعتماد راتب الشهر.",
+    },
+    {
+        on: "2026-12-31",
         en: "Custody can be given to someone whose balance is below zero, even if it stays below zero after it. Given from a cash account by mistake, it can now be reversed too, and their balance goes back to what it was.",
         ar: "يمكن إعطاء العهدة لمن رصيده أقل من الصفر، حتى إن بقي أقل من الصفر بعدها. وإذا أُعطيت بالخطأ من حساب نقدي، أصبح من الممكن عكس التحويل أيضًا، ويعود الرصيد كما كان.",
     },

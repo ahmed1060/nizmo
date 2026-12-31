@@ -381,6 +381,8 @@ export const REFUSALS_AR: Record<string, string> = {
     MISSION_OVERLAPS_DAY_OFF: "توجد إجازة بالفعل في أحد هذه الأيام.",
     MISSION_NOT_APPROVED: "لا تُلغى إلا مأمورية معتمدة، وهذه غير معتمدة الآن.",
     MISSION_TASK_NOT_OPEN: "هذه المهمة ليست من مهامك المفتوحة.",
+    DAY_HAS_LEAVE_REQUEST: "يوجد طلب إجازة لهذا اليوم بالفعل. يُرجى تحديث الصفحة والبت في ذلك الطلب.",
+    INSUFFICIENT_CREDIT: "لم يعد رصيد الإجازات يكفي لهذه الأيام. يُرجى تحديث الصفحة لعرض الرصيد الحالي.",
     DAY_OFF_OVERLAPS_MISSION: "توجد مأمورية بالفعل في أحد هذه الأيام.",
     OVERTIME_OFF: "سياسة الحضور لا تحتسب العمل الإضافي في ذلك اليوم.",
     OVERTIME_NEEDS_NO_APPROVAL: "سياسة الحضور تدفع العمل الإضافي في ذلك اليوم دون اعتماد.",

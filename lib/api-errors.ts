@@ -443,6 +443,9 @@ export const KNOWN_REFUSALS: Record<string, { status: 400 | 403 | 404 | 409; mes
     MISSION_OVERLAPS_DAY_OFF: { status: 409, message: "There's already a day off on one of those days." },
     MISSION_NOT_APPROVED: { status: 409, message: "Only an approved mission can be cancelled, and that one isn't approved now." },
     MISSION_TASK_NOT_OPEN: { status: 400, message: "That task isn't one of your open tasks." },
+    // An absent day turned into leave from Exceptions (ATTENDANCE_PLAN.md §13.1).
+    DAY_HAS_LEAVE_REQUEST: { status: 409, message: "There's already a leave request for that day. Refresh the page and decide that one." },
+    INSUFFICIENT_CREDIT: { status: 409, message: "Their leave balance no longer covers those days. Refresh the page to see it as it is now." },
     DAY_OFF_OVERLAPS_MISSION: { status: 409, message: "There's already a mission on one of those days." },
     OVERTIME_OFF: { status: 400, message: "The attendance policy doesn't count overtime on that day." },
     OVERTIME_NEEDS_NO_APPROVAL: { status: 400, message: "The attendance policy pays overtime on that day without approval." },

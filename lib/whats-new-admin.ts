@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-31",
+        prs: [669],
+        en: "An absence turned into leave (POST /api/attendance/absence-leave) writes the decision on the day and an approved DayOffRequest with the same id in one transaction, and undoing the decision deletes both and puts back the balance or the salary deduction. It takes attendance.correct and dayoff.approve over that person, and a package with leave. The audit log has it under the decision on the day. No migration, no new permission.",
+        ar: "يكتب تحويل الغياب إلى إجازة (POST /api/attendance/absence-leave) قرار اليوم وطلب إجازة معتمدًا DayOffRequest بالمعرّف نفسه في معاملة واحدة، ويحذفهما التراجع عن القرار ويعيد الرصيد أو خصم الراتب. ويتطلب attendance.correct وdayoff.approve على ذلك الموظف، وباقة فيها الإجازات. ويظهر في سجل المراجعة ضمن القرار على اليوم. بلا ترحيل ولا صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-31",
         prs: [649, 654],
         en: "Custody given to someone whose balance stays below zero can be rolled back from its entry in the audit log, as well as reversed on its cash account. Only what they were left holding has to be there still: the part that paid what the company owed them as it was recorded comes back as owed. No migration, no new permission.",
         ar: "يمكن التراجع عن عهدة أُعطيت لمن بقي رصيده أقل من الصفر من إدخالها في سجل المراجعة، وكذلك عكسها في حسابها النقدي. ولا يُشترط أن يبقى معه إلا ما زاد على المستحق له: فالجزء الذي سدّد ما كان مستحقًا له على الشركة وقت التسجيل يعود مستحقًا كما كان. بلا ترحيل ولا صلاحية جديدة.",

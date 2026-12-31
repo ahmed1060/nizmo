@@ -6,6 +6,8 @@ import { recomputeAfter } from "./attendance-recompute"
 import { LOCK_WAIT, lockDateMonths, lockedMonths } from "./attendance-lock"
 import type { Visibility } from "./attendance-punch.service"
 import { nameInArabic } from "@/lib/names"
+import { ATTENDANCE_PAGE } from "@/lib/attendance-notice-target"
+import { leaveOffers, leavesRecorded, undoAbsenceLeave } from "./attendance-absence-leave"
 
 /**
  * Daily exceptions (ATTENDANCE_PLAN.md §13.1): only what needs a decision —
@@ -26,6 +28,10 @@ import { nameInArabic } from "@/lib/names"
  * decision 22, PR 275), each with a reason: accepted, it is marked absent,
  * an absence the policy charges; excused, it is accepted as it is, charged
  * nothing. A day off can only be accepted as it is.
+ *
+ * An absence can also be turned into leave (mark-leave,
+ * attendance-absence-leave.service.ts): it's under Decided as leave, and
+ * undoing it takes the leave back too.
  */
 
 function fail(code: string): never {
@@ -35,12 +41,12 @@ function fail(code: string): never {
 const wallClock = (local: string) => new Date(`${local}Z`)
 const wallClockText = (d: Date) => d.toISOString().slice(0, 19)
 
-async function actorOf(tx: Prisma.TransactionClient, actorId: string) {
+export async function actorOf(tx: Prisma.TransactionClient, actorId: string) {
     const superAdmin = await tx.superAdmin.findUnique({ where: { id: actorId }, select: { id: true } })
     return superAdmin ? { superAdminId: actorId } : { userId: actorId }
 }
 
-async function openMonth(tx: Prisma.TransactionClient, companyId: string, date: string, userId: string) {
+export async function openMonth(tx: Prisma.TransactionClient, companyId: string, date: string, userId: string) {
     // Its payroll month's, which a day after the close is the next one (LATER_CHANGES_PLAN.md §7.10, PR 430),
     // read once both it can be are locked; and whether their final settlement counted it (Codex review on PR 430).
     const months = await lockDateMonths(tx, companyId, [date], userId)
@@ -63,13 +69,14 @@ export class AttendanceExceptionService {
     /**
      * What needs a decision between two dates, for the people the viewer
      * sees. `waiting` counts what the other tabs hold for whoever decides it:
-     * null where the viewer decides none of it.
+     * null where the viewer decides none of it. `leave` says for whom they
+     * may turn an absent day into leave: those rows carry what it takes.
      */
     static async list(
         companyId: string,
         query: { from: string; to: string },
         visible: Visibility,
-        waitingFor: { permissions: Visibility | null; missing: Visibility | null; unmatched: boolean },
+        waitingFor: { permissions: Visibility | null; missing: Visibility | null; unmatched: boolean; leave?: (person: { userId: string; teamLeaderId: string | null }) => boolean },
         limit = EXCEPTION_LIST_LIMIT,
     ) {
         const range = { gte: wallClock(`${query.from}T00:00:00`), lte: wallClock(`${query.to}T00:00:00`) }
@@ -132,9 +139,14 @@ export class AttendanceExceptionService {
         const incomplete = open("incomplete", incompleteRows)
         const departure = open("departure", departureRows)
         const overtime = open("overtime", overtimeRows)
+        const [offers, recorded] = await Promise.all([
+            leaveOffers(companyId, waitingFor.leave ? absent.filter(waitingFor.leave) : []),
+            leavesRecorded(decisions.slice(0, limit).filter(d => d.subject === "ABSENCE" && d.outcome === "EXCUSED").map(d => d.id)),
+        ])
         return {
-            late, early, absent, incomplete, departure, overtime,
-            decided: decisions.slice(0, limit).map(({ user, date, ...d }) => ({ ...d, date: toDateString(date), name: `${user.firstName} ${user.lastName}`.trim(), nameAr: nameInArabic(user), teamLeaderId: user.teamLeaderId })),
+            late, early, incomplete, departure, overtime,
+            absent: absent.map(d => ({ ...d, leave: offers.get(d.id) ?? null })),
+            decided: decisions.slice(0, limit).map(({ user, date, ...d }) => ({ ...d, date: toDateString(date), name: `${user.firstName} ${user.lastName}`.trim(), nameAr: nameInArabic(user), teamLeaderId: user.teamLeaderId, leave: recorded.get(d.id) ?? null })),
             counts: {
                 late: late.length, early: early.length, absent: absent.length, incomplete: incomplete.length, departure: departure.length, overtime: overtime.length,
                 permissions, missing, unmatched,
@@ -174,6 +186,8 @@ export class AttendanceExceptionService {
                                 : day.status === "ABSENT")
                 if (!fits) fail("NOTHING_TO_DECIDE")
             }
+            // Turned into leave, it's undone first, with what the leave took.
+            if (already && input.subject === "ABSENCE" && await tx.dayOffRequest.findUnique({ where: { id: already.id }, select: { id: true } })) fail("NOTHING_TO_DECIDE")
             // Nobody is absent on a day off: a rest day or holiday is only accepted as it is.
             if (input.subject === "INCOMPLETE" && input.outcome === "ACCEPTED" && day?.expectedStartMinutes == null) fail("NOTHING_TO_DECIDE")
             const row = await tx.attendanceDayDecision.upsert({
@@ -191,22 +205,37 @@ export class AttendanceExceptionService {
         return { ...saved, date: input.date }
     }
 
+    /** A decision, whose it is, and whether it turned the day into leave. */
     static async decisionOf(id: string) {
-        return prisma.attendanceDayDecision.findUnique({ where: { id }, include: { user: { select: { teamLeaderId: true } } } })
+        const decision = await prisma.attendanceDayDecision.findUnique({ where: { id }, include: { user: { select: { teamLeaderId: true } } } })
+        return decision && { ...decision, leave: decision.subject === "ABSENCE" && (await leavesRecorded([id])).has(id) }
     }
 
-    /** Takes a decision back: the day is charged as measured, and listed again. */
+    /**
+     * Takes a decision back: the day is charged as measured, and listed again.
+     * One that turned the day into leave takes the leave back with it, and
+     * puts back the days it took; its person is told, as they were of the leave.
+     */
     static async withdraw(id: string, actorId: string) {
         const out = await prisma.$transaction(async tx => {
             const d = await tx.attendanceDayDecision.findUnique({ where: { id } }) ?? fail("DECISION_NOT_FOUND")
             if (d.userId === actorId) fail("CANNOT_CORRECT_OWN")
             const date = toDateString(d.date)
             await openMonth(tx, d.companyId, date, d.userId)
+            const leave = d.subject === "ABSENCE" ? await undoAbsenceLeave(tx, d) : null
             await tx.attendanceDayDecision.delete({ where: { id } })
             await AuditLogService.log("WITHDRAW_ATTENDANCE_DAY_DECISION", "ATTENDANCE_DAY_DECISION", id, {
                 tx, ...(await actorOf(tx, actorId)),
-                details: { companyId: d.companyId, userId: d.userId, date, subject: d.subject },
+                links: leave?.links,
+                details: {
+                    companyId: d.companyId, userId: d.userId, date, subject: d.subject,
+                    ...(leave && { outcome: "LEAVE", type: leave.type, daysToDeduct: leave.daysToDeduct, deductionType: leave.deductionType }),
+                },
             })
+            if (leave) {
+                const { NotificationService } = await import("./notification.service")
+                await NotificationService.notify(d.userId, "ATTENDANCE_DAY", { key: "notice_dayoff_mark_undone", params: { date: { date: d.date.toISOString() } } }, ATTENDANCE_PAGE, tx)
+            }
             return { companyId: d.companyId, userId: d.userId, date }
         }, LOCK_WAIT)
         await recomputeAfter(out.companyId, out.date, [out.userId])

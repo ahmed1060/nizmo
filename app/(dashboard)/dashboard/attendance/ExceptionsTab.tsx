@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import useSWR from 'swr'
-import { CheckCircleIcon, ClockIcon, CoinsIcon, HourglassIcon, InfoIcon, UserIcon, WarningCircleIcon } from '@phosphor-icons/react/ssr'
+import { CalendarBlankIcon, CheckCircleIcon, ClockIcon, CoinsIcon, HourglassIcon, InfoIcon, UserIcon, WarningCircleIcon } from '@phosphor-icons/react/ssr'
 import { Button, DataList, Details, Dialog, DialogActions, EmptyState, Field, ItemTitle, ListCard, PeriodBar, Section, Select, StatusBadge, Tabs, TextArea, TotalTiles, type Column, type Tile } from '@/components/ui'
 import { fetcher, type SWRError } from '@/lib/swr-fetcher'
 import { useCan } from '@/lib/useCan'
@@ -14,9 +14,11 @@ import { ActionStarts, useBusyAction } from '@/lib/useBusyAction'
 import { useLive, useWantedChannels } from '@/components/LiveUpdates'
 import { useArrivalsIn } from '@/components/useArrivals'
 import AddPunchDialog from './AddPunchDialog'
+import AbsenceLeaveDialog, { type LeaveChoice, type LeaveOffer } from './AbsenceLeaveDialog'
 import type { Person } from './people'
 import { nameIn } from '@/lib/names'
 import { checkoutDate } from '@/lib/attendance/checkout-date'
+import { DAY_OFF_TYPE_LABEL } from '@/lib/day-off-types'
 import { send, json } from './send'
 import { lastDayOf, pad, useDayInAddress, useFigures, useMonthInAddress } from './period'
 
@@ -24,7 +26,8 @@ import { lastDayOf, pad, useDayInAddress, useFigures, useMonthInAddress } from '
  * Daily exceptions (ATTENDANCE_PLAN.md §13.1): only what needs a decision,
  * with a count per kind, for the people the viewer sees. Lateness and early
  * leave that count, and absences, are excused (not charged, with a reason)
- * or accepted (the charge stands); a missing punch is added, or its day
+ * or accepted (the charge stands), and an absence can be turned into leave
+ * (AbsenceLeaveDialog.tsx); a missing punch is added, or its day
  * marked absent or accepted as it is, each with a reason (§6.9, PR 275); a
  * departure to confirm has its departure added or its early leave accepted
  * or excused (§6.9, PR 274); overtime is approved or rejected. What waits on the Requests page and the Employee
@@ -45,8 +48,12 @@ type Row = {
     firstIn: string | null; lastOut: string | null; lateMinutes: number; earlyLeaveMinutes: number; overtimeMinutes: number
     deductionMinor: number | null; breakdown: { lateness: RuleOutcome; earlyLeave: RuleOutcome; absenceDays: number }
     expectedStartMinutes: number | null; expectedEndMinutes: number | null
+    /** An absence the viewer may turn into leave: what it takes. */
+    leave?: LeaveOffer | null
 }
-type Decided = { id: string; userId: string; name: string; nameAr?: string | null; teamLeaderId: string | null; date: string; subject: Subject; outcome: 'EXCUSED' | 'ACCEPTED'; reason: string | null }
+type Decided = { id: string; userId: string; name: string; nameAr?: string | null; teamLeaderId: string | null; date: string; subject: Subject; outcome: 'EXCUSED' | 'ACCEPTED'; reason: string | null; leave?: RecordedLeave | null }
+/** Leave an absence was turned into; without its type and days for whoever doesn't see their leave. */
+type RecordedLeave = { type?: string; days?: number; from?: 'CREDIT' | 'SALARY' }
 type Subject = 'LATENESS' | 'EARLY_LEAVE' | 'ABSENCE' | 'INCOMPLETE'
 type Outcome = 'EXCUSED' | 'ACCEPTED'
 // A day with one scan (decision 22, PR 275) is a decision on the day: accepted, it is marked
@@ -120,6 +127,7 @@ export default function ExceptionsTab({ q, companyId, today, topics }: { q: stri
     const [reason, setReason] = useState('')
     const [reasonError, setReasonError] = useState<string | undefined>()
     const [adding, setAdding] = useState<Row | null>(null)
+    const [leaving, setLeaving] = useState<Row | null>(null)
 
     const listUrl = over ? `/api/attendance/exceptions?${q}from=${from}&to=${to}` : null
     const { data: body, error, isValidating, mutate } = useSWR(listUrl, fetcher)
@@ -161,6 +169,17 @@ export default function ExceptionsTab({ q, companyId, today, topics }: { q: stri
         act(`${status}:${row.id}`, '/api/attendance/overtime', json('POST', { ...companyField, userId: row.userId, date: row.date, status, note: note || null }), status === 'APPROVED' ? 'req_approved' : 'req_rejected')
     const corrects = (row: { userId: string; teamLeaderId: string | null }) => row.userId !== me && p.canFor('attendance.correct', row.userId, row.teamLeaderId)
     const approvesOvertime = (row: Row) => row.userId !== me && p.canFor('attendance.approve_overtime', row.userId, row.teamLeaderId)
+
+    // Taken by both: correcting their attendance, and approving their leave.
+    const approvesLeave = (row: { userId: string; teamLeaderId: string | null }) => row.userId !== me && p.canFor('dayoff.approve', row.userId, row.teamLeaderId)
+    // Leave they asked for that waits is approved as it is; with none, the day is recorded as leave (ATTENDANCE_PLAN.md §13.1).
+    const saveLeave = (row: Row, { type, days, from: source, reason: why }: LeaveChoice) => {
+        const asked = row.leave?.asked
+        void (asked
+            ? act(`leave:${row.id}`, `/api/admin/day-off-requests/${asked.id}`, json('PATCH', { status: 'APPROVED', daysToDeduct: days, deductionType: source }), 'exc_leave_approved')
+            : act(`leave:${row.id}`, '/api/attendance/absence-leave', json('POST', { ...companyField, userId: row.userId, date: row.date, type, days, from: source, reason: why }), 'exc_leave_done')
+        ).then(ok => { if (ok) setLeaving(null) })
+    }
 
     // Excusing, and settling a day with one scan, each ask why (PR 275).
     const openExcuse = (row: Named & { userId: string; date: string }, subject: Subject, outcome: Outcome = 'EXCUSED') => { setReason(''); setReasonError(undefined); setExcusing({ row, subject, outcome }) }
@@ -218,13 +237,27 @@ export default function ExceptionsTab({ q, companyId, today, topics }: { q: stri
     // What a decision was about: a day with one scan is named as its tab is.
     const subjectWord = (subject: Subject) => (subject === 'INCOMPLETE' ? t('exc_tab_incomplete') : t(`audit_value_${subject}` as TranslationKey))
     const busyKey = (key: string) => action.is(key)
+    const leaveButton = (row: Row) => row.leave && approvesLeave(row) ? (
+        <Button size="sm" disabled={action.running} onClick={() => setLeaving(row)}>{t(row.leave.asked ? 'exc_leave_review' : 'exc_leave')}</Button>
+    ) : null
     const decisionButtons = (row: Row, subject: Subject) => corrects(row) ? (
         <span className="ui-row-actions">
             <Button variant="primary" size="sm" disabled={action.running} onClick={() => openExcuse(row, subject)}>{t('exc_excuse')}</Button>
             <Button size="sm" disabled={action.running} busy={busyKey(`ACCEPTED:${row.userId}:${row.date}:${subject}`)} onClick={() => { void decide(row, subject, 'ACCEPTED') }}>{t('exc_accept')}</Button>
+            {subject === 'ABSENCE' && leaveButton(row)}
         </span>
     ) : null
     const actionsColumn = <T,>(cell: (row: T) => React.ReactNode): Column<T> => ({ key: 'actions', header: t('actions_label'), hideHeader: true, align: 'end', cell })
+
+    const leaveName = (type: string) => t(DAY_OFF_TYPE_LABEL[type] ?? 'regular_day_off')
+    const leaveWaits = (r: Row) => (r.leave?.asked ? t('exc_leave_waits').replace('{type}', leaveName(r.leave.asked.type)) : null)
+    // What it was turned into: its type, then what its days came out of.
+    const leaveTook = ({ leave }: Decided) => {
+        if (!leave?.type) return null
+        const took = !leave.days ? t('exc_leave_no_days')
+            : t(leave.from === 'SALARY' ? 'exc_leave_from_salary' : 'exc_leave_from_credit').replace('{days}', daysWord(leave.days))
+        return t('exc_leave_took').replace('{type}', leaveName(leave.type)).replace('{took}', took)
+    }
 
     const lateWhat = (x: LateEarly) => t(x.subject === 'LATENESS' ? 'exc_late_n' : 'exc_early_n').replace('{n}', num(x.minutes))
     const ruleDays = (rule: RuleOutcome) => (rule.days > 0 ? daysWord(rule.days) : '—')
@@ -251,13 +284,14 @@ export default function ExceptionsTab({ q, companyId, today, topics }: { q: stri
         if (kind === 'absent') return (
             <DataList<Row> caption={label} rows={data.absent} rowKey={r => r.id} arrived={arrivals.arrived} empty={empty}
                 columns={[
-                    { key: 'date', header: t('punch_date'), cell: who },
+                    { key: 'date', header: t('punch_date'), cell: r => <ItemTitle title={date(r.date)} detail={named(r)} details={leaveWaits(r) ? [{ icon: CalendarBlankIcon, text: leaveWaits(r) }] : []} /> },
                     { key: 'deduction', header: t('day_deduction'), align: 'end', cell: r => (r.deductionMinor ? <bdi>{amount(r.deductionMinor)}</bdi> : '—') },
                     actionsColumn<Row>(r => decisionButtons(r, 'ABSENCE')),
                 ]}
                 card={r => <ListCard title={date(r.date)} details={[
                     { icon: UserIcon, text: named(r) },
                     ...(r.deductionMinor ? [{ icon: CoinsIcon, text: <span>{t('day_deduction')}: <bdi>{amount(r.deductionMinor)}</bdi></span> }] : []),
+                    ...(leaveWaits(r) ? [{ icon: CalendarBlankIcon, text: leaveWaits(r) }] : []),
                 ]} foot={decisionButtons(r, 'ABSENCE') ?? undefined} />} />
         )
         if (kind === 'incomplete') {
@@ -329,8 +363,9 @@ export default function ExceptionsTab({ q, companyId, today, topics }: { q: stri
                     ]} foot={decideOvertime(r) ?? undefined} />} />
             )
         }
-        const badge = (d: Decided) => <StatusBadge tone={d.outcome === 'EXCUSED' ? 'good' : 'neutral'}>{t(outcomeWord(d.subject, d.outcome))}</StatusBadge>
-        const undo = (d: Decided) => (corrects(d) ? (
+        const badge = (d: Decided) => d.leave ? <StatusBadge tone="good">{t('exc_outcome_leave')}</StatusBadge> : <StatusBadge tone={d.outcome === 'EXCUSED' ? 'good' : 'neutral'}>{t(outcomeWord(d.subject, d.outcome))}</StatusBadge>
+        // Leave is taken back by whoever may approve it too.
+        const undo = (d: Decided) => (corrects(d) ? (d.leave && !approvesLeave(d) ? null :
             <Button size="sm" disabled={action.running} busy={busyKey(`undo:${d.id}`)} onClick={() => { void act(`undo:${d.id}`, `/api/attendance/decisions/${d.id}`, { method: 'DELETE' }, 'exc_undone') }}>{t('exc_undo')}</Button>
         ) : null)
         return (
@@ -338,12 +373,13 @@ export default function ExceptionsTab({ q, companyId, today, topics }: { q: stri
                 columns={[
                     { key: 'date', header: t('punch_date'), cell: who },
                     { key: 'what', header: t('exc_what'), cell: d => subjectWord(d.subject) },
-                    { key: 'decision', header: t('req_decision'), cell: d => <>{badge(d)}{d.reason && <div className="ui-item-detail">{d.reason}</div>}</> },
+                    { key: 'decision', header: t('req_decision'), cell: d => <>{badge(d)}{leaveTook(d) && <div className="ui-item-detail">{leaveTook(d)}</div>}{d.reason && <div className="ui-item-detail">{d.reason}</div>}</> },
                     actionsColumn<Decided>(undo),
                 ]}
                 card={d => <ListCard title={date(d.date)} status={badge(d)} details={[
                     { icon: UserIcon, text: named(d) },
                     { icon: InfoIcon, text: subjectWord(d.subject) },
+                    ...(leaveTook(d) ? [{ icon: CalendarBlankIcon, text: leaveTook(d) }] : []),
                     ...(d.reason ? [{ icon: InfoIcon, text: d.reason }] : []),
                 ]} foot={undo(d) ?? undefined} />} />
         )
@@ -421,6 +457,11 @@ export default function ExceptionsTab({ q, companyId, today, topics }: { q: stri
                     </form>
                 )}
             </Dialog>
+
+            {leaving?.leave && (
+                <AbsenceLeaveDialog key={leaving.id} name={named(leaving)} day={leaving.date} offer={leaving.leave} busy={action.running}
+                    onClose={() => { if (!action.running) setLeaving(null) }} onSave={choice => saveLeave(leaving, choice)} />
+            )}
 
             {/* Turning overtime down: why is the decider's to say, or not. */}
             <Dialog open={rejecting !== null} onClose={closeReject} title={t('req_reject')}>

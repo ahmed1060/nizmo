@@ -148,6 +148,8 @@ const ASKING_DIALOGS = notHere("import { AskPermission, ReportMissingPunch } fro
 const PUNCH_ACCESS = "lib/attendance/punch-access.ts"
 const CORRECTS_COMPANY = "const correctsCompany = p.companyWide('attendance.correct')"
 const CORRECTS_ROW = "const corrects = (row: { userId: string; teamLeaderId: string | null }) => row.userId !== me && p.canFor('attendance.correct', row.userId, row.teamLeaderId)"
+const APPROVES_LEAVE = "const approvesLeave = (row: { userId: string; teamLeaderId: string | null }) => row.userId !== me && p.canFor('dayoff.approve', row.userId, row.teamLeaderId)"
+const LEAVE_BUTTON = "const leaveButton = (row: Row) => row.leave && approvesLeave(row) ? ("
 const FACE_TAB = ["...(p.companyWide('attendance.approve_face') ? ['face' as const] : []),", "{tab === 'face' && <FaceTab q={q} />}"]
 /**
  * Settings' (PR 395): the tabs the server shows each person, read with See settings, saved with Edit settings; the
@@ -715,6 +717,9 @@ const SCREENS: Record<string, Screen> = {
             "POST /api/attendance/decisions": { when: ["attendance.correct"], routeChecks: PUNCH_ACCESS,
                 gates: [CORRECTS_ROW, "const decisionButtons = (row: Row, subject: Subject) => corrects(row) ? (", "const settle = (r: Row) => (corrects(r) ? ("] },
             "DELETE /api/attendance/decisions/[x]": { when: ["attendance.correct"], routeChecks: PUNCH_ACCESS, gates: [CORRECTS_ROW, "const undo = (d: Decided) => (corrects(d) ? ("] },
+            // An absent day turned into leave, or the leave asked for that covers it approved: both correcting them and approving their leave.
+            "POST /api/attendance/absence-leave": { when: ["attendance.correct", "dayoff.approve"], routeChecks: PUNCH_ACCESS, gates: [CORRECTS_ROW, APPROVES_LEAVE, LEAVE_BUTTON] },
+            "PATCH /api/admin/day-off-requests/[x]": when("dayoff.approve", APPROVES_LEAVE, LEAVE_BUTTON),
             // Overtime decided, or approved ahead.
             "POST /api/attendance/overtime": when("attendance.approve_overtime",
                 "const approvesOvertime = (row: Row) => row.userId !== me && p.canFor('attendance.approve_overtime', row.userId, row.teamLeaderId)",
