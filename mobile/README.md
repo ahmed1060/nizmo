@@ -33,6 +33,13 @@ saved or closed, or on Android for up to an hour after it was opened, cleared
 the next time the app starts or is handed a file. A build from before this
 plugin works as it did, without PDFs or downloads.
 
+`NizmoScreen` is on Android alone, for what's behind the page (see
+[The whole screen](#the-whole-screen)):
+
+| Method | What it does |
+| --- | --- |
+| `setGround({ colour })` | The colour of the strips behind the phone's bars, `#rrggbb`, on a phone whose web view can't draw under them. Rejects with `INVALID_COLOUR` |
+
 The page side is `lib/mobile/native.ts` (the bridge) and
 `lib/mobile/check-in-flow.ts` (registering and checking in); for files,
 `lib/mobile/files.ts` and `components/AppFiles.tsx`. What the phone
@@ -41,7 +48,7 @@ checks it with.
 
 Where the code is:
 
-- Android: `NizmoCheckInPlugin.java` and `NizmoFilesPlugin.java` in
+- Android: `NizmoCheckInPlugin.java`, `NizmoFilesPlugin.java` and `NizmoScreenPlugin.java` in
   `android/app/src/main/java/com/shsd/nizmo/`, registered in `MainActivity.java`; location permissions in `AndroidManifest.xml`.
 - iOS: `NizmoCheckInPlugin.swift` and `NizmoFilesPlugin.swift` in
   `ios/App/App/`, registered by
@@ -85,6 +92,8 @@ upload, since the stores never let it change afterwards.
   mark; the generated files are committed. It also reformats
   `android/app/src/main/AndroidManifest.xml`; that change is only spacing and
   needn't be kept.
+- **The whole screen** ([more](#the-whole-screen)): the page's colour reaches
+  the screen's edges, behind the clock and the home bar.
 - **Back button (Android):** goes back a page; from the first page it puts the
   app in the background instead of closing it (`MainActivity.java`).
 - **No connection:** the app shows its own page (`www/index.html`) instead of
@@ -95,6 +104,27 @@ upload, since the stores never let it change afterwards.
   shows as it is (`MainActivity.java`; on iOS that is already the case).
 - **Links to other sites** open in the phone's browser, not inside the app
   (Capacitor's default for any address other than the site's).
+
+### The whole screen
+
+The web view covers the whole screen, on iPhone and Android, and the site
+keeps its own controls clear of the clock, the camera and the home bar
+(DESIGN.md §5.1; UI_PLAN.md §4.7). The page does it for itself, in
+`lib/phone-screen.ts`:
+
+- it asks for the whole screen with `viewport-fit=cover`, which it never does
+  in a browser's tab. Capacitor's own SystemBars, part of its core, then says
+  how much the phone covers;
+- it sets the clock's ink from Nizmo's theme, with `SystemBars.setStyle`;
+- on Android with a web view from before version 140, Capacitor keeps the page
+  between the phone's bars instead. `NizmoScreen.setGround` gives the strips
+  there the page's colour.
+
+So the site has to be live with it before a build that has it is installed: on
+an older site the page would start under the clock. The other way round is
+fine. An iPhone app built before keeps its frame, with the strips above and
+below, until a new one is installed, and an Android app built before is drawn
+to the edges by the site alone where its web view can.
 
 ### Trying it
 

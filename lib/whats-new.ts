@@ -12,6 +12,16 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-31",
+        en: "On a phone, the side menu now follows your finger: swipe from anywhere in the first third of the screen, on the menu's side, and it opens. Swipe it back to close it. A wide table or a row of tabs still scrolls under your finger as before.",
+        ar: "على الهاتف، أصبحت القائمة الجانبية تتحرك مع إصبعك: اسحب من أي مكان في الثلث الأول من الشاشة من جهة القائمة لتفتح، واسحبها في الاتجاه العكسي لتغلق. وتبقى الجداول العريضة وصفوف التبويبات تتحرك تحت إصبعك كما كانت.",
+    },
+    {
+        on: "2026-12-31",
+        en: "Nizmo added to a phone's home screen now fills the screen in one colour, from the clock to the bottom edge. The app does too, once its new version is installed. On a computer, the side menu has round corners and stands a little off the window's edges.",
+        ar: "أصبح Nizmo المضاف إلى الشاشة الرئيسية للهاتف يملأ الشاشة بلون واحد، من الساعة حتى الحافة السفلية، وكذلك التطبيق بعد تثبيت نسخته الجديدة. وعلى الكمبيوتر، أصبحت القائمة الجانبية بحواف دائرية وتبتعد قليلًا عن حواف النافذة.",
+    },
+    {
+        on: "2026-12-31",
         en: "Added to a phone's home screen, or installed on a computer, after you sign in, the site now has the name and logo at the top of your side menu, or the office's in the client's area. On a phone, a line on the sign-in page says to sign in first. An iPhone keeps the icon it has until it's removed and added again.",
         ar: "عند إضافة الموقع إلى شاشة الهاتف أو تثبيته على الكمبيوتر بعد تسجيل الدخول، أصبح يحمل الاسم والشعار الظاهرين أعلى القائمة الجانبية، أو اسم المكتب وشعاره في بوابة العملاء. وعلى الهاتف، يوضح سطر في صفحة تسجيل الدخول أن الدخول يأتي أولًا. ويحتفظ iPhone بالأيقونة الموجودة عليه حتى إزالتها وإضافتها من جديد.",
     },

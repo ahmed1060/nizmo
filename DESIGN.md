@@ -318,6 +318,8 @@ One corner size for each level, so the level shows at a glance:
 | Menus, pop-ups, toasts | 8px |
 | Fields, side bar items, pager buttons | 6px |
 | The top bar, floating once the page scrolls (§5.1) | 24px |
+| The side bar on a computer (§5.1) | 18px |
+| The side bar's drawer on a phone (§5.1), on the page's side alone | 24px |
 
 ### 4.3 Depth
 
@@ -331,7 +333,8 @@ One corner size for each level, so the level shows at a glance:
   the hairline edge instead. The one exception is the glass top bar
   (§5.1), kept as it is today: its dark `--header-shadow` is deep enough
   to show, and with its hairline edge it sets the bar off from the page
-  scrolling under it.
+  scrolling under it. The side bar on a computer has a light shadow of its
+  own too, `--side-bar-shadow`, as it floats beside the page.
 - **No panel inside a panel.** Sections within a panel are split by
   hairlines, not by more cards with more shadows.
 - **No gradients as decoration.** The logo tile is solid `--brand`.
@@ -347,10 +350,12 @@ These are built once, in the building-blocks PR, and every page uses them
 
 - **Side bar** (computer), as the mock-up of the app's frame approved by
   the product owner on 2026-11-05 draws it:
-  - 248px wide, on the start side (right in Arabic), the window's full
-    height, staying put as the page scrolls;
-  - `--panel` background with a hairline `--rule` edge, in both themes. It
-    was dark slate in both;
+  - 248px wide, on the start side (right in Arabic), staying put as the page
+    scrolls. It floats 12px off the window's edges, with 18px corners and a
+    light shadow, `--side-bar-shadow` (the owner's mockup of 2026-12-31;
+    `UI_PLAN.md` §4.8). It was the window's full height, on its edge;
+  - `--panel` background with a hairline `--rule` edge all round, in both
+    themes. It was dark slate in both;
   - at its top, the company's mark and name. The mark is 32px across, with
     `--radius-menu` corners: the company's logo on its light plate
     (`--logo-plate`), which keeps a dark logo readable in dark mode, or
@@ -407,7 +412,20 @@ These are built once, in the building-blocks PR, and every page uses them
     when its name was clicked, which nothing on the screen said and a
     keyboard couldn't do.
 - **Side bar on phones** (narrower than 1024px): a drawer from the start
-  side, opened from the menu button:
+  side, opened from the menu button or with a swipe:
+  - it's on the edge it comes from, with 24px corners on the page's side
+    alone;
+  - **the swipe** (decided by the owner on 2026-12-31; `UI_PLAN.md` §4.8)
+    starts anywhere in the first third of the screen, on the side bar's own
+    side: right in Arabic, left in English. The side bar stays under the
+    finger, and the page dims with it. Let go past 40% of its width, or
+    quickly, it opens; if not, it goes back. The same swipe back closes it,
+    from the side bar or the page beside it;
+  - what scrolls sideways itself, such as a wide table or a row of tabs,
+    keeps the swipe, and so do the page going up and down, a slider, a field
+    being typed in, and a page that's zoomed in;
+  - the outermost 12px are the phone's or the browser's, for its own swipe
+    back. An iPhone's app has none, so there the swipe starts at the edge;
   - 296px wide, or the window's width less 48px where that's narrower, so
     the page shows beside it;
   - its items are 44px tall, with `--text-lg` names and 20px icons, and its
@@ -419,7 +437,8 @@ These are built once, in the building-blocks PR, and every page uses them
   - closed, it isn't drawn, so neither Tab nor a screen reader goes
     through its links. The old drawer only slid out of sight, and Tab went
     through every one of them;
-  - it slides in over 200ms and out over 150ms (§8);
+  - it slides in over 200ms and out over 150ms (§8), from where a finger
+    left it;
   - Check in sits at the top, beside Dashboard.
 - **The "Powered by" signature** stays as it is (decided by the product
   owner on 2026-11-05): on a computer in the page's bottom corner on the
@@ -427,6 +446,24 @@ These are built once, in the building-blocks PR, and every page uses them
   isn't in the side bar. The sign-in page has it too, in the same places
   (decided on 2026-11-08). Switched off in System settings, it's on
   neither, and the name it shows is the one set there.
+- **The phone's whole screen** (decided by the owner on 2026-12-31;
+  `UI_PLAN.md` §4.7), in the Nizmo app and in the site added to a phone's home
+  screen. A page in a browser's tab stays as it is:
+  - one colour from the top edge to the bottom one, `--page`, with no strip
+    above or below, the client's area's top bar in it too. The clock's and the battery's ink follows Nizmo's theme,
+    not the phone's;
+  - the top bar sits right under the clock and the camera, still or floating,
+    and the page's end stays above the home bar. Dialogs, toasts, the side
+    bar's drawer and the pages with no side bar keep clear of both too. How
+    much room that is, the phone says: a model is never named, and a phone
+    with no notch has no gap for one;
+  - in the app, the page passes behind the clock as it scrolls, under a 14px
+    blur and 72% `--page`, which fade out just below it, so the clock reads
+    over anything in both themes. An Android phone whose web view is from
+    before version 140 has a strip of `--page` there instead;
+  - on the home screen, the page stops below the clock: an iPhone writes it
+    in white whenever a page passes behind it there, which can't be read in
+    the light theme.
 - **Top bar:** 60px tall (56px on phones), as the approved mock-up of the
   app's frame draws it. It has no title: every page names itself in its
   page header (§5.5). On the end side it has the language switch, the bell
@@ -4403,7 +4440,8 @@ These are built once, in the building-blocks PR, and every page uses them
     is in the middle of the screen, and opens the same way;
   - **a toast** fades in as it slides 16px in from the end side;
   - **the side bar on a phone** slides in as the page beside it dims, and
-    slides out faster than it came in.
+    slides out faster than it came in. Under a finger it's wherever the
+    finger is, and slides on from there once let go.
 - **Going is at once** for a menu, a panel, a dialog or a toast: what was
   asked for is done, and nothing waits for it to leave. Only the side bar,
   which stays in the page, slides out.
@@ -5493,3 +5531,4 @@ changed:
 - **2026-12-28:** The last staff screens that named people in English on an Arabic page name them in the page's language, their pick lists in its order (§5.3, `LATER_CHANGES_PLAN.md` §3.1, step 8t).
 - **2026-12-28:** The browser's tab shows the page, then the company's name, with its mark as the icon, once someone signs in (§5.1, `THIRD_CHANGES_PLAN.md` §1.3).
 - **2026-12-31:** Installed from the browser, the site has the company's name and mark (§5.1), and the sign-in page has a line on a phone that says to sign in first (§5.5, Sign-in; `THIRD_CHANGES_PLAN.md` §1.4).
+- **2026-12-31:** The phone's whole screen in one colour, in the app and on the home screen (§5.1, `UI_PLAN.md` §4.7), the side bar's drawer under the finger from the first third of the screen, round on the page's side, and the side bar floating on a computer (§4.2, §4.3, §5.1, §8, `UI_PLAN.md` §4.8), as the approved mockup draws them.

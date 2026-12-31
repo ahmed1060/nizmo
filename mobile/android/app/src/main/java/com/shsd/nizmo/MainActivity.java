@@ -5,6 +5,7 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
 
+import androidx.activity.EdgeToEdge;
 import androidx.activity.OnBackPressedCallback;
 
 import com.getcapacitor.BridgeActivity;
@@ -16,7 +17,12 @@ public class MainActivity extends BridgeActivity {
         // The app's own plugins, registered before the bridge starts (mobile/README.md).
         registerPlugin(NizmoCheckInPlugin.class);
         registerPlugin(NizmoFilesPlugin.class);
+        registerPlugin(NizmoScreenPlugin.class);
         super.onCreate(savedInstanceState);
+
+        // The page to the screen's edges, behind the clock and the bar at the bottom, on every
+        // Android as on 15 and later, where it's the rule (README, The whole screen).
+        EdgeToEdge.enable(this);
 
         // The offline page (server.errorPath) is for a connection that failed, not for an error page the
         // site sends itself: Capacitor's client shows it for both on Android, which would have replaced the

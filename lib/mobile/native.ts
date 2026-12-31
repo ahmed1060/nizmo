@@ -62,6 +62,12 @@ export function inNativeApp(): boolean {
     return !!cap?.isNativePlatform?.() && !!cap.Plugins?.NizmoCheckIn
 }
 
+/** Whether it's the app on an iPhone or an iPad, a build from before the check-in plugin included. */
+export function inIphoneApp(): boolean {
+    const cap = capacitor()
+    return !!cap?.isNativePlatform?.() && cap.getPlatform?.() === "ios"
+}
+
 /** The phone, inside the app; null in a browser. */
 export function checkInDevice(): CheckInDevice | null {
     if (!inNativeApp()) return null
