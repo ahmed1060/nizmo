@@ -196,8 +196,8 @@ describe("the camera's look (ui.css)", () => {
     })
 
     it("keeps clear of a phone's notch and home bar", () => {
-        expect(rule(".ui-camera-top")).toContain("padding-block-start: max(env(safe-area-inset-top), var(--space-3));")
-        expect(rule(".ui-camera-bottom")).toContain("padding-block-end: max(env(safe-area-inset-bottom), var(--space-6));")
+        expect(rule(".ui-camera-top")).toContain("padding-block-start: max(var(--safe-top), var(--space-3));")
+        expect(rule(".ui-camera-bottom")).toContain("padding-block-end: max(var(--safe-bottom), var(--space-6));")
     })
 
     it("moves the time left and the turn's dot from their shares by transform, without layout, the dot in the done colour once far enough (web interface audit)", () => {
