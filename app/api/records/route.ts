@@ -10,7 +10,7 @@ import { RecordService } from "@/lib/services/record.service"
 
 /**
  * A client's records (CLIENTS_PLAN.md §0.2): the Records page across every
- * client, and the records on one client's page (?clientId=). Each check is
+ * client, and the records on one client's page (?clientId=), its latest first (&recent=1). Each check is
  * RecordService's, against the record's company; the permission here only
  * turns away someone who holds none at all.
  */
@@ -34,6 +34,7 @@ export const GET = withStandardHandler(async (req, session) => {
         search: searchParams.get("search"),
         expiry,
         expiredIn: isFilterPeriod(expiredIn) ? expiredIn : null,
+        recent: searchParams.get("recent") === "1",
         page,
         limit,
     })

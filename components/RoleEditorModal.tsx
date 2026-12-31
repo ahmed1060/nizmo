@@ -210,7 +210,7 @@ function Editor({ onClose, kind, role, templates = [], access, onSubmit }: Props
                     <PermissionMatrix
                         grants={grants}
                         onChange={g => { setGrants(g); setErrors(x => ({ ...x, needs: undefined })) }}
-                        homeOnly={locked}
+                        lockedRole={locked}
                         access={access}
                         template={compareWith ? fromRows(compareWith.grants) : null}
                     />

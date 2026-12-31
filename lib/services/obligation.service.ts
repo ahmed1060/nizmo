@@ -282,7 +282,7 @@ export class ObligationService {
 
         // Its client, optional, as a task's is (LATER_CHANGES_PLAN.md §7.7,
         // 7a): there, the obligation's company's, and not archived.
-        const resolvedClientId = clientId ? await clientFor(clientId, targetCompanyId) : null
+        const resolvedClientId = clientId ? await clientFor(clientId, targetCompanyId, session.user) : null
 
         // 3. Create, for no owner, held so none is marked one meanwhile (§7.3,
         // step 3b2, PR 428), and its client held until it's written, so one
@@ -397,7 +397,7 @@ export class ObligationService {
             if (clientId !== current.clientId) {
                 if (!can(session.user, "clients.view")) throw new Error("ACCESS_DENIED")
                 if (clientId) {
-                    await clientFor(clientId, current.companyId, tx)
+                    await clientFor(clientId, current.companyId, session.user, tx)
                     await holdClientInUse(tx, clientId)
                 }
             }

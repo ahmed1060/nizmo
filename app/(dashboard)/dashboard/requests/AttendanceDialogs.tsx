@@ -92,6 +92,7 @@ const REFUSED: Record<string, TranslationKey> = {
     OVERTIME_OFF: 'requests_overtime_off',
     OVERTIME_NEEDS_NO_APPROVAL: 'requests_overtime_no_approval',
     OVERTIME_MINUTES_REQUIRED: 'requests_overtime_minutes_required',
+    OVERTIME_MORE_THAN_WORKED: 'requests_overtime_more_than_worked',
     PHONE_NOT_PENDING: 'requests_already_decided',
     PHONE_NOT_ACTIVE: 'requests_phone_not_active',
     CHECK_IN_NOT_FLAGGED: 'requests_already_decided',
@@ -131,14 +132,14 @@ async function refusal(res: Response, fallback: TranslationKey): Promise<Transla
 
 /**
  * Approves or rejects somebody's permission hours, missing punch, a day's
- * overtime (all of its minutes, as the Attendance page did), new check-in
+ * overtime (all of its minutes, or, with `part`, that many of them), new check-in
  * phone, flagged check-in, name change (§2.3, part 5a) or role request
  * (part 5b), or a request for more time on an obligation
  * (LATER_CHANGES_PLAN.md §7.34, 34b-1); or rejects a salary advance, which is approved in a dialog of
  * its own (LATER_CHANGES_PLAN.md §7.5, step 3b, PR 452). Null once done;
  * otherwise what to say.
  */
-export async function decideRequest(request: Pick<FeedRow, 'id' | 'kind' | 'overtime'>, approve: boolean, reason: string | null): Promise<TranslationKey | null> {
+export async function decideRequest(request: Pick<FeedRow, 'id' | 'kind' | 'overtime'>, approve: boolean, reason: string | null, part?: number): Promise<TranslationKey | null> {
     try {
         if (request.kind === 'salaryAdvance') {
             const res = await fetch(`/api/salary-advances/${request.id}`, {
@@ -172,7 +173,7 @@ export async function decideRequest(request: Pick<FeedRow, 'id' | 'kind' | 'over
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 // Whose day, and the company, which the Super Admin's must name.
-                body: JSON.stringify({ companyId: o.companyId, userId: o.userId, date: o.date, status: approve ? 'APPROVED' : 'REJECTED', note: reason }),
+                body: JSON.stringify({ companyId: o.companyId, userId: o.userId, date: o.date, status: approve ? 'APPROVED' : 'REJECTED', ...(part ? { minutes: part } : {}), note: reason }),
             })
             : await fetch(`${ATTENDANCE_API[request.kind as AttendanceKind]}/${request.id}/decide`, {
                 method: 'POST',

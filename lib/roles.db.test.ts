@@ -282,6 +282,8 @@ const TAX_SERVER_PERMISSION = "20270416000001_tax_server_permission"
 const TAX_CLAIMS_SOURCE = "20270417000000_tax_claims_source"
 // The company's choices of what reaches its clients by itself (§7.79)
 const TAX_NOTICES_AUTOMATIC = "20270419000000_tax_notices_automatic"
+// Who works on each client, and See all clients for the built-in Admin (CLIENTS_PLAN.md §9.2).
+const CLIENT_STAFF = "20270421000000_client_staff"
 // Share records with the client (PR 570), given to every role holding records.edit.
 const RECORD_SHARING = "20270407000000_client_portal_documents"
 // See the portal as the client does (PR 571), given to every role holding
@@ -414,6 +416,7 @@ describe.skipIf(!ADMIN_URL)("roles as data, in Postgres", () => {
         await db.query(sql(TAX_SERVER_PERMISSION))
         await db.query(sql(TAX_CLAIMS_SOURCE))
         await db.query(sql(TAX_NOTICES_AUTOMATIC))
+        await db.query(sql(CLIENT_STAFF))
         prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: url.toString() }) })
         // The services that manage roles use the application's client; point it
         // here before its first use (it is built lazily).
@@ -512,8 +515,9 @@ describe.skipIf(!ADMIN_URL)("roles as data, in Postgres", () => {
             // And one for the Admin and Team Leader roles, which edit records: records.share (CLIENT_PORTAL_ROUND_2_PLAN.md §3, PR 570).
             // And one for every role: dashboard.* (LATER_CHANGES_PLAN.md §7.74).
             // And one for the Admin role: tax.manage_server (TAX_SERVER_PLAN.md).
+            // And one for the Admin role: clients.view_all (CLIENTS_PLAN.md §9.2).
             const { rows: roles } = await db.query(`SELECT "companyId", "builtIn", version FROM "Role" ORDER BY "companyId", "builtIn"`)
-            const version = { ADMIN: 30, TEAM_LEADER: 13, EMPLOYEE: 8 } as Record<string, number>
+            const version = { ADMIN: 31, TEAM_LEADER: 13, EMPLOYEE: 8 } as Record<string, number>
             for (const role of roles) expect(role.version, `${role.companyId} ${role.builtIn}`).toBe(version[role.builtIn])
             const { rows: companies } = await db.query(`SELECT "adminSettingsEnabled", "adminSettingsTabs" FROM "Company"`)
             expect(companies).toEqual([
@@ -862,6 +866,28 @@ describe.skipIf(!ADMIN_URL)("roles as data, in Postgres", () => {
             }
         })
 
+        it("starts no role with the audit log, and gives it to the built-in Admin and to any other only when the Super Admin does (the owner, 31 December)", async () => {
+            const roles = await RoleService.listForCompany("c2")
+            expect(roles.filter(r => r.grants.some(g => g.permission === "audit.view"))).toEqual([])
+            const log = { permission: "audit.view", scope: "COMPANY" }
+            const admin = roles.find(r => r.builtIn === "ADMIN")!
+            const other = await RoleService.create({ companyId: "c2", name: "Follow-up", baseRole: "EMPLOYEE", grants: [] }, sa)
+            try {
+                const saved = await RoleService.update({ id: admin.id, grants: [...admin.grants, log] }, sa)
+                expect(saved.grants).toContainEqual(log)
+                expect(saved.grants.filter(g => g.permission !== "audit.view")).toEqual(admin.grants)
+                expect(saved.version).toBe(admin.version + 1)
+                // With anything else, still refused.
+                await expect(RoleService.update({ id: admin.id, grants: [...admin.grants.slice(1), log] }, sa)).rejects.toThrow("ROLE_LOCKED")
+                // Another without salaries is told what it does less.
+                await expect(RoleService.update({ id: other.id, grants: [log] }, sa)).rejects.toThrow()
+                expect((await RoleService.update({ id: other.id, grants: [log], acknowledgeLess: true }, sa)).grants).toEqual([log])
+            } finally {
+                await RoleService.delete(other.id, sa)
+                expect((await RoleService.update({ id: admin.id, grants: admin.grants }, sa)).grants).toEqual(admin.grants)
+            }
+        })
+
         it("lets a company's Employee role hold different grants, but not a new name or base", async () => {
             const employee = (await RoleService.listForCompany("c2")).find(r => r.builtIn === "EMPLOYEE")!
             await expect(RoleService.update({ id: employee.id, name: "Staff" }, sa)).rejects.toThrow("ROLE_BUILT_IN_FIXED")
@@ -1128,8 +1154,6 @@ describe.skipIf(!ADMIN_URL)("roles as data, in Postgres", () => {
         })
 
         it("copies a company's roles as independent copies, never over one it has", async () => {
-            // (Built on audit.view until it was reserved — nothing checks it yet —
-            // and saving a role or template with it is refused.)
             // With See employees, which See debts needs first (PR 372).
             const template = await RoleTemplateService.create({ name: "Auditor", baseRole: "EMPLOYEE", grants: [{ permission: "debts.view", scope: "COMPANY" }, { permission: "employees.view", scope: "COMPANY" }] }, sa)
             const auditor = await RoleService.create({ companyId: "c7", name: "Auditor", fromTemplateId: template.id }, sa)

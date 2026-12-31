@@ -16,7 +16,7 @@ import type { TranslationKey } from './translations'
 
 /** One of the app's own pages, which a company can't rename, unlike its modules (lib/modules.ts). */
 type PageKey =
-    | 'checkIn' | 'taskRequests' | 'owners' | 'attendance' | 'myAttendance' | 'payroll' | 'myPayslips' | 'myCashAdvance' | 'companySettings' | 'savedLists'
+    | 'checkIn' | 'taskRequests' | 'owners' | 'attendance' | 'myAttendance' | 'payroll' | 'myPayslips' | 'myCashAdvance' | 'companySettings' | 'savedLists' | 'companyAuditLogs'
     | 'companies' | 'packages' | 'allUsers'
     | 'roleTemplates' | 'policyTemplates' | 'publicHolidays' | 'terminalBrands' | 'clientMessages'
     | 'superAdmins' | 'whoCan'
@@ -42,6 +42,8 @@ export const PAGES: Record<PageKey, { href: string; labelKey: TranslationKey }> 
     companySettings: { href: '/dashboard/settings', labelKey: 'company_settings_title' },
     // The saved lists of cost names and task titles (CLIENTS_PLAN.md §5.6).
     savedLists: { href: '/dashboard/lists', labelKey: 'saved_lists_title' },
+    // The company's own audit log; auditLogs, below, is the Super Admin's of every company, at the same address.
+    companyAuditLogs: { href: '/dashboard/audit-logs', labelKey: 'audit_logs' },
     companies: { href: '/dashboard/companies', labelKey: 'companies' },
     packages: { href: '/dashboard/packages', labelKey: 'packages' },
     allUsers: { href: '/dashboard/all-users', labelKey: 'all_users' },
@@ -79,7 +81,7 @@ export const COMPANY_GROUPS: readonly SideBarGroup[] = [
     { key: 'me', labelKey: 'nav_group_me', items: ['myAttendance', 'myPayslips', 'myCashAdvance'] },
     // How the company is set up, not daily work (decided on 2026-10-31). Roles and access was here
     // until the owner took it out of the app on 2026-12-14 (LATER_CHANGES_PLAN.md §7.59).
-    { key: 'bottom', labelKey: null, items: ['companySettings', 'savedLists'] },
+    { key: 'bottom', labelKey: null, items: ['companySettings', 'savedLists', 'companyAuditLogs'] },
 ]
 
 /** The Super Admin's own pages (§2.2), after the company's. */
@@ -134,8 +136,8 @@ export function shows(key: SideBarItemKey, v: SideBarViewer): boolean {
     const gated = itemModule(key)
     if (gated && !v.has(gated)) return false
     // Attendance is everyone's own punches; it's under People for someone who
-    // sees other people's too, and theirs alone under Me otherwise (§2.1).
-    const attendance = !v.superAdmin
+    // sees other people's too, and theirs alone under Me otherwise (§2.1). The
+    // Super Admin has none of their own, and sees the picked company's (§2.2).
     const seesOthersAttendance = v.can('attendance.view_team') || v.can('attendance.correct')
     switch (key) {
         case 'checkIn': return !v.superAdmin && v.checkIn
@@ -146,9 +148,9 @@ export function shows(key: SideBarItemKey, v: SideBarViewer): boolean {
         // For whoever sees the whole company's people: a team has no Admins,
         // and only an Admin is an owner (PR 429).
         case 'owners': return !!v.companyWide?.('employees.view')
-        case 'attendance': return attendance && seesOthersAttendance
+        case 'attendance': return v.superAdmin || seesOthersAttendance
         // Not for an owner now: there's nothing there for them (PR 428).
-        case 'myAttendance': return attendance && !seesOthersAttendance && !v.owner
+        case 'myAttendance': return !v.superAdmin && !seesOthersAttendance && !v.owner
         // A Team Leader manages people, not pay.
         case 'payroll': return v.can('payroll.view')
         // The Super Admin is nobody's employee, and has no payslips.
@@ -159,6 +161,8 @@ export function shows(key: SideBarItemKey, v: SideBarViewer): boolean {
         // For whoever renames, merges or archives names (CLIENTS_PLAN.md §5.7,
         // PR 379), in a company with Tasks.
         case 'savedLists': return v.can('lists.rename') || v.can('lists.merge') || v.can('lists.archive')
+        // For whoever's role has it; the Super Admin's own is under Operations.
+        case 'companyAuditLogs': return !v.superAdmin && v.can('audit.view')
         // Its tabs: Employee costs, for whoever pays them, Charged to
         // clients, for whoever sees charges (CLIENTS_PLAN.md §6.4), and Cash
         // advances, for whoever sees them where they're used (§7.5); and

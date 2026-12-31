@@ -6,6 +6,7 @@ import { periodRange } from "@/lib/appraisal-period"
 import { countingWithin } from "@/lib/deadline-extension"
 import { seenAt } from "@/lib/permissions/home"
 import { tasksToDecide } from "@/lib/to-decide"
+import { tasksIn } from "@/lib/work-archive"
 
 /**
  * The Tasks list on a page past its last, as when its last task is deleted
@@ -36,7 +37,7 @@ vi.mock("@/lib/prisma", () => ({
             }
             if (args.select?.place) state.rows = args
             return []
-        } },
+        }, count: async () => 0 },
     },
 }))
 
@@ -100,10 +101,17 @@ describe("what a number on Home or in the month's report opened (LATER_CHANGES_P
         expect(await open({ status: "OVERDUE", due: "2026-12-01..2026-12-31" }, 1)).toBe("shown")
         const month = periodRange("2026-12-01..2026-12-31", new Date(), resolveTimeZone(null, null))!
         expect(state.keys.where.AND).toHaveLength(2)
-        expect(state.keys.where.AND[1]).toEqual(countingWithin(month.gte, month.lt))
+        expect(state.keys.where.AND).toContainEqual(countingWithin(month.gte, month.lt))
         // No period at all, as an address typed wrong.
         expect(await open({ due: "soon" }, 1)).toBe("shown")
+        expect(state.keys.where).toEqual({ companyId: "c1", AND: [tasksIn(false)] })
+    })
+
+    it("is every task, the archive's with the list's, as the Super Admin's Total tasks counts them", async () => {
+        expect(await open({ archive: "all" }, 1)).toBe("shown")
         expect(state.keys.where).toEqual({ companyId: "c1" })
+        expect(await open({ archive: "1" }, 1)).toBe("shown")
+        expect(state.keys.where).toEqual({ companyId: "c1", AND: [tasksIn(true)] })
     })
 
     it("is what waits for their own decision, their own tasks left out", async () => {
@@ -124,13 +132,13 @@ describe("the Tasks list's order (LATER_CHANGES_PLAN.md §7.33, 33c-3)", () => {
 
     it("by deadline, goes by the date that counts: the page's rows fetched by their ids (§7.34, 34a-2)", async () => {
         expect(await open({ sortBy: "deadline", sortOrder: "desc" }, 1)).toBe("shown")
-        expect(state.rows.where.AND).toEqual([{ companyId: "c1" }, { id: { in: ["r1"] } }])
+        expect(state.rows.where.AND).toEqual([{ companyId: "c1", AND: [tasksIn(false)] }, { id: { in: ["r1"] } }])
         expect(state.rows.orderBy).toBeUndefined()
     })
 
     it("In progress first, the page's rows fetched by their ids", async () => {
         expect(await open({}, 1)).toBe("shown")
-        expect(state.rows.where.AND).toEqual([{ companyId: "c1" }, { id: { in: ["r1"] } }])
+        expect(state.rows.where.AND).toEqual([{ companyId: "c1", AND: [tasksIn(false)] }, { id: { in: ["r1"] } }])
         expect(state.rows.orderBy).toBeUndefined()
     })
 })

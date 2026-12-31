@@ -84,7 +84,7 @@ describe("what a number on Home or in the month's report opened (LATER_CHANGES_P
         expect(await open({ status: "OVERDUE", due: "2026-12-01..2026-12-31" }, 1)).toBe("shown")
         const month = periodRange("2026-12-01..2026-12-31", new Date(), resolveTimeZone(null, null))!
         expect(state.counted.where.AND).toHaveLength(2)
-        expect(state.counted.where.AND[1]).toEqual(countingWithin(month.gte, month.lt))
+        expect(state.counted.where.AND).toContainEqual(countingWithin(month.gte, month.lt))
     })
 
     it("is what waits for their own decision, their own obligations left out", async () => {

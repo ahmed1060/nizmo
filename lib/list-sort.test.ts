@@ -105,7 +105,7 @@ describe("the lists", () => {
         for (const dir of LISTS) {
             const code = client(dir)
             expect(code, dir).not.toMatch(/\]\.sort\(/)
-            expect(code, dir).toContain("listSortOf(picked.get('sortBy'), picked.get('sortOrder'))")
+            expect(code, dir).toContain("listSortOf(picked.get('sortBy'), picked.get('sortOrder'), archive)")
         }
     })
 
@@ -116,7 +116,7 @@ describe("the lists", () => {
     it("are each read in that order by their page", () => {
         for (const dir of LISTS) {
             const page = readFileSync(`${dir}/page.tsx`, "utf8")
-            expect(page, dir).toContain("const sort = listSortOf((searchParams as any).sortBy, (searchParams as any).sortOrder)")
+            expect(page, dir).toContain("const sort = listSortOf((searchParams as any).sortBy, (searchParams as any).sortOrder, archive)")
             expect(page, dir).toContain(dir.endsWith("tasks") ? "nestedTaskPageKeys(ordered, skip, limit)" : "pageInOrder")
         }
     })

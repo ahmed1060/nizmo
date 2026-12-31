@@ -1,5 +1,5 @@
 import type { Prisma } from '@prisma/client'
-import { NOT_RATED_YET, UNRATED_COMPLETED } from "@/lib/rating"
+import { shownStatus } from "@/lib/rating"
 import { countingWithin, OVERDUE, overdueWork } from "@/lib/deadline-extension"
 import { dueWeekTasks, isDueWeek } from "@/lib/due-week"
 import { tasksToDecide } from "@/lib/to-decide"
@@ -10,7 +10,7 @@ import { authOptions } from "@/lib/auth"
 import { accountRefusal } from "@/lib/account-refusal"
 import AccessDenied from "@/components/AccessDenied"
 import { prisma } from "@/lib/prisma"
-import { isValidTaskStatus } from "@/lib/valid-enums"
+import { showsArchive, tasksIn, tasksWithStatus, WITH_ARCHIVE } from "@/lib/work-archive"
 import TasksClient from "./TasksClient"
 import { and, assignedToReportsWhere, assignedToTeamWhere } from '@/lib/team-scope'
 import { grantFor } from '@/lib/permissions/can'
@@ -25,7 +25,7 @@ import { ListService } from '@/lib/services/list.service'
 import { redirect } from 'next/navigation'
 import { askedPage, pageRedirect } from '@/lib/list-page'
 
-export default async function TasksPage(props: { searchParams: Promise<{ company?: string, page?: string, status?: string, search?: string, employeeId?: string, teamLeaderId?: string, view?: string, dateFrom?: string, dateTo?: string, clientId?: string, locationId?: string, titleNameId?: string, highlight?: string }> }) {
+export default async function TasksPage(props: { searchParams: Promise<{ company?: string, page?: string, status?: string, archive?: string, completed?: string, search?: string, employeeId?: string, teamLeaderId?: string, view?: string, dateFrom?: string, dateTo?: string, clientId?: string, locationId?: string, titleNameId?: string, highlight?: string }> }) {
     // Next 15 hands a page its dynamic segments and query string as
     // promises rather than plain objects, so they are awaited here and
     // the rest of the function reads them exactly as it did before.
@@ -118,18 +118,6 @@ export default async function TasksPage(props: { searchParams: Promise<{ company
     const memberScope: Prisma.TaskWhereInput = { ...whereClause }
 
     // Apply Filters from searchParams
-    if (searchParams.status === NOT_RATED_YET) and(whereClause, UNRATED_COMPLETED)
-    // By the same clock the rows are marked by.
-    else if (searchParams.status === OVERDUE) and(whereClause, overdueWork(new Date(now)))
-    // What Home's My work this week shows, which opened it (LATER_CHANGES_PLAN.md §7.74), by the company's own days.
-    else if (isDueWeek(searchParams.status)) and(whereClause, dueWeekTasks(searchParams.status, new Date(now), await filterTimeZone(whereClause.companyId)))
-    else if (searchParams.status) {
-        // F-13: Task.status is a Postgres enum now — an invalid value would
-        // make Postgres reject the whole query instead of the harmless
-        // zero-match a plain String column gave a garbage filter value.
-        if (isValidTaskStatus(searchParams.status)) whereClause.status = searchParams.status
-        else whereClause.id = { in: [] }
-    }
     if (searchParams.search) {
         whereClause.title = { contains: searchParams.search, mode: 'insensitive' }
     }
@@ -162,9 +150,7 @@ export default async function TasksPage(props: { searchParams: Promise<{ company
     // Days where the company is, not on the server's clock.
     const updatedAt = await dayRangeIn(dateFrom, dateTo, whereClause.companyId)
     if (updatedAt) whereClause.updatedAt = updatedAt
-    // Completed in a period (LATER_CHANGES_PLAN.md §7.73).
-    const completed = await periodIn((searchParams as any).completed, whereClause.companyId)
-    if (completed) and(whereClause, tasksCompletedIn(completed))
+
     // Due in a period by the date that counts, as the month's report counts what's still late (§7.73).
     const due = await periodIn((searchParams as any).due, whereClause.companyId)
     if (due) and(whereClause, countingWithin(due.gte, due.lt))
@@ -175,12 +161,32 @@ export default async function TasksPage(props: { searchParams: Promise<{ company
         and(whereClause, tasksToDecide(searchParams.view === 'team' ? seenAt(self, 'TEAM') : self, self))
     }
 
+    // Everything the filters above find, in the list and the archive alike.
+    const found: Prisma.TaskWhereInput = { ...whereClause }
+    // The list, or its archive (UI_PLAN.md §4.9), unless what's picked says which itself.
+    const archive = showsArchive(searchParams)
+    const completed = await periodIn(searchParams.completed, whereClause.companyId)
+    // By the same clock the rows are marked by.
+    if (searchParams.status === OVERDUE) and(whereClause, overdueWork(new Date(now)))
+    // What Home's My work this week shows, which opened it (LATER_CHANGES_PLAN.md §7.74), by the company's own days.
+    else if (isDueWeek(searchParams.status)) and(whereClause, dueWeekTasks(searchParams.status, new Date(now), await filterTimeZone(whereClause.companyId)))
+    // F-13: Task.status is a Postgres enum now — an invalid value would
+    // make Postgres reject the whole query instead of the harmless
+    // zero-match a plain String column gave a garbage filter value.
+    else if (searchParams.status) and(whereClause, tasksWithStatus(searchParams.status) ?? { id: { in: [] } })
+    // Both, as a number that counted both opened it, with a filter that says so.
+    else if (!completed && searchParams.archive !== WITH_ARCHIVE) and(whereClause, tasksIn(archive))
+    // Completed in a period (LATER_CHANGES_PLAN.md §7.73).
+    if (completed) and(whereClause, tasksCompletedIn(completed))
+
+    // The rating setting a task's status is shown by.
+    const company = { select: { taskRatingOptional: true } }
     // What the list shows, and nothing else of the row.
     const shown = {
         id: true, title: true, status: true, deadline: true, extendedTo: true,
         nestedUnderTaskId: true, nestedFinishedAt: true, companyId: true,
         _count: { select: { nestedTasks: true } },
-        createdAt: true, updatedAt: true, completedUnratedAt: true, lastStatusUpdateBy: true, memberCosts: true,
+        createdAt: true, updatedAt: true, completedUnratedAt: true, company, lastStatusUpdateBy: true, memberCosts: true,
         // Each name in Arabic too, for the page's language (PR 413).
         assignees: { select: { id: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true } },
         creator: { select: { firstName: true, lastName: true, firstNameAr: true, lastNameAr: true } },
@@ -193,20 +199,24 @@ export default async function TasksPage(props: { searchParams: Promise<{ company
     }
     // Sort the matching tasks first, then page by group. A child matching a
     // filter can surface the group without taking a second slot.
-    const sort = listSortOf((searchParams as any).sortBy, (searchParams as any).sortOrder)
-    const keys = await prisma.task.findMany({
+    const sort = listSortOf((searchParams as any).sortBy, (searchParams as any).sortOrder, archive)
+    const keys = (await prisma.task.findMany({
         where: whereClause,
-        select: { id: true, nestedUnderTaskId: true, status: true, updatedAt: true, deadline: true, extendedTo: true },
+        select: { id: true, nestedUnderTaskId: true, status: true, completedUnratedAt: true, company, updatedAt: true, deadline: true, extendedTo: true },
         orderBy: sort === 'createdAt_asc' || sort === 'createdAt_desc' ? orderByOf(sort) : undefined,
-    })
+    })).map(key => ({ ...key, status: shownStatus(key, key.company?.taskRatingOptional) }))
     const ordered = sort === 'smart_asc' ? activeFirst(keys)
         : sort === 'deadline_asc' || sort === 'deadline_desc' ? deadlineFirst(keys, sort === 'deadline_asc' ? 'asc' : 'desc')
         : keys
-    const { pageKeys, total } = nestedTaskPageKeys(ordered, skip, limit)
-    const totalPages = Math.ceil(total / limit)
+    const { pageKeys, total: cards } = nestedTaskPageKeys(ordered, skip, limit)
+    const totalPages = Math.ceil(cards / limit)
     // A page past the last, as when its last task is deleted, goes to the last there is now.
     const elsewhere = pageRedirect('/dashboard/tasks', searchParams, asked, totalPages)
     if (elsewhere) redirect(elsewhere)
+    // With nothing here, how many the other view has, whatever their status: a search says so, and an empty list where the rest is.
+    const inOtherView = keys.length === 0
+        ? await prisma.task.count({ where: { AND: [found, tasksIn(!archive)] } })
+        : 0
 
     // Each task as this viewer may see it: someone without tasks.view — an
     // employee — gets only their own line of what each assignee is paid.
@@ -227,7 +237,7 @@ export default async function TasksPage(props: { searchParams: Promise<{ company
                 { id: { in: pageKeys.flatMap(task => task.nestedUnderTaskId ? [task.nestedUnderTaskId] : []) } },
                 { nestedUnderTaskId: { in: pageKeys.map(task => task.nestedUnderTaskId ?? task.id) } },
             ] }] },
-            select: { id: true, title: true, status: true, companyId: true, createdAt: true, nestedFinishedAt: true,
+            select: { id: true, title: true, status: true, completedUnratedAt: true, company, companyId: true, createdAt: true, nestedFinishedAt: true,
                 nestedUnderTaskId: true, assignees: shown.assignees },
             orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
         }),
@@ -238,7 +248,7 @@ export default async function TasksPage(props: { searchParams: Promise<{ company
     const serializedTasks = pageKeys.flatMap(({ id }) => {
         const task = taskById.get(id)
         if (!task) return []
-        const { nestedUnderTaskId, nestedFinishedAt, companyId, _count, ...row } = task
+        const { nestedUnderTaskId, nestedFinishedAt, companyId, company, _count, ...row } = task
         const groupId = nestedUnderTaskId ?? id
         const parent = nestedUnderTaskId ? originalById.get(nestedUnderTaskId) : task
         const original = parent?.companyId === companyId ? parent : undefined
@@ -247,10 +257,11 @@ export default async function TasksPage(props: { searchParams: Promise<{ company
         // Only the visible members contribute to the displayed counts.
         const group: NestedTaskListGroup | undefined = nestedUnderTaskId || _count.nestedTasks ? {
             original: original ? { id: original.id, title: original.title, createdAt: original.createdAt, finishedAt: nestedUnderTaskId ? original.nestedFinishedAt : nestedFinishedAt } : null,
-            members: [...(original ? [original] : []), ...children].map(({ id, title, status, assignees }) => ({ id, title, status, assignees })),
+            members: [...(original ? [original] : []), ...children].map(member => ({ id: member.id, title: member.title, status: shownStatus(member, member.company?.taskRatingOptional), assignees: member.assignees })),
         } : undefined
         return [{
             ...row,
+            status: shownStatus(task, company?.taskRatingOptional),
             memberCosts: visibleMemberCosts(task.memberCosts),
             group,
         }]
@@ -259,7 +270,9 @@ export default async function TasksPage(props: { searchParams: Promise<{ company
     return (
         <TasksClient
             tasks={serializedTasks}
-            total={total}
+            // The tasks found, each in a group too, as the number that opened the list counts them.
+            total={keys.length}
+            inOtherView={inOtherView}
             page={page}
             totalPages={totalPages}
             currentUserId={userId}

@@ -30,6 +30,8 @@ const LESS: [Permission, Permission][] = [
     ["obligations.edit_details", "clients.view"],
     ["salary.view", "employees.view"],
     ["settings.edit", "salary.view"],
+    // A company's own audit log (ROLES_PLAN.md §3.2): what's about pay is hidden in it.
+    ["audit.view", "salary.view"],
 ]
 
 const state = { locale: "en" as "en" | "ar" }

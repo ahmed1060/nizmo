@@ -1,4 +1,6 @@
-import { NOT_RATED_YET, UNRATED_COMPLETED } from "@/lib/rating"
+import type { Prisma } from "@prisma/client"
+import { shownStatus } from "@/lib/rating"
+import { obligationsIn, obligationsWithStatus, showsArchive } from "@/lib/work-archive"
 import { countingWithin, OVERDUE, overdueWork } from "@/lib/deadline-extension"
 import { dueWeekObligations, isDueWeek } from "@/lib/due-week"
 import { obligationsToDecide } from "@/lib/to-decide"
@@ -19,7 +21,7 @@ import { askedPage, pageRedirect } from "@/lib/list-page"
 import { placeFilters } from "@/lib/place-filters"
 import { listSortOf, pageInOrder } from "@/lib/list-sort"
 
-export default async function ObligationsPage(props: { searchParams: Promise<{ company?: string, page?: string, status?: string, search?: string, view?: string, highlight?: string }> }) {
+export default async function ObligationsPage(props: { searchParams: Promise<{ company?: string, page?: string, status?: string, archive?: string, completed?: string, search?: string, view?: string, highlight?: string }> }) {
     // Next 15 hands a page its dynamic segments and query string as
     // promises rather than plain objects, so they are awaited here and
     // the rest of the function reads them exactly as it did before.
@@ -94,14 +96,6 @@ export default async function ObligationsPage(props: { searchParams: Promise<{ c
     // Apply Filters from searchParams
     const { status, search, employeeId, dateFrom, dateTo, clientId } = searchParams as any
 
-    if (status === NOT_RATED_YET) and(whereClause, UNRATED_COMPLETED)
-    // By the same clock the rows are marked by.
-    else if (status === OVERDUE) and(whereClause, overdueWork(new Date(now)))
-    // What Home's My work this week shows, which opened it (LATER_CHANGES_PLAN.md §7.74), by the company's own days.
-    else if (isDueWeek(status)) and(whereClause, dueWeekObligations(status, new Date(now), await filterTimeZone(whereClause.companyId)))
-    else if (status) {
-        whereClause.status = status
-    }
     if (search) {
         whereClause.title = { contains: search, mode: 'insensitive' }
     }
@@ -117,9 +111,7 @@ export default async function ObligationsPage(props: { searchParams: Promise<{ c
     // Days where the company is, not on the server's clock.
     const updatedAt = await dayRangeIn(dateFrom, dateTo, whereClause.companyId)
     if (updatedAt) whereClause.updatedAt = updatedAt
-    // Completed in a period (LATER_CHANGES_PLAN.md §7.73).
-    const completed = await periodIn((searchParams as any).completed, whereClause.companyId)
-    if (completed) and(whereClause, obligationsCompletedIn(completed))
+
     // Due in a period by the date that counts, as the month's report counts what's still late (§7.73).
     const due = await periodIn((searchParams as any).due, whereClause.companyId)
     if (due) and(whereClause, countingWithin(due.gte, due.lt))
@@ -130,9 +122,25 @@ export default async function ObligationsPage(props: { searchParams: Promise<{ c
         and(whereClause, obligationsToDecide(searchParams.view === 'active' ? seenAt(self, 'TEAM') : self, self))
     }
 
+    // Everything the filters above find, in the list and the archive alike.
+    const found: Prisma.ObligationWhereInput = { ...whereClause }
+    // The list, or its archive (UI_PLAN.md §4.9), unless what's picked says which itself.
+    const archive = showsArchive(searchParams)
+    const completed = await periodIn(searchParams.completed, whereClause.companyId)
+    // By the same clock the rows are marked by.
+    if (status === OVERDUE) and(whereClause, overdueWork(new Date(now)))
+    // What Home's My work this week shows, which opened it (LATER_CHANGES_PLAN.md §7.74), by the company's own days.
+    else if (isDueWeek(status)) and(whereClause, dueWeekObligations(status, new Date(now), await filterTimeZone(whereClause.companyId)))
+    else if (status) and(whereClause, obligationsWithStatus(status))
+    else if (!completed) and(whereClause, obligationsIn(archive))
+    // Completed in a period (LATER_CHANGES_PLAN.md §7.73).
+    if (completed) and(whereClause, obligationsCompletedIn(completed))
+
+    // The rating setting an obligation's status is shown by.
+    const company = { select: { obligationRatingOptional: true } } as const
     // What the list shows, and nothing else of the row.
     const shown = {
-        id: true, title: true, status: true, completedUnratedAt: true, deadline: true, extendedTo: true, recurrence: true,
+        id: true, title: true, status: true, completedUnratedAt: true, company, deadline: true, extendedTo: true, recurrence: true,
         createdAt: true, updatedAt: true, lastStatusUpdateBy: true,
         // Each name in Arabic too, for the page's language (PR 415).
         assignees: { select: { id: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true } },
@@ -141,10 +149,12 @@ export default async function ObligationsPage(props: { searchParams: Promise<{ c
     } as const
     // In the order picked, across the whole list, not the page shown
     // (LATER_CHANGES_PLAN.md §7.33, 33c-3).
-    const sort = listSortOf((searchParams as any).sortBy, (searchParams as any).sortOrder)
-    const [obligations, total] = await Promise.all([
+    const sort = listSortOf((searchParams as any).sortBy, (searchParams as any).sortOrder, archive)
+    const asShown = <R extends { status: string; completedUnratedAt: Date | null; company: { obligationRatingOptional: boolean } | null }>(row: R) =>
+        ({ ...row, company: undefined, status: shownStatus(row, row.company?.obligationRatingOptional) })
+    const [rows, total] = await Promise.all([
         pageInOrder(sort, skip, limit, {
-            keys: () => prisma.obligation.findMany({ where: whereClause, select: { id: true, status: true, updatedAt: true } }),
+            keys: async () => (await prisma.obligation.findMany({ where: whereClause, select: { id: true, status: true, completedUnratedAt: true, company, updatedAt: true } })).map(asShown),
             byIds: ids => prisma.obligation.findMany({ where: { id: { in: ids } }, select: shown }),
             ordered: orderBy => prisma.obligation.findMany({ where: whereClause, select: shown, orderBy, skip, take: limit }),
             // By the date that counts, the one shown: its extension once extended (§7.34, 34a-1).
@@ -157,11 +167,14 @@ export default async function ObligationsPage(props: { searchParams: Promise<{ c
     // A page past the last, as when its last obligation is deleted, goes to the last there is now.
     const elsewhere = pageRedirect('/dashboard/obligations', searchParams, asked, totalPages)
     if (elsewhere) redirect(elsewhere)
+    // With nothing here, how many the other view has, whatever their status: a search says so, and an empty list where the rest is.
+    const inOtherView = total === 0 ? await prisma.obligation.count({ where: { AND: [found, obligationsIn(!archive)] } }) : 0
 
     return (
         <ObligationsClient
-            obligations={obligations}
+            obligations={rows.map(asShown)}
             total={total}
+            inOtherView={inOtherView}
             page={page}
             totalPages={totalPages}
             currentUserId={userId}

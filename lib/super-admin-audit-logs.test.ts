@@ -17,12 +17,14 @@ const state = {
     viewer: { id: "sa1", role: "SUPER_ADMIN" } as Record<string, unknown> | null,
     search: "",
     company: "",
+    /** What the viewer's role holds. */
+    grants: [] as string[],
     swr: {} as Record<string, Loaded>,
     keys: [] as (string | null)[],
 }
 
 vi.mock("next-auth/react", () => ({ useSession: () => ({ data: state.viewer ? { user: state.viewer } : null, status: "authenticated", update: async () => null }) }))
-vi.mock("@/lib/useCan", () => ({ useViewer: () => state.viewer, useCan: () => ({ can: () => true }) }))
+vi.mock("@/lib/useCan", () => ({ useViewer: () => state.viewer, useCan: () => ({ can: (permission: string) => state.viewer?.role === "SUPER_ADMIN" || state.grants.includes(permission) }) }))
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(state.search), usePathname: () => "/dashboard/audit-logs", useRouter: () => ({ replace: () => {}, push: () => {}, refresh: () => {} }) }))
 vi.mock("@/context/LanguageContext", () => ({
     useLanguage: () => ({ locale: state.locale, t: (key: string) => (state.locale === "ar" ? ar : en)[key as keyof typeof en] ?? key }),
@@ -92,10 +94,10 @@ describe("the Audit logs page", () => {
         expect(readFileSync(PAGE, "utf8")).not.toContain("useHeader")
     })
 
-    it("is the Super Admin's only, and asks the server nothing for anyone else", async () => {
+    it("is closed to whoever's role doesn't have it, an Admin's too, and asks the server nothing for them", async () => {
         const html = await render({ ...people, [LIST]: listed([entry()]) }, { viewer: { id: "a1", role: "ADMIN", companyId: "c1" } })
         // It says so, in place of the page (lib/access-denied-page.test.ts).
-        expect(html).toContain(en.access_denied_super_admins)
+        expect(html).toContain(esc(en.access_denied_role))
         expect(state.keys.every(k => k === null)).toBe(true)
     })
 

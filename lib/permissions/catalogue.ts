@@ -213,14 +213,21 @@ export const PERMISSIONS = {
     "records.delete":           { code: 28, module: "RECORDS", scopes: COMPANY, implies: ["records.view"], highRisk: CANNOT_BE_UNDONE },
     // These were vendors.*, with the same codes and meaning
     // (CLIENTS_PLAN.md §0.3).
+    // Which ones: those the person is on, as the responsible accountant or
+    // one of the others who work on it, and everywhere a client or what's
+    // its shows (lib/services/client-visibility.ts; CLIENTS_PLAN.md §9.2).
     "clients.view":             { code: 29, module: "CLIENTS", scopes: COMPANY },
+    // Every one of the company's, those nobody is on among them. It widens
+    // which clients, and gives no other action.
+    "clients.view_all":         { code: 139, module: "CLIENTS", scopes: COMPANY, implies: ["clients.view"] },
     // Split by what it does (LATER_CHANGES_PLAN.md §2, PR 365): adding a
     // client; changing its details and picking its responsible accountant;
     // and deleting or archiving one, deleting an archived one for good and
     // restoring one from the archive, which undoes archiving.
     "clients.create":           { code: 72, module: "CLIENTS", scopes: COMPANY, implies: ["clients.view"] },
     "clients.edit":             { code: 73, module: "CLIENTS", scopes: COMPANY, implies: ["clients.view"] },
-    // Picking who a client's people write to, apart from editing the client (LATER_CHANGES_PLAN.md §7.43).
+    // Picking who's on a client, apart from editing it: its responsible accountant, whom its people
+    // write to (LATER_CHANGES_PLAN.md §7.43), and the others who work on it (CLIENTS_PLAN.md §9.2).
     "clients.pick_accountant":  { code: 120, module: "CLIENTS", scopes: COMPANY, implies: ["clients.view"] },
     "clients.delete":           { code: 74, module: "CLIENTS", scopes: COMPANY, implies: ["clients.view"] },
     // The places tasks happen at (CLIENTS_PLAN.md §2.9): seeing them, adding
@@ -368,11 +375,14 @@ export const PERMISSIONS = {
 
     // --- Settings and audit --------------------------------------------------
     // A company's settings, the tabs the Super Admin shows it
-    // (ATTENDANCE_PLAN.md §5.2, lib/company-settings-access.ts). Reserved:
-    // the audit log is the Super Admin's page.
+    // (ATTENDANCE_PLAN.md §5.2, lib/company-settings-access.ts).
     "settings.view":            { code: 46, module: null, scopes: COMPANY },
     "settings.edit":            { code: 47, module: null, scopes: COMPANY, implies: ["settings.view"], lessWithout: ["salary.view"] },
-    "audit.view":               { code: 48, module: null, scopes: COMPANY, reserved: true },
+    // Their own company's audit log, and nobody else's (ROLES_PLAN.md §3.2,
+    // lib/services/company-audit.service.ts). No role starts with it, the
+    // built-in Admin's included (the owner, 31 December): the Super Admin
+    // ticks it on the roles that should have it, the locked Admin role too.
+    "audit.view":               { code: 48, module: null, scopes: COMPANY, lessWithout: ["salary.view"] },
 
     // --- Attendance (ATTENDANCE_PLAN.md §4.1, §14) ---------------------------
     // view_team: other people's punches and days. Everybody sees their own.
@@ -551,7 +561,9 @@ export type Permission = keyof typeof PERMISSIONS
 // role by what kind of person it's for: what Home shows.
 // 39: tax.manage_server (code 138, TAX_SERVER_PLAN.md), which its migration
 // gives the built-in Admin.
-export const CATALOGUE_VERSION = 39
+// 40: clients.view_all (code 139, CLIENTS_PLAN.md §9.2), which its migration
+// gives the built-in Admin.
+export const CATALOGUE_VERSION = 40
 
 /**
  * Permissions that no longer exist, by name, with the code each had: never
@@ -615,6 +627,15 @@ export function isPersonal(permission: Permission): boolean {
  */
 export function isHomeSection(permission: string): permission is Extract<Permission, `dashboard.${string}`> {
     return permission.startsWith("dashboard.") && isPermission(permission)
+}
+
+/**
+ * Whether the locked built-in Admin role may gain or lose a permission: what
+ * its Home shows, and the company's audit log, which no role starts with and
+ * the Super Admin gives when they choose to (the owner, 31 December).
+ */
+export function changesOnLockedRole(permission: string): permission is Permission {
+    return isHomeSection(permission) || permission === "audit.view"
 }
 
 /** Another area's permissions this one can't work without (see `requires`). */

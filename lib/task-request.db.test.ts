@@ -317,7 +317,7 @@ describe.skipIf(!maintenanceUrl)("task requests in PostgreSQL", () => {
         // Handed in by someone who doesn't add and edit records: the record waits for its document.
         await expect(TaskService.submit(task.id, "report", { user: asker }, {
             renewal: { issued: true, expiryDate: "2030-01-01", files: [] },
-        })).rejects.toThrow("RECORD_RENEWAL_INVALID")
+        })).rejects.toThrow("ACCESS_DENIED")
         await TaskService.submit(task.id, "report", { user: asker }, { renewal: { issued: false } })
         const settled = await prisma.task.findUniqueOrThrow({ where: { id: task.id } })
         expect(settled.renewalSettledAt).not.toBeNull()

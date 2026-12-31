@@ -2,6 +2,7 @@ import type { TranslationKey } from "@/lib/translations"
 import type { Scope } from "@/lib/permissions/catalogue"
 import { namedPermissionKey, scopeLabelKey } from "@/lib/permissions/matrix"
 import { MODULES, MODULE_KEYS, isModuleKey } from "@/lib/modules"
+import { BY_NIZMO, GONE, HIDDEN } from "@/lib/audit-marks"
 
 /**
  * An audit entry's details, as the reader reads them.
@@ -66,7 +67,10 @@ export function describeValue(value: unknown, field: string, { t, locale }: Read
     if (typeof value === "boolean") return t(value ? "audit_value_true" : "audit_value_false")
     if (typeof value === "number") return String(value)
     if (typeof value === "string") {
-        if (value === "[REDACTED]") return t("audit_value_redacted")
+        if (value === HIDDEN) return t("audit_value_redacted")
+        // In a company's own log (lib/company-audit.ts).
+        if (value === BY_NIZMO) return t("audit_by_nizmo")
+        if (value === GONE) return t("audit_value_gone")
         // Separation-of-duties pairs, by their key (lib/permissions/separation.ts).
         if (field === "pairs") return t(`sod_${value}` as TranslationKey) || value
         // The act a rollback undid, by its own name (§7.66).

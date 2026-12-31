@@ -11,7 +11,7 @@ import { Button, Card, Details, Dialog, DueDate, EmptyState, Field, FileChip, Fi
 import { SESSION_EXPIRED_MESSAGE, redirectAfterSessionExpiry } from '@/lib/session-expired'
 import { RECURRENCE_STYLE } from '@/lib/recurrence'
 import { countOf } from '@/lib/plural'
-import { holdsTypedPoints, type RatingPage } from '@/lib/rating'
+import { holdsTypedPoints, shownStatus, type RatingPage } from '@/lib/rating'
 import WorkRating from '@/components/rating/WorkRating'
 import { TASK_NOTE_MAX } from '@/lib/new-task'
 import WorkHandInProgress from '@/components/WorkHandInProgress'
@@ -409,6 +409,8 @@ export default function ObligationDetailClient({ obligation, now, userId, userNa
     }
 
     const recurrence = obligation.recurrence ? RECURRENCE_STYLE[obligation.recurrence] : undefined
+    // As the lists show it, completed without the rating its company asks for.
+    const status = shownStatus(obligation, obligation.company?.obligationRatingOptional)
     const decidedBy = DECIDED.includes(obligation.status) && obligation.lastStatusUpdateBy
         ? t('list_status_by').replace('{name}', decidedByName(obligation.lastStatusUpdateBy, locale))
         : undefined
@@ -451,7 +453,7 @@ export default function ObligationDetailClient({ obligation, now, userId, userNa
                 title={(
                     <span className="ui-title-with-badge">
                         <bdi>{obligation.title}</bdi>
-                        <StatusBadge tone={taskStatusTone(obligation.status)}>{t(`status_${obligation.status.toLowerCase()}` as TranslationKey)}</StatusBadge>
+                        <StatusBadge tone={taskStatusTone(status)}>{t(`status_${status.toLowerCase()}` as TranslationKey)}</StatusBadge>
                     </span>
                 )}
                 subtitle={decidedBy}

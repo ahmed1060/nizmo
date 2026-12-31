@@ -109,6 +109,13 @@ const ADVANCE_MANAGES: Gate[] = [
     { in: "app/api/users/[id]/salary-advances/route.ts", code: 'const manage = session.user.role !== "SUPER_ADMIN" && session.user.id !== userId && can(session.user, "salary_advances.manage", { companyId: person.companyId, userId: person.id })' },
     "{manage && !a.repaid && (",
 ]
+/** The Payroll page's warning of debts over the limit offers Move the next installment where the register's route says so (§7.12). */
+const PAYROLL_MOVES: Gate[] = [
+    { in: "app/api/payroll/[year]/[month]/route.ts", code: 'const mayManageAdvance = (userId: string) => session.user.role !== "SUPER_ADMIN" && session.user.id !== userId && can(session.user, "salary_advances.manage", { companyId: scope.companyId, userId })' },
+    { in: "lib/services/payroll-run.service.ts", code: "move: taking.has(p.userId) && mayManageAdvance(p.userId)" },
+    "{move && <Button size=\"sm\" aria-label={t('salary_advance_move_for')",
+]
+const ONLY_MOVE_DIALOG = notHere("import { MoveDialog } from '@/components/profile/SalaryAdvancesCard'")
 const ADVANCE_DECIDES = feed('const mayDecide = waits && v.role !== "SUPER_ADMIN" && can(v, "salary_advances.approve", { companyId: v.companyId, userId: r.userId })')
 // An expense's Change and Delete, and its Review's decision, offered as the list says (LATER_CHANGES_PLAN.md §7.25, §7.66).
 const CLIENT_EXPENSES = "lib/services/client-expense.service.ts"
@@ -150,6 +157,8 @@ const ASKING_DIALOGS = notHere("import { AskPermission, ReportMissingPunch } fro
 const PUNCH_ACCESS = "lib/attendance/punch-access.ts"
 const CORRECTS_COMPANY = "const correctsCompany = p.companyWide('attendance.correct')"
 const CORRECTS_ROW = "const corrects = (row: { userId: string; teamLeaderId: string | null }) => row.userId !== me && p.canFor('attendance.correct', row.userId, row.teamLeaderId)"
+const APPROVES_LEAVE = "const approvesLeave = (row: { userId: string; teamLeaderId: string | null }) => row.userId !== me && p.canFor('dayoff.approve', row.userId, row.teamLeaderId)"
+const LEAVE_BUTTON = "const leaveButton = (row: Row) => row.leave && approvesLeave(row) ? ("
 const FACE_TAB = ["...(p.companyWide('attendance.approve_face') ? ['face' as const] : []),", "{tab === 'face' && <FaceTab q={q} />}"]
 /**
  * Settings' (PR 395): the tabs the server shows each person, read with See settings, saved with Edit settings; the
@@ -184,7 +193,7 @@ function rateWork(permission: "tasks.rate" | "obligations.rate"): Ask {
     const service = "lib/services/rating.service.ts"
     return whenIn(service, permission,
         { in: service, code: 'const PERMISSION = { TASK: "tasks.rate", OBLIGATION: "obligations.rate" } as const' },
-        { in: service, code: 'const rateNow = waiting || (may && unrated)' })
+        { in: service, code: 'const rateNow = may && (leftUnrated || work.status === "AWAITING_RATING")' })
 }
 const LATE_ASKING = notHere("import { AskPermissionDialog } from '../attendance/RequestsTab'")
 
@@ -719,6 +728,9 @@ const SCREENS: Record<string, Screen> = {
             "POST /api/attendance/decisions": { when: ["attendance.correct"], routeChecks: PUNCH_ACCESS,
                 gates: [CORRECTS_ROW, "const decisionButtons = (row: Row, subject: Subject) => corrects(row) ? (", "const settle = (r: Row) => (corrects(r) ? ("] },
             "DELETE /api/attendance/decisions/[x]": { when: ["attendance.correct"], routeChecks: PUNCH_ACCESS, gates: [CORRECTS_ROW, "const undo = (d: Decided) => (corrects(d) ? ("] },
+            // An absent day turned into leave, or the leave asked for that covers it approved: both correcting them and approving their leave.
+            "POST /api/attendance/absence-leave": { when: ["attendance.correct", "dayoff.approve"], routeChecks: PUNCH_ACCESS, gates: [CORRECTS_ROW, APPROVES_LEAVE, LEAVE_BUTTON] },
+            "PATCH /api/admin/day-off-requests/[x]": when("dayoff.approve", APPROVES_LEAVE, LEAVE_BUTTON),
             // Overtime decided, or approved ahead.
             "POST /api/attendance/overtime": when("attendance.approve_overtime",
                 "const approvesOvertime = (row: Row) => row.userId !== me && p.canFor('attendance.approve_overtime', row.userId, row.teamLeaderId)",
@@ -941,7 +953,11 @@ const SCREENS: Record<string, Screen> = {
         asks: {
             "GET /api/clients": when("clients.view", "const seesClient = can('clients.view')", "(seesClient ? `/api/clients?id="),
             "PUT /api/clients": when("clients.delete", "? can('clients.delete') && <Button variant=\"primary\" icon={ArrowCounterClockwiseIcon}"),
-            "GET /api/clients/accountant": when("clients.pick_accountant", "picks={can('clients.pick_accountant')}", "if (picks && !archived) return <AccountantPicker"),
+            // Who's responsible for it (CLIENTS_PLAN.md §9.2): shown to whoever sees the client, changed by whoever may pick them.
+            "GET /api/clients/staff": when("clients.view", "const seesClient = can('clients.view')", "{client && <ClientTeam"),
+            "POST /api/clients/staff": when("clients.pick_accountant", "picks={can('clients.pick_accountant')}", "const changes = picks && !archived", "{changes && <Button size=\"sm\" icon={UserPlusIcon}"),
+            "DELETE /api/clients/staff": when("clients.pick_accountant", "picks={can('clients.pick_accountant')}", "const changes = picks && !archived", "end={changes && ("),
+            "GET /api/clients/accountant": when("clients.pick_accountant", "picks={can('clients.pick_accountant')}", "if (picks && !archived) return <AccountantPicker", "{changes && <Button size=\"sm\" icon={UserPlusIcon}"),
             "PUT /api/clients/accountant": when("clients.pick_accountant", "picks={can('clients.pick_accountant')}", "if (picks && !archived) return <AccountantPicker"),
             // Who signs in for it (lib/client-people.ts, found since PR 394).
             "GET /api/client-accounts": when("client_accounts.view", "const seesPeople = features.has('TAX_POSITION') && can('client_accounts.view')", "{seesPeople && <ClientPeople"),
@@ -976,6 +992,22 @@ const SCREENS: Record<string, Screen> = {
             "GET /api/companies": superAdmin(LOCATION_COMPANY),
             "POST /api/upload": ANYONE,
             "GET /api/realtime/token": ANYONE,
+        },
+    },
+    // One section of its records, on a page of its own (CLIENTS_PLAN.md §9.1).
+    "clients/[id]/sections/[sectionId]": {
+        opens: ["records.view"],
+        asks: {
+            "GET /api/records/sections": needs("records.view"),
+            "GET /api/records": needs("records.view"),
+            "POST /api/records": when("records.contribute", "adding={!archived && adding && can('records.contribute')}"),
+            "PUT /api/records": when("records.contribute", "const canEdit = can('records.contribute')", "...(canEdit ? [{ key: 'edit'"),
+            "DELETE /api/records": when("records.delete", "const canDelete = can('records.delete')", "...(canDelete ? [{ key: 'delete', label: t('records_delete')"),
+            // A record's form, open only to add or change one; its client is this one, not chosen.
+            "GET /api/records/clients": when("records.contribute", "adding={!archived && adding && can('records.contribute')}", "const clients = useClients(choosing)"),
+            "DELETE /api/records/uploads": when("records.contribute", "adding={!archived && adding && can('records.contribute')}"),
+            "POST /api/records/renewal": when("records.contribute", "const canEdit = can('records.contribute')", "const canComplete = !superAdmin && canEdit"),
+            "POST /api/upload": ANYONE,
         },
     },
     "clients/[id]/statement": {
@@ -1083,6 +1115,12 @@ const SCREENS: Record<string, Screen> = {
             "POST /api/payroll/[x]/[x]/paid": when("payroll.mark_paid", "const canMarkPaid = can('payroll.mark_paid')", ") : canMarkPaid ? ("),
             "POST /api/attendance/discrepancies/[x]/resolve": when("payroll.prepare", "const canPrepare = can('payroll.prepare')", "{canPrepare && <Button size=\"sm\" aria-label={t('attpay_resolve_for')"),
             "POST /api/debts/[x]/waive": when("debts.waive", "const canWaive = can('debts.waive')", "{canWaive && ("),
+            // The warning of debts over the limit (LATER_CHANGES_PLAN.md §7.12): moving an installment from it, where
+            // the register's route says its viewer may manage salary advances, which the service asks again.
+            "POST /api/salary-advances/[x]/move": { when: ["salary_advances.manage"], routeChecks: "lib/services/salary-advance-manage.service.ts", gates: PAYROLL_MOVES },
+            // Only the profile card's dialog that moves one is taken from its file.
+            "GET /api/users/[x]/salary-advances": ONLY_MOVE_DIALOG,
+            "POST /api/salary-advances/[x]/settle": ONLY_MOVE_DIALOG,
         },
     },
 }
@@ -1093,7 +1131,7 @@ const SENDS_ON = "sends you on"
 
 /** Not a permission's screen: the Super Admin's own, one's own, or a notice. */
 const OUTSIDE: Record<string, string> = {
-    "all-users": "the Super Admin's", "audit-logs": "the Super Admin's",
+    "all-users": "the Super Admin's", "audit-logs": "the Super Admin's, and a company's own (lib/company-audit-list.test.ts)",
     "check-ins": "the Super Admin's", "client-messages": "the Super Admin's", "companies": "the Super Admin's",
     "companies/[id]/payments": "the Super Admin's", "companies/[id]/settings": "the Super Admin's",
     "companies/[id]/settings/client-messages/[kind]": "the Super Admin's", "companies/[id]/settings/terminal-guide": "the Super Admin's", "companies/[id]/settings/tax-server-problems": "the Super Admin's", "companies/[id]/settings/tax-server-guide": "the Super Admin's",

@@ -10,6 +10,7 @@ import { useCompany } from '@/context/CompanyContext'
 import { useModules } from '@/lib/useModules'
 import { ActionStarts, useBusyAction } from '@/lib/useBusyAction'
 import { useFadingHighlight } from '@/lib/useFadingHighlight'
+import OvertimePartDialog from '@/components/OvertimePartDialog'
 import { countOf } from '@/lib/plural'
 import { spansDays, workDays } from '@/lib/day-off-range'
 import { DAY_OFF_TYPE_LABEL } from '@/lib/day-off-types'
@@ -161,6 +162,8 @@ export default function RequestsClient({
     const [rejecting, setRejecting] = useState<FeedRow | null>(null)
     // A salary advance, being approved (LATER_CHANGES_PLAN.md §7.5, step 3b, PR 452).
     const [approvingAdvance, setApprovingAdvance] = useState<FeedRow | null>(null)
+    // A day's overtime, being approved in part (ATTENDANCE_PLAN.md §13.1).
+    const [parting, setParting] = useState<FeedRow | null>(null)
     const [withdrawing, setWithdrawing] = useState<FeedRow | null>(null)
     const [revoking, setRevoking] = useState<FeedRow | null>(null)
     // An approved mission, being cancelled (ATTENDANCE_PLAN.md §6.10, PR 285).
@@ -209,14 +212,16 @@ export default function RequestsClient({
 
     // Permission hours and missing punches are approved as they are: there's
     // nothing to choose (§2.3, part 3). A missing punch's is added as a punch.
-    const approveAttendance = (r: FeedRow) => action.run(r.id, async () => {
-        const refused = await decideRequest(r, true, null)
+    // A day's overtime may be approved in part, with a reason or without.
+    const approveAttendance = (r: FeedRow, part?: number, reason: string | null = null) => action.run(r.id, async () => {
+        const refused = await decideRequest(r, true, reason, part)
         if (refused) {
             showToast(t(refused), 'error')
             return
         }
         showToast(t('request_action_success'), 'success')
         setViewing(null)
+        setParting(null)
         refreshed()
     })
 
@@ -295,9 +300,13 @@ export default function RequestsClient({
     // A day's overtime: the day, how much, and when they came and left; once
     // decided, what was approved (§2.3, part 4a).
     const inOut = (r: FeedRow) => r.overtime?.firstIn && r.overtime.lastOut ? `${clockText(r.overtime.firstIn, locale)} – ${clockText(r.overtime.lastOut, locale)}` : null
-    const overtimeAmount = (r: FeedRow) => r.overtime!.approvedMinutes !== null
-        ? t('requests_overtime_approved').replace('{n}', num(r.overtime!.approvedMinutes))
-        : r.overtime!.minutes !== null ? t('requests_overtime_minutes').replace('{n}', num(r.overtime!.minutes)) : null
+    // Approved in part, while the day still has more overtime than was approved.
+    const overtimeRest = (r: FeedRow) => r.status === 'APPROVED' && r.overtime?.approvedMinutes != null && r.overtime.minutes !== null
+        ? Math.max(0, r.overtime.minutes - r.overtime.approvedMinutes) : 0
+    const overtimeAmount = (r: FeedRow) => overtimeRest(r) > 0
+        ? t('requests_overtime_part_approved').replace('{n}', num(r.overtime!.approvedMinutes!)).replace('{total}', num(r.overtime!.minutes!))
+        : r.overtime!.approvedMinutes !== null ? t('requests_overtime_approved').replace('{n}', num(r.overtime!.approvedMinutes))
+            : r.overtime!.minutes !== null ? t('requests_overtime_minutes').replace('{n}', num(r.overtime!.minutes)) : null
     const overtimeWhen = (r: FeedRow) => [permissionDay(r.overtime!.date, locale), overtimeAmount(r), inOut(r)].filter(Boolean).join(sep)
     // A check-in phone: its system when it has a model to be named by, its
     // app's version, the check-ins it holds while it waits, and whether its
@@ -361,6 +370,8 @@ export default function RequestsClient({
         if (r.status === 'REVOKED' && why) return `${t('requests_phone_revoke_reason')}: ${why}`
         // A mission cancelled, and why: it has to be said (PR 285).
         if (r.mission && r.status === 'CANCELLED' && r.mission.cancelReason) return `${t('requests_mission_cancel_reason')}: ${r.mission.cancelReason}`
+        // Why a day's overtime was approved as it was, or the note it was approved ahead with.
+        if (r.overtime?.note && r.status === 'APPROVED') return t('requests_overtime_note').replace('{note}', r.overtime.note)
         return r.status === 'REJECTED' && why ? `${t('rejected_reason_prefix')}: ${why}` : null
     }
     // A request for more time: the days asked for (§7.34, 34b-1).
@@ -377,7 +388,7 @@ export default function RequestsClient({
     }
     const badge = (r: FeedRow) => {
         const s = r.phone?.replaced ? REPLACED : r.mission && r.status === 'CANCELLED' ? MISSION_CANCELLED : STATUS[r.status]
-        return s ? <StatusBadge tone={s.tone}>{t(s.label)}</StatusBadge> : null
+        return s ? <StatusBadge tone={s.tone}>{t(overtimeRest(r) > 0 ? 'requests_overtime_partly' : s.label)}</StatusBadge> : null
     }
     // Its day and time together: a narrow column broke "9:25 pm" from its day.
     // A day's overtime is "asked" on its day, which has no time of its own.
@@ -385,7 +396,8 @@ export default function RequestsClient({
     const asked = (r: FeedRow) => <span className="ui-nowrap">{r.overtime ? permissionDay(r.overtime.date, locale)
         : r.flagged ? `${punchDay(r.flagged.at, locale)}${sep}${punchTime(r.flagged.at, locale)}`
             : <SafeDate date={r.asked} locale={locale} format="short" weekday />}</span>
-    const next = (r: FeedRow) => {
+    // In its details, a day's overtime may be approved in part too; in the list that's in its menu.
+    const next = (r: FeedRow, inDetails = false) => {
         if (r.kind === 'dayOff') return r.mayDecide && <>
             <Button size="sm" icon={CheckIcon} onClick={() => { setViewing(null); setDeciding({ row: r, decision: 'APPROVED' }) }} aria-label={`${t('approve_button')}: ${name(r)}, ${named(locale, r.who)}`}>{t('approve_button')}</Button>
             <Button size="sm" icon={XIcon} onClick={() => { setViewing(null); setDeciding({ row: r, decision: 'REJECTED' }) }} aria-label={`${t('reject_button')}: ${name(r)}, ${named(locale, r.who)}`}>{t('reject_button')}</Button>
@@ -397,6 +409,7 @@ export default function RequestsClient({
         </>
         if (r.kind === 'permission' || r.kind === 'mission' || r.kind === 'missingPunch' || r.kind === 'overtime' || r.kind === 'phone' || r.kind === 'flagged' || r.kind === 'nameChange' || r.kind === 'moreTime') return r.mayDecide && <>
             <Button size="sm" icon={CheckIcon} onClick={() => { void approveAttendance(r) }} disabled={action.running} busy={action.is(r.id)} aria-label={`${t('approve_button')}: ${name(r)}, ${named(locale, r.who)}`}>{t('approve_button')}</Button>
+            {inDetails && mayPart(r) && <Button size="sm" onClick={() => openPart(r)} disabled={action.running}>{t('requests_overtime_part')}</Button>}
             <Button size="sm" icon={XIcon} onClick={() => { setViewing(null); setRejecting(r) }} aria-label={`${t('reject_button')}: ${name(r)}, ${named(locale, r.who)}`}>{t('reject_button')}</Button>
         </>
         const step = r.mayDecide ? NEXT[r.status] : undefined
@@ -407,12 +420,15 @@ export default function RequestsClient({
             </Button>
         )
     }
+    const mayPart = (r: FeedRow) => r.mayDecide && !!r.overtime?.minutes
+    const openPart = (r: FeedRow) => { setViewing(null); setParting(r) }
     const menu = (r: FeedRow) => (
         <RowMenu
             label={t('ui_more_actions_for').replace('{name}', name(r))}
             tooltip={t('ui_more_actions')}
             items={[
                 { key: 'view', icon: EyeIcon, label: t('requests_view_details'), onSelect: () => setViewing(r) },
+                ...(mayPart(r) ? [{ key: 'part', icon: CheckIcon, label: t('requests_overtime_part'), disabled: action.running, onSelect: () => openPart(r) }] : []),
                 ...(r.flagged?.mayViewFace ? [{ key: 'face', icon: UserFocusIcon, label: t('face_flag_see'), onSelect: () => setFaceOf(r) }] : []),
                 ...(r.mayWithdraw ? [{ key: 'withdraw', icon: ArrowUUpLeftIcon, label: r.overtime ? t('requests_overtime_withdraw') : t('req_withdraw'), danger: true, onSelect: () => setWithdrawing(r) }] : []),
                 ...(r.mayRevoke ? [{ key: 'revoke', icon: ProhibitIcon, label: t('requests_phone_revoke'), danger: true, onSelect: () => setRevoking(r) }] : []),
@@ -564,7 +580,7 @@ export default function RequestsClient({
                 title={viewing ? <bdi>{name(viewing)}</bdi> : ''}
                 actions={viewing && <>
                     <Button onClick={() => setViewing(null)}>{t('close')}</Button>
-                    {next(viewing)}
+                    {next(viewing, true)}
                 </>}
             >
                 {viewing && (
@@ -595,6 +611,7 @@ export default function RequestsClient({
                             ...(viewing.overtime ? [
                                 { label: t('date_label'), value: permissionDay(viewing.overtime.date, locale) },
                                 ...(overtimeAmount(viewing) ? [{ label: t('requests_overtime'), value: overtimeAmount(viewing) }] : []),
+                                ...(overtimeRest(viewing) > 0 ? [{ label: t('requests_overtime_rest'), value: t('requests_overtime_rest_unpaid').replace('{n}', countOf(t, locale, overtimeRest(viewing), 'minutes')) }] : []),
                                 ...(inOut(viewing) ? [{ label: t('requests_overtime_in_out'), value: inOut(viewing) }] : []),
                             ] : []),
                             ...(viewing.phone ? [
@@ -646,6 +663,12 @@ export default function RequestsClient({
             >
                 <p>{t('requests_delete_body').replace('{title}', deleting ? name(deleting) : '')}</p>
             </Dialog>
+
+            {parting?.overtime?.minutes && (
+                <OvertimePartDialog key={parting.id} title={t('requests_overtime_part_title')} confirm={t('approve_button')}
+                    person={named(locale, parting.who)} date={permissionDay(parting.overtime.date, locale)} minutes={parting.overtime.minutes} running={action.running}
+                    onClose={() => setParting(null)} onApprove={(part, why) => { void approveAttendance(parting, part, why || null) }} />
+            )}
 
             <ActionStarts.Provider value={arrivals.own}>
                 {deciding && (

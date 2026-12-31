@@ -183,14 +183,25 @@ describe.skipIf(!ADMIN_URL)("what the tax server sends, in Postgres", () => {
         it("tells its people when something changed, never the first time, and once a day at most", async () => {
             await db.query(`INSERT INTO "ClientAccount"(id, "clientId", "companyId", email, name, password, "activatedAt", "updatedAt") VALUES ('p1', 'k1', 'c1', 'p1@x.co', 'Pia', 'p', now(), now());
                 UPDATE "Company" SET "taxUpdateEmails" = true;`)
+            const bell = () => count(`SELECT count(*) FROM "Notification" WHERE type = 'CLIENT_TAX_POSITION' AND "clientAccountId" = 'p1' AND NOT read`)
             await post("clients", one())
             expect(mail.sent).toHaveLength(0)
             await post("clients", one({ runId: "r2" }))
             expect(mail.sent).toHaveLength(0)
+            expect(await bell()).toBe(0)
             await post("clients", one({ runId: "r3" }, { ok: true, items: [CLAIM, { ...CLAIM, claimNumber: "0013" }] }))
             expect(mail.sent.map(m => m.to.address)).toEqual(["p1@x.co"])
+            expect(await bell()).toBe(1)
+            // Read, then changed again the same day: the same line, unread. The request again changes nothing.
+            const read = () => db.query(`UPDATE "Notification" SET read = true`)
+            await read()
             await post("clients", one({ runId: "r4" }, { ok: true, items: [CLAIM] }))
             expect(mail.sent).toHaveLength(1)
+            expect(await bell()).toBe(1)
+            await read()
+            await post("clients", one({ runId: "r4" }, { ok: true, items: [CLAIM] }))
+            expect(await bell()).toBe(0)
+            expect(await count(`SELECT count(*) FROM "Notification" WHERE type = 'CLIENT_TAX_POSITION'`)).toBe(1)
         })
 
         it("changes nothing when the same request comes again, and logs only what changed", async () => {
@@ -773,7 +784,7 @@ describe.skipIf(!ADMIN_URL)("what the tax server sends, in Postgres", () => {
         beforeEach(() => post("clients", one({ taxNumber: "0999", name: "Nile on the portal" })))
 
         it("saves the number on the client, once, and the next run brings its figures", async () => {
-            expect((await runs.clientsToMatch("c1")).map(c => c.id)).toEqual(["k2"])
+            expect((await runs.clientsToMatch(admin, "c1")).map(c => c.id)).toEqual(["k2"])
             await receive.matchClient(admin, "c1", { taxNumber: "999", clientId: "k2" })
             await receive.matchClient(admin, "c1", { taxNumber: "999", clientId: "k2" })
             expect((await db.query(`SELECT "taxNumber", "taxNumberKey" FROM "Client" WHERE id = 'k2'`)).rows).toEqual([{ taxNumber: "0999", taxNumberKey: "999" }])

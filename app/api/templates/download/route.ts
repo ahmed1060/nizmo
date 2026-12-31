@@ -10,6 +10,7 @@ import { NextResponse } from "next/server"
 import { scopesToTeam, teamMemberWhere, and } from "@/lib/team-scope"
 import { locationLabel, numberedLabels } from "@/lib/locations"
 import { can } from "@/lib/permissions/can"
+import { ofSeenClients, seenClients } from "@/lib/services/client-visibility"
 import { clientName } from "@/lib/client-list"
 
 export const GET = withStandardHandler(async (req, session) => {
@@ -58,7 +59,8 @@ export const GET = withStandardHandler(async (req, session) => {
         }),
         // In use only (CLIENTS_PLAN.md §4.3).
         prisma.client.findMany({
-            where: { companyId: targetCompanyId!, archivedAt: null },
+            // The clients they see, as the task form offers them (client-visibility.ts).
+            where: { AND: [{ companyId: targetCompanyId!, archivedAt: null }, seenClients(session.user)] },
             select: { name: true, nameAr: true, locationName: true },
             orderBy: { name: 'asc' }
         }),
@@ -68,7 +70,7 @@ export const GET = withStandardHandler(async (req, session) => {
         // creating tasks alone doesn't let a custom role list them.
         can(session.user as any, "locations.view", { companyId: targetCompanyId })
             ? prisma.location.findMany({
-                where: { companyId: targetCompanyId!, archivedAt: null, latitude: { not: null }, OR: [{ clientId: null }, { client: { archivedAt: null } }] },
+                where: { companyId: targetCompanyId!, archivedAt: null, latitude: { not: null }, OR: [{ clientId: null }, { client: { archivedAt: null, ...ofSeenClients(session.user).client } }] },
                 select: { id: true, name: true, client: { select: { name: true, nameAr: true } } },
                 orderBy: [{ client: { name: 'asc' } }, { isHq: 'desc' }, { name: 'asc' }, { id: 'asc' }],
             })

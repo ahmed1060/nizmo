@@ -10,6 +10,7 @@ import { hasModule, resolveBundles } from "@/lib/features/bundles"
 import { countParam } from "@/lib/plural"
 import { NOTICE_KINDS, type NoticeKind } from "@/lib/tax-notices"
 import { SILENT_AFTER_DAYS } from "@/lib/tax-server/health"
+import { seersOf } from "@/lib/services/client-visibility"
 
 /**
  * What a person has to act on (TAX_SERVER_PLAN.md): the office's tax server
@@ -29,6 +30,10 @@ type Tx = Prisma.TransactionClient
 type Recipients = { userIds: string[]; superAdminIds?: string[] }
 
 const AT_WORK = { status: { in: ["ACTIVE", "OFFLINE"] } } satisfies Prisma.UserWhereInput
+
+/** The company's people at work who may update tax positions and see this client (client-visibility.ts). */
+const keepersOf = async (tx: Tx, client: { id: string; companyId: string }) =>
+    (await tx.user.findMany({ where: { companyId: client.companyId, ...AT_WORK, ...holdersOf("tax.manage"), AND: [seersOf(client.id)] }, select: { id: true } })).map(person => person.id)
 
 /** The company's people at work who hold a permission. */
 const holders = async (tx: Tx, companyId: string, permission: "tax.manage" | "tax.manage_server") =>
@@ -94,18 +99,19 @@ export class TaxServerAlerts {
     // --- a refused password ----------------------------------------------------
 
     /**
-     * To the client's responsible accountant, or whoever may update tax
-     * positions where it has none at work; and to whoever sets the server up,
-     * who can reach it.
+     * To the client's responsible accountant, or whoever sees it and may
+     * update tax positions where it has none at work; and to whoever sets the
+     * server up, who can reach it, of those who see the client.
      */
     static async passwordRefused(tx: Tx, client: { id: string; name: string; companyId: string }) {
         const { responsibleAccountant: accountant, company } = await tx.client.findUniqueOrThrow({
             where: { id: client.id }, select: { responsibleAccountant: { select: { id: true, status: true } }, company: { select: { name: true, taxServerSetupByCompany: true } } },
         })
-        const picked = accountant && !(ENDED_STATUSES as readonly string[]).includes(accountant.status) ? [accountant.id] : await holders(tx, client.companyId, "tax.manage")
+        const picked = accountant && !(ENDED_STATUSES as readonly string[]).includes(accountant.status) ? [accountant.id] : await keepersOf(tx, client)
         const to = await setters(tx, client.companyId, company.taxServerSetupByCompany)
+        const own = "own" in to ? await tx.user.findMany({ where: { id: { in: to.own }, AND: [seersOf(client.id)] }, select: { id: true } }) : []
         const text: NoticeText = { key: "notice_tax_password_refused", params: { client: client.name } }
-        await raise(tx, TAX_PASSWORD_ALERT, clientHref(client.id), text, { userIds: "own" in to ? [...picked, ...to.own] : picked })
+        await raise(tx, TAX_PASSWORD_ALERT, clientHref(client.id), text, { userIds: [...picked, ...own.map(person => person.id)] })
         // They look after many companies: say which.
         if ("platform" in to) await raise(tx, TAX_PASSWORD_ALERT, clientHref(client.id), { key: "notice_tax_password_in_company", params: { company: company.name, notice: text } }, to.platform)
     }
@@ -200,7 +206,7 @@ export class TaxServerAlerts {
      * One notification for a client in a run (TAX_SERVER_PLAN.md §7): how many
      * new letters, alerts and notifications came, and the claim that couldn't
      * be read. To its responsible accountant, while they're at work and may
-     * see tax positions, or else to whoever may update them.
+     * see tax positions, or else to whoever sees the client and may update them.
      *
      * A client too big for one request comes in several: what an earlier one
      * of this run said, `told`, is said again with the rest, in the same
@@ -222,7 +228,7 @@ export class TaxServerAlerts {
         // Unread again, as it says more; what went to a phone isn't sent twice.
         if (before && (await tx.notification.updateMany({ where: { id: { in: before.notices } }, data: { ...row, read: false } })).count) return { runId, news, badClaim, notices: before.notices }
         const accountant = await tx.user.findFirst({ where: { ...AT_WORK, ...holdersOf("tax.view"), accountantFor: { some: { id: client.id } } }, select: { id: true } })
-        const userIds = accountant ? [accountant.id] : await holders(tx, client.companyId, "tax.manage")
+        const userIds = accountant ? [accountant.id] : await keepersOf(tx, client)
         const made = await tx.notification.createManyAndReturn({ data: userIds.map(userId => ({ userId, type: TAX_FROM_RUN, ...row })), select: { id: true } })
         return { runId, news, badClaim, notices: made.map(({ id }) => id) }
     }

@@ -20,10 +20,14 @@ export type ListSort = keyof typeof LIST_SORTS
 /** In progress first, then handed in, then not started, then done with. */
 export const ACTIVE_FIRST = ['IN_PROGRESS', 'PENDING_CONFIRMATION', 'PENDING', 'APPROVED', 'AWAITING_RATING', 'REJECTED', 'COMPLETED']
 
-/** The order the address asks for, or In progress first. */
-export function listSortOf(sortBy?: string | null, sortOrder?: string | null): ListSort {
+/** The orders a view offers: nothing in the archive (UI_PLAN.md §4.9) is in progress to come first. */
+export const sortsIn = (archive: boolean) => (Object.keys(LIST_SORTS) as ListSort[]).filter(key => !archive || key !== 'smart_asc')
+
+/** The order the address asks for, or the first its view offers: In progress first, or in the archive the newest. */
+export function listSortOf(sortBy?: string | null, sortOrder?: string | null, archive = false): ListSort {
     const key = `${sortBy || 'smart'}_${sortOrder || 'asc'}`
-    return key in LIST_SORTS ? key as ListSort : 'smart_asc'
+    if (key in LIST_SORTS && !(archive && key === 'smart_asc')) return key as ListSort
+    return archive ? 'createdAt_desc' : 'smart_asc'
 }
 
 /** A status's place In progress first; one not in the list comes after them all. */

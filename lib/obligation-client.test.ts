@@ -152,13 +152,13 @@ describe("an obligation's client, as the server takes it", () => {
     it("must be there, the obligation's company's and not archived, held while the obligation is written", () => {
         const service = read(SERVICE)
         const create = service.slice(service.indexOf("static async create"), service.indexOf("static async update"))
-        expect(create).toContain("const resolvedClientId = clientId ? await clientFor(clientId, targetCompanyId) : null")
+        expect(create).toContain("const resolvedClientId = clientId ? await clientFor(clientId, targetCompanyId, session.user) : null")
         expect(create).toContain("if (resolvedClientId) await holdClientInUse(tx, resolvedClientId)")
         expect(create).toContain("clientId: resolvedClientId,")
         // The same check as a task's, from one place.
         const tasks = read("lib/services/task.service.ts")
         expect(tasks).toContain('import { clientFor, holdClientInUse } from "./client-in-use"')
-        expect(tasks).toContain("const resolvedClientId = clientId ? await clientFor(clientId, targetCompanyId) : null")
+        expect(tasks).toContain("const resolvedClientId = clientId ? await clientFor(clientId, targetCompanyId, given ? null : session.user) : null")
     })
 
     it("is kept each time a repeating one comes round", () => {
@@ -234,8 +234,8 @@ describe("the list's client filter", () => {
         expect(await list([obligation()], { clients: false })).not.toMatch(/>location_client</)
         const source = read(LIST)
         expect(source).toContain("const clientFilter = usePlaceFilters({ clientId: filters.clientId })")
-        expect(source.indexOf("<ExtraFilterSelects filters={extraFilters} onPick={pickFilter} />")).toBeGreaterThan(source.indexOf("t('all_statuses')"))
-        expect(source).toContain("go({ employeeId: '', status: '', dateFrom: '', dateTo: '', completed: '', due: '', search: '', clientId: '', sortBy: '', sortOrder: '', [TO_DECIDE]: '', ...(whose.length ? { view: '' } : {}) })")
+        expect(source.indexOf("<ExtraFilterSelects filters={extraFilters} onPick={pickFilter} />")).toBeGreaterThan(source.indexOf("{statusFilter}"))
+        expect(source).toContain("go({ employeeId: '', status: '', dateFrom: '', dateTo: '', completed: '', due: '', search: '', clientId: '', sortBy: '', sortOrder: '', ...stay, [TO_DECIDE]: '', ...(whose.length ? { view: '' } : {}) })")
         expect(source).toContain("+ extraFilters.filter(f => f.value).length")
     })
 

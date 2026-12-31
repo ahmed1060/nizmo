@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest"
+import { OBLIGATIONS_AWAITING_RATING, TASKS_AWAITING_RATING } from "./completed-work"
 import { encodeGrants } from "./permissions/grants"
 import { seenAt } from "./permissions/home"
 import { obligationsToApprove, obligationsToDecide, obligationsToRate, tasksToDecide, tasksToRate, tasksToReview } from "./to-decide"
@@ -33,13 +34,13 @@ describe("work handed in", () => {
 })
 
 describe("work to rate", () => {
-    it("never has them on it, and for a team has nobody from outside it", () => {
+    it("is what the lists have as Awaiting rating, never with them on it, and for a team with nobody from outside it", () => {
         const all = { none: { id: "u1" } }
         const team = { ...all, every: { teamLeaderId: "u1" } }
         const someone = [{ assignees: { some: {} } }, { formerAssignees: { some: {} } }]
-        expect(tasksToRate(holding({ "tasks.rate": "COMPANY" }))).toEqual({ status: "AWAITING_RATING", assignees: all, formerAssignees: all, OR: someone })
-        expect(tasksToRate(holding({ "tasks.rate": "TEAM" }))).toEqual({ status: "AWAITING_RATING", assignees: team, formerAssignees: team, OR: someone })
-        expect(obligationsToRate(holding({ "obligations.rate": "TEAM" }))).toEqual({ status: "AWAITING_RATING", assignees: { ...team, some: {} } })
+        expect(tasksToRate(holding({ "tasks.rate": "COMPANY" }))).toEqual({ AND: [TASKS_AWAITING_RATING], assignees: all, formerAssignees: all, OR: someone })
+        expect(tasksToRate(holding({ "tasks.rate": "TEAM" }))).toEqual({ AND: [TASKS_AWAITING_RATING], assignees: team, formerAssignees: team, OR: someone })
+        expect(obligationsToRate(holding({ "obligations.rate": "TEAM" }))).toEqual({ ...OBLIGATIONS_AWAITING_RATING, assignees: { ...team, some: {} } })
         expect(tasksToRate(holding({}))).toBeNull()
     })
 })

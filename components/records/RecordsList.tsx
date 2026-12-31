@@ -11,7 +11,7 @@ import { companyLabel } from '@/lib/company-name'
 import { useToast } from '@/context/ToastContext'
 import { useCompany } from '@/context/CompanyContext'
 import {
-    Button, ButtonLink, ConfirmDialog, DataList, EmptyState, ExpiryBadge, ExpiryDate, Field, FilterBar, ItemTitle, ListCard, Pager, pageInRange, RowMenu, SearchInput, SearchSelect, Select,
+    Button, ButtonLink, ConfirmDialog, DataList, EmptyState, ExpiryBadge, ExpiryDate, Field, FilterBar, Icon, ItemTitle, ListCard, Pager, pageInRange, RowMenu, Rows, SearchInput, SearchSelect, Select,
     StatusBadge, type Column, type MenuItem,
 } from '@/components/ui'
 import { forScope, loadFailed, scopedFetcher, scopedKey } from '@/lib/swr-scoped'
@@ -28,23 +28,26 @@ import { PeriodSelect } from '@/components/filters/PeriodSelect'
 import RecordDialog from './RecordDialog'
 import RecordForm from './RecordForm'
 import RenewalDialog from './RenewalDocument'
-import { CLIENT_PAGE_LIMIT, clientName } from '@/lib/client-list'
+import { SECTION_KIND_ICON } from './SectionKind'
+import { CLIENT_PAGE_LIMIT, clientName, type ClientName } from '@/lib/client-list'
 import { authorName, formatDay, formatMoment, type RecordItem, type SectionItem } from './types'
 
 const LIMIT = 20
-/** One client's page has these two alone: Reminder due and Archived are of every client's. */
+/** One client's records have these two alone: Reminder due and Archived are of every client's. */
 const EXPIRIES = ['soon', 'expired']
 
 /**
  * Records in a list (CLIENTS_PLAN.md §0.2): on the Records page, every
- * client's, with the client named on each; on a client's page, that
- * client's, 5 at a time, with a filter by section. Search, the "Expiring soon" filter,
- * and opening, editing and deleting a record work the same in both.
+ * client's, with the client named on each, or one client's where its page's
+ * View all records opened it, with a filter by section; on a section's page,
+ * that section's (§9.1); on a client's page, its latest 5, a row each, with
+ * no search or filters. Opening, editing and deleting a record work the same
+ * in all of them.
  */
 /** How long until an instant, from now; none once it's passed. */
 const msUntil = (iso: string) => Math.max(0, Date.parse(iso) - Date.now())
 
-export default function RecordsList({ clientId, sections = [], adding = false, onAddingChange, onChanged, openRecordId, linkedCompanyId }: {
+export default function RecordsList({ clientId, sections = [], adding = false, onAddingChange, onChanged, openRecordId, linkedCompanyId, section, recent = false, only }: {
     /** One client's records; none for every client's. */
     clientId?: string
     /** That client's sections, for the filter and the form. */
@@ -59,6 +62,12 @@ export default function RecordsList({ clientId, sections = [], adding = false, o
     openRecordId?: string | null
     /** The company a reminder's link names, until the top bar has it in view. */
     linkedCompanyId?: string | null
+    /** One of that client's sections, on its own page. */
+    section?: SectionItem
+    /** That client's latest alone, on its page. */
+    recent?: boolean
+    /** On the Records page, the one client it's filtered to: its name, once it's known, whether it's archived, and how to list every client's again. */
+    only?: { id: string; name?: ClientName; archived?: boolean; clear: () => void }
 }) {
     const { t, locale } = useLanguage()
     const { showToast } = useToast()
@@ -74,25 +83,28 @@ export default function RecordsList({ clientId, sections = [], adding = false, o
     const { query, setQuery, search, clearSearch } = useAddressSearch(`${own}search`, setPage)
     const [asked, setExpiry] = useAddressState<string>(`${own}expiry`, '', raw => (clientId ? EXPIRIES.includes(raw) : recordsFilter(raw) !== null))
     const expiry: RecordsFilter | '' = recordsFilter(asked) ?? ''
-    // The month a company report's expired records fell in (LATER_CHANGES_PLAN.md §7.73): on every client's, with Expired alone.
     const [askedPeriod, setExpiredIn] = useAddressState<string>('expiredIn', '', isFilterPeriod)
-    const expiredIn = !clientId && expiry === 'expired' ? askedPeriod : ''
     const [sectionId, setSectionId] = useAddressState<string>(`${own}section`, '', raw => sections.some(s => s.id === raw))
     const [viewing, setViewing] = useState<RecordItem | null>(null)
     const [editing, setEditing] = useState<RecordItem | null>(null)
     const [deleting, setDeleting] = useState<RecordItem | null>(null)
 
-    const params = new URLSearchParams({ page: String(page), limit: String(clientId ? CLIENT_PAGE_LIMIT : LIMIT) })
-    if (search) params.set('search', search)
-    if (expiry) params.set('expiry', expiry)
+    const ofClient = clientId ?? only?.id
+    // The month a company report's expired records fell in (LATER_CHANGES_PLAN.md §7.73): on every client's, with Expired alone.
+    const expiredIn = !ofClient && expiry === 'expired' ? askedPeriod : ''
+    const ofSection = section?.id ?? (ofClient ? sectionId : '')
+    const params = new URLSearchParams({ page: String(recent ? 1 : page), limit: String(recent ? CLIENT_PAGE_LIMIT : LIMIT) })
+    if (recent) params.set('recent', '1')
+    if (search && !recent) params.set('search', search)
+    if (expiry && !recent) params.set('expiry', expiry)
     if (expiredIn) params.set('expiredIn', expiredIn)
-    if (clientId) params.set('clientId', clientId)
-    if (clientId && sectionId) params.set('sectionId', sectionId)
-    if (!clientId && companyId) params.set('companyId', companyId)
+    if (ofClient) params.set('clientId', ofClient)
+    if (ofSection && !recent) params.set('sectionId', ofSection)
+    if (!ofClient && companyId) params.set('companyId', companyId)
     const listUrl = `/api/records?${params}`
-    // On a client's page the client decides the company; on the Records page,
-    // a Super Admin's chosen one does, and another's rows mustn't linger.
-    const scope = clientId ?? companyId
+    // Of one client, the client decides the company; of every client, a Super
+    // Admin's chosen one does, and another's rows mustn't linger.
+    const scope = ofClient ?? companyId
     const { data: scoped, error, isLoading, isValidating, mutate } = useSWR(scopedKey(listUrl, scope), scopedFetcher, { keepPreviousData: true })
     const result = forScope(scoped, scope)
     const failed = loadFailed(scoped, error, listUrl)
@@ -109,7 +121,8 @@ export default function RecordsList({ clientId, sections = [], adding = false, o
         return () => clearTimeout(timer)
     }, [dayEndsAt, mutate])
 
-    useCompanyChange(companyId, () => setPage(1))
+    // The Records page lets go of the client it's filtered to, and its section goes with it.
+    useCompanyChange(companyId, () => { setPage(1); if (!clientId) setSectionId('') })
     // A record open in a dialog is the last company's once a Super Admin
     // picks another: closed, so it can't be edited or deleted unseen.
     useAdjustOnChange([scope], () => { setViewing(null); setEditing(null); setDeleting(null) })
@@ -129,8 +142,8 @@ export default function RecordsList({ clientId, sections = [], adding = false, o
             .catch(() => { /* the list is still there to find it in */ })
     }, [openRecordId, clientId])
 
-    const filtersOn = (expiry ? 1 : 0) + (expiredIn ? 1 : 0) + (sectionId ? 1 : 0)
-    const resetFilters = () => { clearSearch(); setExpiry(''); setExpiredIn(''); setSectionId(''); setPage(1) }
+    const filtersOn = (expiry ? 1 : 0) + (expiredIn ? 1 : 0) + (sectionId ? 1 : 0) + (only ? 1 : 0)
+    const resetFilters = () => { clearSearch(); setExpiry(''); setExpiredIn(''); setSectionId(''); only?.clear(); setPage(1) }
     const changed = () => { void mutate(); onChanged?.() }
 
     const canEdit = can('records.contribute')
@@ -223,10 +236,11 @@ export default function RecordsList({ clientId, sections = [], adding = false, o
     const added = (r: RecordItem) => <div className="ui-nowrap"><ItemTitle title={authorName(r.createdBy, r.createdBySuperAdmin, t, locale)} detail={formatMoment(r.createdAt, locale)} /></div>
 
     const columns: Column<RecordItem>[] = [
-        { key: 'record', header: t('records_col_record'), cell: r => <ItemTitle title={title(r)} detail={<bdi>{r.section.title}</bdi>} detailIcon={FolderIcon} /> },
+        { key: 'record', header: t('records_col_record'), cell: r => section ? <ItemTitle title={title(r)} /> : <ItemTitle title={title(r)} detail={<bdi>{r.section.title}</bdi>} detailIcon={FolderIcon} /> },
         ...(showClient ? [{ key: 'client', header: t('records_col_client'), cell: client }] : []),
         { key: 'expires', header: t('records_col_expires'), cell: expires },
-        { key: 'files', header: t('records_col_files'), cell: files },
+        // Text records have none (§9.1).
+        ...(section?.kind === 'TEXT' ? [] : [{ key: 'files', header: t('records_col_files'), cell: files }]),
         { key: 'added', header: t('records_col_added'), cell: added },
         { key: 'actions', header: t('actions_label'), hideHeader: true, align: 'end' as const, cell: actions },
     ]
@@ -243,7 +257,7 @@ export default function RecordsList({ clientId, sections = [], adding = false, o
 
     const empty = failed
         ? <EmptyState icon={WarningCircleIcon} title={t('records_load_failed')} action={<Button busy={isValidating} onClick={() => { void mutate() }}>{t('try_again')}</Button>} />
-        : filtersOn > 0 || search
+        : !recent && (filtersOn > 0 || search)
             ? <EmptyState icon={ArticleIcon} title={t('records_none_found')} action={<Button variant="quiet" onClick={resetFilters}>{t('ui_reset_filters')}</Button>} />
             : <EmptyState
                 icon={ArticleIcon}
@@ -251,14 +265,42 @@ export default function RecordsList({ clientId, sections = [], adding = false, o
                 action={canEdit && onAddingChange ? <Button variant="primary" onClick={() => onAddingChange(true)}>{t('records_add')}</Button> : undefined}
             />
 
+    // A client's latest: which record, its section, and when it expires, with where its renewal stands (§9.1).
+    const latest = records.length === 0
+        ? <div className="ui-panel">{empty}</div>
+        : (
+            <Rows label={t('records_latest')}>
+                {records.map(r => (
+                    <li key={r.id}>
+                        <div className="ui-row">
+                            <span className="ui-row-main">
+                                <span className="ui-item-title">{title(r)}</span>
+                                <span className="ui-item-detail"><Icon icon={SECTION_KIND_ICON[r.section.kind]} size={16} directional={r.section.kind === 'TEXT'} /><bdi>{r.section.title}</bdi></span>
+                            </span>
+                            <span className="ui-row-end">
+                                <span className="ui-item-detail">{r.expiryDate ? formatDay(r.expiryDate, locale) : t('records_no_expiry')}</span>
+                                {renewalBadge(r) ?? <ExpiryBadge state={r.expiry} />}
+                            </span>
+                        </div>
+                    </li>
+                ))}
+            </Rows>
+        )
+
     return (
         <>
-            <FilterBar
+            {!recent && <FilterBar
                 search={<Field label={t('records_search')} hideLabel>{p => <SearchInput {...p} autoComplete="off" placeholder={t('records_search')} value={query} onChange={e => setQuery(e.target.value)} />}</Field>}
                 activeCount={filtersOn}
                 onReset={filtersOn > 0 || query ? resetFilters : undefined}
             >
-                {clientId && sections.length > 0 && (
+                {only && (
+                    <Field label={t('records_col_client')} hideLabel>{p => (
+                        <Select {...p} icon={BuildingsIcon} value={only.id} onChange={e => { if (!e.target.value) { setSectionId(''); only.clear(); setPage(1) } }}
+                            options={[{ value: '', label: t('filter_all_clients') }, { value: only.id, label: only.name ? clientName(only.name, locale) : t('records_col_client') }]} />
+                    )}</Field>
+                )}
+                {!section && ofClient && sections.length > 0 && (
                     <Field label={t('records_section')} hideLabel>{p => (
                         <SearchSelect {...p} icon={FolderIcon} value={sectionId} onValueChange={v => { setSectionId(v); setPage(1) }}
                             options={[{ value: '', label: t('records_all_sections') }, ...sections.map(s => ({ value: s.id, label: s.title }))]} />
@@ -269,11 +311,11 @@ export default function RecordsList({ clientId, sections = [], adding = false, o
                 )}</Field>
                 {/* Here only while a link put it on, to say so and be cleared. */}
                 {expiredIn && <PeriodSelect about={t('records_expired_when')} value={expiredIn} onChange={period => { setExpiredIn(period); setPage(1) }} />}
-            </FilterBar>
+            </FilterBar>}
 
             {isLoading && !result && !failed
                 ? <div className="ui-panel" role="status"><EmptyState icon={HourglassIcon} title={t('records_loading')} /></div>
-                : (
+                : recent ? latest : (
                     <DataList
                         caption={t('records')}
                         columns={columns}
@@ -284,7 +326,7 @@ export default function RecordsList({ clientId, sections = [], adding = false, o
                                 title={title(r)}
                                 status={renewalBadge(r) ?? <ExpiryBadge state={r.expiry} />}
                                 details={[
-                                    { icon: FolderIcon, text: <bdi>{r.section.title}</bdi> },
+                                    ...(section ? [] : [{ icon: FolderIcon, text: <bdi>{r.section.title}</bdi> }]),
                                     ...(showClient ? [{ icon: BuildingsIcon, text: <Link href={`/dashboard/clients/${r.client.id}`} prefetch={false} className="ui-item-link"><bdi>{clientName(r.client, locale)}</bdi></Link> }] : []),
                                     // Its company, in a Super Admin's view of every company's, as in the table:
                                     // two may have clients of the same name (Codex on #82).
@@ -307,8 +349,8 @@ export default function RecordsList({ clientId, sections = [], adding = false, o
                 onEdit={canEdit && viewing ? () => { setEditing(viewing); setViewing(null) } : undefined}
                 onDelete={canDelete && viewing ? () => setDeleting(viewing) : undefined}
             />
-            {/* To this client, or on the Records page to the one chosen in the form. */}
-            <RecordForm open={adding} onClose={() => onAddingChange?.(false)} clientId={clientId} sections={clientId ? sections : undefined} onSaved={changed} />
+            {/* To this client, or on the Records page to the one it's filtered to, or the one chosen in the form: an archived one takes nothing new (§4.3). */}
+            <RecordForm open={adding} onClose={() => onAddingChange?.(false)} clientId={only?.archived ? undefined : ofClient} sections={clientId ? sections : undefined} sectionId={section?.id} onSaved={changed} />
             <RecordForm
                 open={!!editing}
                 onClose={() => setEditing(null)}

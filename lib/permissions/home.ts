@@ -1,4 +1,4 @@
-import { PERMISSIONS, isHomeSection, type Permission, type Scope } from "./catalogue"
+import { PERMISSIONS, changesOnLockedRole, isHomeSection, type Permission, type Scope } from "./catalogue"
 import { grantFor, type Actor } from "./can"
 import { decodeGrants, encodeGrants, type Grants } from "./grants"
 import { WIDTH } from "./grant-rules"
@@ -87,7 +87,13 @@ export const NEW_ROLE_HOME: Grants = Object.fromEntries(
 /** Whether a role's Home would show any section at all. */
 export const showsHome = (grants: Grants): boolean => HOME_SECTIONS.some(s => grants[s])
 
-/** One set of grants with another's Home: how the locked Admin role changes (role.service.ts). */
+/** One set of grants with what may change on the locked Admin role taken from another (role.service.ts). */
+export function withLockedChanges(grants: Grants, wanted: Grants): Grants {
+    const of = (from: Grants, changes: boolean) => Object.entries(from).filter(([p]) => changesOnLockedRole(p) === changes)
+    return Object.fromEntries([...of(grants, false), ...of(wanted, true)]) as Grants
+}
+
+/** One set of grants with another's Home. */
 export function withHomeOf(grants: Grants, home: Grants): Grants {
     const of = (from: Grants, wanted: boolean) => Object.entries(from).filter(([p]) => isHomeSection(p) === wanted)
     return Object.fromEntries([...of(grants, false), ...of(home, true)]) as Grants

@@ -11,9 +11,11 @@ import {
     TotalTiles, taskStatusTone,
 } from "@/components/ui"
 import { countOf } from "@/lib/plural"
+import { countsAsShown, TASKS_LEFT_UNRATED } from "@/lib/completed-work"
 import { usedDayOffCredit } from "@/lib/day-off-credit"
 import { carriedInto } from "@/lib/services/day-off-carry.service"
 import { DUE_WEEK, DUE_WEEK_OR_LATE } from "@/lib/due-week"
+import { WITH_ARCHIVE } from "@/lib/work-archive"
 import { obligationsListHref, tasksListHref } from "@/lib/work-lists"
 import { DayOffCreditDonut } from "@/components/DayOffCreditDonut"
 import { cookies, headers } from "next/headers"
@@ -455,12 +457,12 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
                 <TotalTiles items={[
                     { label: t('total_companies'), value: num(totalCompanies), href: '/dashboard/companies?show=all' },
                     { label: t('total_users'), value: num(totalUsers), href: '/dashboard/all-users' },
-                    { label: t('total_tasks'), value: num(totalTasks), href: '/dashboard/tasks' },
+                    { label: t('total_tasks'), value: num(totalTasks), href: `/dashboard/tasks?archive=${WITH_ARCHIVE}` },
                     { label: t('clients'), value: num(totalClients), href: '/dashboard/clients' },
                 ]} />
 
                 <Section title={t('global_task_status')}>
-                    {byStatus(taskStats as any, t('global_task_status'))}
+                    {byStatus(taskStats, t('global_task_status'))}
                 </Section>
             </Page>
         )
@@ -520,7 +522,11 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
         overdueWorkOf(recordCompanyId, zone),
         byTheirDay(zone),
         topPerformers(recordCompanyId),
-        tasks && shows.status ? prisma.task.groupBy({ where: counted, by: ['status'], _count: true }) : [],
+        // By the status each task shows, as the list each part opens has it (UI_PLAN.md §4.9).
+        tasks && shows.status ? Promise.all([
+            prisma.task.groupBy({ where: counted, by: ['status'], _count: true }),
+            prisma.task.count({ where: { AND: [counted, TASKS_LEFT_UNRATED] } }),
+        ]).then(([counts, leftUnrated]) => countsAsShown(counts, leftUnrated)) : [],
         leave && shows.leave ? leaveOf() : null,
         // Bonuses and deductions this month, as far as Salary view reaches.
         teamPay ? prisma.salaryRecord.aggregate({
@@ -545,7 +551,7 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
     const reports = getsReports && (tasks || has('OBLIGATIONS') || (has('RECORDS') && can(viewer, 'records.view')) || decidesAnything(viewer, recordCompanyId))
     const newReports = reports ? await CompanyReportService.unopened(viewer.companyId as string, userId) : []
     const statusTitle = ownStatus ? t('task_distribution') : t('home_task_status')
-    const donut = tasks && shows.status ? <Section title={statusTitle}>{byStatus(taskStats as any, statusTitle, { teamOnly: teamStatus, mine: ownStatus })}</Section> : null
+    const donut = tasks && shows.status ? <Section title={statusTitle}>{byStatus(taskStats, statusTitle, { teamOnly: teamStatus, mine: ownStatus })}</Section> : null
     // One order for everyone (the owner, 24 December), what a role's Home
     // doesn't have closing up: one's own punch, what needs a decision and what's late,
     // one's own week, then performance, leave and ratings, and the money last.

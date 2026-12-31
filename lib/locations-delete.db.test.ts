@@ -3,6 +3,7 @@ import { readFileSync, readdirSync } from "node:fs"
 import { Client } from "pg"
 import { withGrants } from "@/lib/permissions/test-actors"
 import { encodeGrants } from "@/lib/permissions/grants"
+import { EVERYONE_ON_CLIENTS } from "@/lib/permissions/on-clients.harness"
 
 /**
  * Deleting a location no task has used (LATER_CHANGES_PLAN.md §7.21;
@@ -93,6 +94,7 @@ describe.skipIf(!ADMIN_URL)("deleting a location, in Postgres", () => {
         }
         await db.query(PLACES)
         await db.query(`INSERT INTO "SuperAdmin"(id, email, password, "firstName", "lastName", username, "isProtected", "updatedAt") VALUES ('sa1', 'sa@x', 'p', 'Sam', 'Admin', 'sa1', true, now())`)
+        await db.query(EVERYONE_ON_CLIENTS)
         process.env.POSTGRES_PRISMA_URL = url.toString()
         Locations = (await import("@/lib/services/location.service")).LocationService
         Tasks = (await import("@/lib/services/task.service")).TaskService

@@ -4,7 +4,7 @@ import { useId, useState } from 'react'
 import { CaretDownIcon } from '@phosphor-icons/react/ssr'
 import { useLanguage } from '@/context/LanguageContext'
 import { Button, ConfirmDialog, Icon, Select, StatusBadge } from '@/components/ui'
-import { PERMISSIONS, isBuiltInOnly, isHomeSection, type Permission, type Scope } from '@/lib/permissions/catalogue'
+import { PERMISSIONS, changesOnLockedRole, isBuiltInOnly, isHomeSection, type Permission, type Scope } from '@/lib/permissions/catalogue'
 import type { Grants } from '@/lib/permissions/grants'
 import { homeLimit, widestOpen } from '@/lib/permissions/home'
 import { hasModule, deserializeAccess, type SerializedAccess } from '@/lib/features/bundles'
@@ -35,8 +35,8 @@ import {
  *
  * What Home shows (LATER_CHANGES_PLAN.md §7.74) shows no more than the role's
  * other permissions let it see, so a scope that needs one of those is greyed,
- * saying which, with a button that adds it. With `homeOnly`, the locked Admin
- * role's, its sections are all that can change.
+ * saying which, with a button that adds it. With `lockedRole`, the built-in
+ * Admin role's, its sections and the company's audit log are all that can change.
  *
  * On the building blocks (UI_PLAN.md §5 step 5, company settings part 4c):
  * each group a row that opens, as a person's pay on Payroll does, and what a
@@ -46,14 +46,14 @@ type Props = {
     grants: Grants
     onChange: (next: Grants) => void
     disabled?: boolean
-    /** Only what Home shows can change, and the rest stays as it is: the built-in Admin role. */
-    homeOnly?: boolean
+    /** The built-in Admin role: only what may change on it can (changesOnLockedRole), and the rest stays as it is. */
+    lockedRole?: boolean
     /** The company's package; omitted for a template, which belongs to no company. */
     access?: SerializedAccess | null
     template?: Grants | null
 }
 
-export default function PermissionMatrix({ grants, onChange, disabled: allDisabled = false, homeOnly = false, access, template }: Props) {
+export default function PermissionMatrix({ grants, onChange, disabled: allDisabled = false, lockedRole = false, access, template }: Props) {
     const { t, locale } = useLanguage()
     const id = useId()
     const [open, setOpen] = useState<Record<string, boolean>>({})
@@ -107,7 +107,7 @@ export default function PermissionMatrix({ grants, onChange, disabled: allDisabl
                             <ul id={listId} className="ui-perm-rows" aria-label={name} hidden={!isOpen}>
                                 {visible.map(p => {
                                     const def = PERMISSIONS[p]
-                                    const disabled = allDisabled || (homeOnly && !isHomeSection(p))
+                                    const disabled = allDisabled || (lockedRole && !changesOnLockedRole(p))
                                     // A section of Home's scopes its other permissions don't reach yet.
                                     const limit = isHomeSection(p) ? homeLimit(grants, p) : null
                                     const noneOpen = !!limit && limit.closed.length === def.scopes.length
@@ -130,6 +130,8 @@ export default function PermissionMatrix({ grants, onChange, disabled: allDisabl
                                             : t(limit.held ? 'roles_home_closed_company' : 'roles_home_closed')
                                                 .replace('{scopes}', new Intl.ListFormat(locale === 'ar' ? 'ar' : 'en', { type: 'conjunction' }).format(limit.closed.map(s => t(scopeLabelKey(s)))))
                                                 .replace('{name}', label(limit.needs))] : []),
+                                        // Which clients: their own, or every one of the company's (CLIENTS_PLAN.md §9.2).
+                                        ...(p === 'clients.view' ? [t('roles_clients_view_hint')] : p === 'clients.view_all' ? [t('roles_clients_view_all_hint')] : []),
                                         ...(p === 'dashboard.top_performers' && limit ? [t('roles_home_top_everyone')] : []),
                                         ...(addedBy?.length ? [t(addedBy.length === 1 ? 'roles_added_because_one' : 'roles_added_because_many').replace('{names}', names(addedBy))] : []),
                                         ...(neededOnly?.length ? [t('roles_needed_by').replace('{name}', names(neededOnly))] : []),
@@ -168,7 +170,7 @@ export default function PermissionMatrix({ grants, onChange, disabled: allDisabl
                                                     </Button>
                                                 ))}
                                                 {/* The permission a wider scope needs, added at the narrowest that opens one. Never on the locked role. */}
-                                                {limit && !limit.held && (scope || noneOpen) && !homeOnly && (
+                                                {limit && !limit.held && (scope || noneOpen) && !lockedRole && (
                                                     <Button size="sm" disabled={disabled} onClick={() => { if (isHomeSection(p)) onChange(withReach(grants, p)) }}>
                                                         {t('roles_add_needed').replace('{name}', label(limit.needs))}
                                                     </Button>

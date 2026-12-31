@@ -111,6 +111,10 @@ describe.skipIf(!ADMIN_URL)("the update email, in Postgres", () => {
     const emailedOn = async (clientId: string) => (await db.query(`SELECT to_char("emailedOn", 'YYYY-MM-DD') AS day FROM "ClientTaxPosition" WHERE "clientId" = $1`, [clientId])).rows[0]?.day ?? null
     const uploads = async (clientId: string) => (await db.query(`SELECT uploads FROM "ClientTaxPosition" WHERE "clientId" = $1`, [clientId])).rows[0]?.uploads ?? 0
     const logged = async (clientId: string) => (await db.query(`SELECT action, "entityType", details, "userId", "superAdminId" FROM "AuditLog" WHERE "entityId" = $1 ORDER BY "createdAt", action`, [clientId])).rows
+    // What each of the client's people has in their bell, the newest first.
+    const bell = async (clientId: string) => (await db.query(`SELECT n."clientAccountId" AS person, n.message, n.read, n."relatedId" FROM "Notification" n JOIN "ClientAccount" a ON a.id = n."clientAccountId"
+        WHERE a."clientId" = $1 AND n.type = 'CLIENT_TAX_POSITION' ORDER BY n."createdAt" DESC, 1`, [clientId])).rows
+    const line = (person: string, read = false) => ({ person, message: "The tax position was updated.", read, relatedId: null })
     const to = () => outbox.sent.map(message => message.to.address).sort()
 
     beforeAll(async () => {
@@ -154,6 +158,8 @@ describe.skipIf(!ADMIN_URL)("the update email, in Postgres", () => {
         expect(outbox.sent).toHaveLength(0)
         expect(await emailedOn("theirs")).toBeNull()
         expect((await logged("theirs"))[0].details).not.toHaveProperty("emailed")
+        // The switch is the email's: their bell says it all the same.
+        expect(await bell("theirs")).toEqual([line("tarek")])
     })
 
     it("sends nothing where the company's package hasn't the client portal, the switch on or not", async () => {
@@ -186,20 +192,33 @@ describe.skipIf(!ADMIN_URL)("the update email, in Postgres", () => {
         const [entry] = await logged("noor")
         expect(entry).toMatchObject({ action: "UPDATE_TAX_POSITION", userId: "a1", superAdminId: null })
         expect(entry.details).toMatchObject({ name: "Al Noor Trading", claims: 1, emailed: 2 })
+        expect(await bell("noor")).toEqual([line("mona"), line("omar")])
     })
 
     it("sends none for a second upload the same day, and says so", async () => {
+        await db.query(`UPDATE "Notification" SET read = true, "pushedAt" = now() WHERE "clientAccountId" = 'mona'`)
         const saved = await tax.saveTaxFile(admin, upload("noor", 1, { claims: [] }), LATER_TODAY, ORIGIN)
         expect(saved.email).toEqual({ state: "today" })
         expect(outbox.sent).toHaveLength(0)
         expect(await uploads("noor")).toBe(2)
         expect((await logged("noor"))[1].details).not.toHaveProperty("emailed")
+        // The day's one line, unread again as the claims changed, and not sent to a phone twice.
+        expect(await bell("noor")).toEqual([line("mona"), line("omar")])
+        expect((await db.query(`SELECT count(DISTINCT "createdAt")::int AS times, count("pushedAt")::int AS pushed FROM "Notification" WHERE "clientAccountId" IN ('mona', 'omar')`)).rows).toEqual([{ times: 1, pushed: 1 }])
+        const { previewClientNotifications } = await import("@/lib/services/client-notifications.service")
+        expect(await previewClientNotifications({ clientId: "noor", companyId: "c1" } as any)).toHaveLength(1)
     })
 
     it("sends again on the next day where the company is, though it's still the same day in UTC", async () => {
         const saved = await tax.saveTaxFile(admin, upload("noor", 2, { asOf: "2026-11-18" }), TOMORROW_THERE, ORIGIN)
         expect(saved.email).toEqual({ state: "sent", sent: 2, failed: 0 })
         expect(await emailedOn("noor")).toBe("2026-11-18")
+        expect(await bell("noor")).toHaveLength(4)
+
+        // The same file once more: nothing changed, so what they've read stays read.
+        await db.query(`UPDATE "Notification" SET read = true WHERE "clientAccountId" IN ('mona', 'omar')`)
+        await tax.saveTaxFile(admin, upload("noor", 3, { asOf: "2026-11-18" }), TOMORROW_THERE, ORIGIN)
+        expect((await bell("noor")).map(row => row.read)).toEqual([true, true, true, true])
     })
 
     it("uploaded by a Super Admin, has no reply address", async () => {
@@ -215,11 +234,14 @@ describe.skipIf(!ADMIN_URL)("the update email, in Postgres", () => {
         expect(first.email).toEqual({ state: "nobody" })
         expect(outbox.sent).toHaveLength(0)
         expect(await emailedOn("quiet")).toBeNull()
+        expect(await bell("quiet")).toEqual([])
 
         await db.query(`UPDATE "ClientAccount" SET password = 'h', "activatedAt" = now() WHERE id = 'qadri'`)
         const second = await tax.saveTaxFile(admin, upload("quiet", 1), LATER_TODAY, ORIGIN)
         expect(second.email).toEqual({ state: "sent", sent: 1, failed: 0 })
         expect(to()).toEqual(["qadri@client.co"])
+        // The first line of the day is theirs, though the claims are the same.
+        expect(await bell("quiet")).toEqual([line("qadri")])
     })
 
     it("sends each email once the upload is saved, never before", async () => {
@@ -277,5 +299,7 @@ describe.skipIf(!ADMIN_URL)("the update email, in Postgres", () => {
         await expect(tax.saveTaxFile(admin, upload("shaky", 0), LATER_TODAY, ORIGIN)).rejects.toThrow("TAX_CLAIMS_CHANGED")
         await expect(tax.saveTaxFile(admin, upload("theirs", 1), LATER_TODAY, ORIGIN)).rejects.toThrow("CLIENT_NOT_FOUND")
         expect(outbox.sent).toHaveLength(0)
+        expect(await bell("shaky")).toHaveLength(2)
+        expect(await bell("theirs")).toHaveLength(1)
     })
 })

@@ -40,7 +40,7 @@ describe("a link to the tasks a dashboard number counts", () => {
         expect(readFileSync("lib/services/overdue.service.ts", "utf8")).toContain('tasksListHref({ ...filters, teamOnly: scope === "TEAM", mine: mine ? viewer : null })')
         expect(decisions).not.toMatch(/href: ['"`]\/dashboard\/tasks[?'"`]/)
         // Bar the Super Admin's count of every company's.
-        expect(dashboard).toContain("{ label: t('total_tasks'), value: num(totalTasks), href: '/dashboard/tasks' }")
+        expect(dashboard).toContain("{ label: t('total_tasks'), value: num(totalTasks), href: `/dashboard/tasks?archive=${WITH_ARCHIVE}` }")
         expect(dashboard.match(/href: ['`]\/dashboard\/tasks[?'`]/g)).toHaveLength(1)
         expect(dashboard).toContain("{ teamOnly: teamStatus, mine: ownStatus }")
     })

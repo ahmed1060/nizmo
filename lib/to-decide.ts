@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client"
+import { OBLIGATIONS_AWAITING_RATING, TASKS_AWAITING_RATING } from "@/lib/completed-work"
 import { grantFor, type Actor } from "@/lib/permissions/can"
 import { and, assignedToReportsWhere, assignedToTeamWhere } from "@/lib/team-scope"
 
@@ -42,7 +43,7 @@ export function obligationsToApprove(viewer: Decider, self: Decider = viewer): P
     return where
 }
 
-/** Work awaiting its rating by them: never theirs, and for a team, only where everyone on it is on the team (mayRate, lib/rating.ts). */
+/** Whoever's on work awaiting its rating (lib/completed-work.ts) by them: never theirs, and for a team, only where everyone on it is on the team (mayRate, lib/rating.ts). */
 function toRate(viewer: Decider, permission: "tasks.rate" | "obligations.rate") {
     const scope = grantFor(viewer, permission)
     if (!scope) return null
@@ -53,12 +54,12 @@ function toRate(viewer: Decider, permission: "tasks.rate" | "obligations.rate") 
 export function tasksToRate(viewer: Decider): Prisma.TaskWhereInput | null {
     const rate = toRate(viewer, "tasks.rate")
     // Nobody on it is nobody to rate.
-    return rate && { status: "AWAITING_RATING", assignees: rate, formerAssignees: rate, OR: [{ assignees: { some: {} } }, { formerAssignees: { some: {} } }] }
+    return rate && { AND: [TASKS_AWAITING_RATING], assignees: rate, formerAssignees: rate, OR: [{ assignees: { some: {} } }, { formerAssignees: { some: {} } }] }
 }
 
 export function obligationsToRate(viewer: Decider): Prisma.ObligationWhereInput | null {
     const rate = toRate(viewer, "obligations.rate")
-    return rate && { status: "AWAITING_RATING", assignees: { ...rate, some: {} } }
+    return rate && { ...OBLIGATIONS_AWAITING_RATING, assignees: { ...rate, some: {} } }
 }
 
 /** The lists' filter: what waits for their review and for their rating; nothing, for someone who decides neither. */

@@ -75,6 +75,19 @@ describe("the role editor", () => {
         expect(html).toContain(`>${en.save}</button>`)
     })
 
+    it("gives the built-in Admin the audit log, or takes it back, when the Super Admin chooses to", async () => {
+        const box = (html: string) => html.match(/<input[^>]*name="perm-audit.view"[^>]*>/)![0]
+        const admin = (...held: string[]) => editor({ role: role({ name: "Admin", baseRole: "ADMIN", builtIn: "ADMIN", locked: true, holders: 1, grants: [...held, "salary.view"].map(permission => ({ permission, scope: "COMPANY" })) }) })
+        const without = box(await admin()), held = box(await admin("audit.view"))
+        expect(without).not.toContain('checked=""')
+        expect(held).toContain('checked=""')
+        for (const one of [without, held]) expect(one).not.toContain('disabled=""')
+        // A new role doesn't start with it either.
+        expect(box(await editor({}))).not.toContain('checked=""')
+        // On a role that doesn't see salaries, it says what's missing.
+        expect(await editor({ role: role({ grants: [{ permission: "audit.view", scope: "COMPANY" }] }) })).toContain(esc(en.roles_less_audit_view_salary_view))
+    })
+
     it("starts a new role with the sections of Home about oneself, and says so when a role has none", async () => {
         const html = await editor({})
         const box = (permission: string) => html.match(new RegExp(`<input[^>]*name="perm-${permission}"[^>]*>`))![0]
