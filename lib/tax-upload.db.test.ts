@@ -3,6 +3,7 @@ import { readFileSync, readdirSync } from "node:fs"
 import { Client } from "pg"
 import { withGrants } from "@/lib/permissions/test-actors"
 import type { ClaimDraft } from "@/lib/tax-file"
+import { EVERYONE_ON_CLIENTS } from "@/lib/permissions/on-clients.harness"
 
 /**
  * Saving the tax portal's file (CLIENT_PORTAL_PLAN.md §4.1, §15; PR 315),
@@ -106,6 +107,7 @@ describe.skipIf(!ADMIN_URL)("saving the tax portal's file, in Postgres", () => {
             if (m === "20260920000000_team_leader") await db.query(PEOPLE)
         }
         await db.query(CLIENTS)
+        await db.query(EVERYONE_ON_CLIENTS)
         process.env.POSTGRES_PRISMA_URL = url.toString()
         tax = await import("@/lib/services/tax-claim.service")
         prisma = (await import("@/lib/prisma")).prisma

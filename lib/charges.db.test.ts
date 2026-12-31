@@ -4,6 +4,7 @@ import { Client } from "pg"
 import { withGrants } from "@/lib/permissions/test-actors"
 import { BUILT_IN_GRANTS } from "@/lib/permissions/built-in"
 import { grantsFromRows } from "@/lib/permissions/grant-rules"
+import { EVERYONE_ON_CLIENTS } from "@/lib/permissions/on-clients.harness"
 
 /**
  * Client charges (CLIENTS_PLAN.md §6, step 6b), against a real Postgres: a
@@ -122,6 +123,7 @@ describe.skipIf(!ADMIN_URL)("client charges, in Postgres", () => {
             }
         }
         await db.query(CHARGES)
+        await db.query(EVERYONE_ON_CLIENTS)
         process.env.POSTGRES_PRISMA_URL = url.toString()
         charges = await import("@/lib/services/charge.service")
         Tasks = (await import("@/lib/services/task.service")).TaskService

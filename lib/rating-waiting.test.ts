@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
+import { OBLIGATIONS_AWAITING_RATING, TASKS_AWAITING_RATING } from "./completed-work"
 import { withGrants } from "./permissions/test-actors"
 
 /**
@@ -23,8 +24,8 @@ describe("waiting for someone's rating", () => {
         expect(asked.map(a => a.table)).toEqual(["task", "obligation"])
         const [task, obligation] = asked.map(a => a.where)
         // Nor a task they were moved off, as they're rated on it with the rest.
-        expect(task).toEqual({ status: "AWAITING_RATING", companyId: "c1", assignees: { none: { id: "a1" } }, formerAssignees: { none: { id: "a1" } } })
-        expect(obligation).toEqual({ status: "AWAITING_RATING", companyId: "c1", assignees: { none: { id: "a1" } } })
+        expect(task).toEqual({ ...TASKS_AWAITING_RATING, companyId: "c1", assignees: { none: { id: "a1" } }, formerAssignees: { none: { id: "a1" } } })
+        expect(obligation).toEqual({ ...OBLIGATIONS_AWAITING_RATING, companyId: "c1", assignees: { none: { id: "a1" } } })
     })
 
     it("has waited since the first was handed in, where every one says when (§7.73)", async () => {

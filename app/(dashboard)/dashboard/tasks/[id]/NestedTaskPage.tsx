@@ -46,7 +46,7 @@ export default function NestedTaskPage({ standalone = false, viewed = null, orig
     viewed?: string | null
     original: VisibleOriginal | null
     tasks: TaskCard[]
-    addTo: { id: string; companyId: string; clientId?: string } | null
+    addTo: { id: string; companyId: string; client?: { id: string; name: string; nameAr: string | null } | null } | null
     mayFinish: boolean
     approvalsNeeded: number | null
 }) {

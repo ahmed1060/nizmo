@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma"
 import { needsAttention } from "@/lib/billing/state"
+import { countsAsShown, TASKS_LEFT_UNRATED } from "@/lib/completed-work"
 
 /**
  * Super Admin's system-wide overview counts (dashboard home), read fresh
@@ -20,7 +21,7 @@ import { needsAttention } from "@/lib/billing/state"
 export async function getSuperAdminOverviewStats() {
     const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000)
 
-    const [totalCompanies, totalUsers, totalTasks, totalClients, taskStats, systemErrors24h, companiesForAttention, bannedCompanies] = await prisma.$transaction([
+    const [totalCompanies, totalUsers, totalTasks, totalClients, taskCounts, tasksLeftUnrated, systemErrors24h, companiesForAttention, bannedCompanies] = await prisma.$transaction([
         prisma.company.count(),
         prisma.user.count(),
         prisma.task.count(),
@@ -29,6 +30,7 @@ export async function getSuperAdminOverviewStats() {
         // are on each client now (§0.2).
         prisma.client.count(),
         prisma.task.groupBy({ by: ['status'], _count: true }),
+        prisma.task.count({ where: TASKS_LEFT_UNRATED }),
         prisma.auditLog.count({
             where: { action: 'SYSTEM_API_ERROR', createdAt: { gte: oneDayAgo } }
         }),
@@ -64,5 +66,7 @@ export async function getSuperAdminOverviewStats() {
         hasUnpaidPayment: company._count.payments > 0,
     }, now)).length
 
+    // By the status each task shows, as Home's own chart has them.
+    const taskStats = countsAsShown(taskCounts, tasksLeftUnrated)
     return { totalCompanies, totalUsers, totalTasks, totalClients, taskStats, systemErrors24h, expiringSubscriptions, bannedCompanies }
 }

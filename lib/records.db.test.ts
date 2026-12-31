@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterAll, vi } from "vitest"
 import { readFileSync, readdirSync } from "node:fs"
 import { Client } from "pg"
 import { withGrants } from "@/lib/permissions/test-actors"
+import { EVERYONE_ON_CLIENTS } from "@/lib/permissions/on-clients.harness"
 
 /**
  * A client's records against a real Postgres (CLIENTS_PLAN.md §0.2): the
@@ -49,6 +50,14 @@ vi.mock("@/lib/email", async importOriginal => ({
     ...await importOriginal<typeof import("@/lib/email")>(),
     sendOfficeEmail: sendReminderEmail,
 }))
+
+// Most cases here are of locks, reminders and files, and add records with no file to whichever section:
+// a section's kind is checked only where a case is of it (CLIENTS_PLAN.md §9.1).
+const kinds = vi.hoisted(() => ({ checked: false }))
+vi.mock("@/lib/record-sections", async importOriginal => {
+    const real = await importOriginal<typeof import("@/lib/record-sections")>()
+    return { ...real, checkRecordFiles: (...args: Parameters<typeof real.checkRecordFiles>) => { if (kinds.checked) real.checkRecordFiles(...args) } }
+})
 
 const PEOPLE = `
 INSERT INTO "Company"(id, name, "updatedAt") VALUES ('c1', 'One', now()), ('c2', 'Two', now());
@@ -127,6 +136,7 @@ describe.skipIf(!ADMIN_URL)("records on clients, in Postgres", () => {
             ('v1', 'c1', 'Acme', 'Mona', '0100', 'Cairo', now()),
             ('v2', 'c1', 'Beta', 'Omar', '0101', 'Giza', now()),
             ('v3', 'c2', 'Gamma', 'Sara', '0102', 'Alex', now())`)
+        await db.query(EVERYONE_ON_CLIENTS)
         process.env.POSTGRES_PRISMA_URL = url.toString()
         process.env.NEXT_PUBLIC_SUPABASE_URL = "https://abc.supabase.co"
         // Today is 16 October 2026 where the company is; only the clock is faked.
@@ -513,15 +523,17 @@ describe.skipIf(!ADMIN_URL)("records on clients, in Postgres", () => {
             }
         })
 
-        it("reminds whoever added a record, the chosen days before and on the day, once per deadline", async () => {
+        it("reminds everyone who sees the client, the chosen days before and on the day, once per deadline (CLIENTS_PLAN.md §9.2)", async () => {
             // The licence expires on the 20th, four days away, with a 7-day reminder.
             await db.query(`UPDATE "ClientNote" SET "expiryDate" = '2026-10-16' WHERE id = $1`, [gamma])
             expect(await Records.checkExpiries()).toMatchObject({ expiringToday: 1, reminded: 1 })
-            const { rows } = await db.query(`SELECT "userId", type, "messageKey", "messageParams", "relatedId" FROM "Notification" ORDER BY type`)
+            const { rows } = await db.query(`SELECT "userId", type, "messageKey", "messageParams", "relatedId" FROM "Notification" ORDER BY type, "userId"`)
             expect(rows).toEqual([
                 { userId: "a2", type: "NOTE_EXPIRING", messageKey: "notice_note_expiring_today", messageParams: { snippet: "Gamma licence", client: "Gamma" }, relatedId: `/dashboard/records/${gamma}` },
-                { userId: "a1", type: "NOTE_REMINDER", messageKey: "notice_note_expiring", messageParams: { snippet: "Commercial register", client: "Acme", days: 4 }, relatedId: `/dashboard/records/${licence}` },
-            ].sort((a, b) => a.type.localeCompare(b.type)))
+                // The Admin, who sees every client and is on this one too, once; and the others on it, whoever added it.
+                ...(await db.query(`SELECT id FROM "User" WHERE "companyId" = 'c1' AND status IN ('ACTIVE', 'OFFLINE') ORDER BY id`)).rows.map(({ id }) => (
+                    { userId: id, type: "NOTE_REMINDER", messageKey: "notice_note_expiring", messageParams: { snippet: "Commercial register", client: "Acme", days: 4 }, relatedId: `/dashboard/records/${licence}` })),
+            ])
             // The old section's note expiring today is nobody's record now.
             expect(await Records.checkExpiries()).toMatchObject({ expiringToday: 0, reminded: 0 })
         })
@@ -862,11 +874,32 @@ describe.skipIf(!ADMIN_URL)("records on clients, in Postgres", () => {
             expect((await Records.get(admin, id)).client).not.toHaveProperty("company")
         })
 
-        it("reminds a Super Admin who added a record, as anyone who did", async () => {
+        it("reminds the client's people of a record a Super Admin added, and not the Super Admin", async () => {
             const id = (await Records.create(superAdmin, { content: "Support's permit", files: [], expiryDate: "2026-10-20", reminderDays: 7, clientId: "v1", sectionTitle: "Permits by support" })).id
             await Records.checkExpiries()
             const { rows } = await db.query(`SELECT "userId", "superAdminId", type FROM "Notification" WHERE "relatedId" = $1`, [`/dashboard/records/${id}`])
-            expect(rows).toEqual([{ userId: null, superAdminId: superAdmin.user.id, type: "NOTE_REMINDER" }])
+            expect(rows).toContainEqual({ userId: "a1", superAdminId: null, type: "NOTE_REMINDER" })
+            expect(rows.filter(row => row.superAdminId)).toEqual([])
+        })
+
+        it("keeps a notice owed while nobody sees its client, then sends it to whoever does, one nobody added included", async () => {
+            const id = (await Records.create(admin, { content: "Token", files: [], expiryDate: "2026-10-16", reminderDays: null, clientId: "v1", sectionTitle: "Tokens" })).id
+            await db.query(`UPDATE "ClientNote" SET "createdById" = NULL WHERE id = $1`, [id])
+            const marked = async () => (await db.query(`SELECT "notifiedOnExpiry" AS sent FROM "ClientNote" WHERE id = $1`, [id])).rows[0].sent
+            const told = async () => (await db.query(`SELECT "userId" FROM "Notification" WHERE "relatedId" = $1`, [`/dashboard/records/${id}`])).rows.map(row => row.userId)
+            const { rows: were } = await db.query(`SELECT id, status FROM "User" WHERE "companyId" = 'c1'`)
+            await db.query(`UPDATE "User" SET status = 'SUSPENDED' WHERE "companyId" = 'c1'`)
+            try {
+                await Records.checkExpiries()
+                expect([await marked(), await told()]).toEqual([false, []])
+                // On the client, back at work; the Admin, who sees them all, still away.
+                await db.query(`UPDATE "User" SET status = 'ACTIVE' WHERE id = 'e1'`)
+                await Records.checkExpiries()
+                await Records.checkExpiries()
+                expect([await marked(), await told()]).toEqual([true, ["e1"]])
+            } finally {
+                for (const { id: person, status } of were) await db.query(`UPDATE "User" SET status = $2::"UserStatus" WHERE id = $1`, [person, status])
+            }
         })
 
         it("tells a Super Admin's record from one by a user since deleted", async () => {
@@ -1521,6 +1554,45 @@ describe.skipIf(!ADMIN_URL)("records on clients, in Postgres", () => {
         expect(logs).toContainEqual(expect.objectContaining({
             action: "END_CLIENT_PORTAL_PREVIEW", superAdminId: "sa1", details: expect.objectContaining({ reason: "sign-out" }),
         }))
+    })
+
+    describe("a section's kind (CLIENTS_PLAN.md §9.1)", () => {
+        const none = { expiryDate: null, reminderDays: null }
+        beforeAll(async () => {
+            kinds.checked = true
+            await db.query(`INSERT INTO "Client"(id, name, "ownerName", "mobileNumber", "locationName", "companyId", "updatedAt") VALUES ('kinds', 'Kinds', 'O', '0100', 'Cairo', 'c1', now())`)
+        })
+        afterAll(() => { kinds.checked = false })
+
+        it("is documents for one from before, and changes only until its first record, one being added included", async () => {
+            await db.query(`INSERT INTO "ClientSection"(id, title, "clientId", "updatedAt") VALUES ('before', 'From before', 'kinds', now())`)
+            expect((await db.query(`SELECT kind FROM "ClientSection" WHERE id = 'before'`)).rows).toEqual([{ kind: "DOCUMENTS" }])
+            await Records.renameSection(admin, { id: "before", title: "Notes", kind: "TEXT" })
+            await db.query(`CREATE FUNCTION test_slow() RETURNS trigger AS $$ BEGIN PERFORM pg_sleep(0.5); RETURN NEW; END $$ LANGUAGE plpgsql`)
+            await db.query(`CREATE TRIGGER test_slow AFTER INSERT ON "ClientNote" FOR EACH ROW WHEN (NEW.content = 'First note') EXECUTE FUNCTION test_slow()`)
+            try {
+                const adding = Records.create(admin, { content: "First note", files: [], ...none, sectionId: "before" })
+                await new Promise(r => setTimeout(r, 100))
+                await expect(Records.renameSection(admin, { id: "before", title: "Papers", kind: "DOCUMENTS" })).rejects.toThrow("RECORD_SECTION_KIND_LOCKED")
+                await adding
+            } finally {
+                await db.query(`DROP TRIGGER test_slow ON "ClientNote"; DROP FUNCTION test_slow()`)
+            }
+            await Records.renameSection(admin, { id: "before", title: "Call notes", kind: "TEXT" })
+            expect((await Records.sectionsOf(admin, "kinds")).sections).toMatchObject([{ id: "before", title: "Call notes", kind: "TEXT", records: 1 }])
+        })
+
+        it("lists the latest added or edited first", async () => {
+            const at = async (id: string, created: string, edited: string | null) => db.query(`INSERT INTO "ClientNote"(id, content, "sectionId", "updatedAt", "createdAt", "lastEditedAt") VALUES ($1, $1, 'before', now(), $2, $3)`, [id, created, edited])
+            await db.query(`DELETE FROM "ClientNote" WHERE "sectionId" = 'before'`)
+            await at("oldest-edited-last", "2026-01-01", "2026-06-01")
+            await at("newest", "2026-05-01", null)
+            await at("older", "2026-02-01", "2026-03-01")
+            await at("never-edited", "2026-01-15", null)
+            const { data, total } = await Records.list(admin, { clientId: "kinds", recent: true, page: 1, limit: 3 })
+            expect(data.map(r => r.id)).toEqual(["oldest-edited-last", "newest", "older"])
+            expect(total).toBe(4)
+        })
     })
 
 })

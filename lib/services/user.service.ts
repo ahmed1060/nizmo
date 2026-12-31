@@ -14,6 +14,8 @@ import { generateTempPassword } from "@/lib/generate-password"
 
 import { CreateUserInput, UpdateUserInput } from "../validations/user.schema"
 import { arabicBeside, hasArabic } from "@/lib/names"
+import { carriesOver } from "@/lib/day-off-carry"
+import { creditByYear } from "@/lib/day-off-credit"
 import { calendarDateStr, calendarMonth, calendarYear, DEFAULT_TIME_ZONE } from "@/lib/time"
 import { inContractStartRange, startOfDate } from "@/lib/contract-start"
 import { LOCK_WAIT, lockMonths, lockedMonths } from "./attendance-lock"
@@ -560,16 +562,13 @@ export class UserService {
                 // below, in the same transaction as the rest of the update.
                 updateData.salary = salary
             }
+            let allowance: number | null = null
             if (can(session.user, "dayoff.adjust_credit", person) && sessionHasModule(session, "DAY_OFF")) {
                 if (dayOffCredit !== undefined) updateData.dayOffCredit = dayOffCredit
                 if (baseDayOffCredit !== undefined) {
                     updateData.baseDayOffCredit = baseDayOffCredit
-                    const currentYear = calendarYear(new Date())
-                    const deductions = await prisma.dayOffRequest.aggregate({
-                        where: { userId: id, status: 'APPROVED', deductionType: 'CREDIT', date: { gte: new Date(currentYear, 0, 1), lt: new Date(currentYear + 1, 0, 1) } },
-                        _sum: { daysDeducted: true }
-                    })
-                    updateData.dayOffCredit = baseDayOffCredit - (deductions._sum.daysDeducted || 0)
+                    // The balance is worked out again as it's written, below.
+                    allowance = baseDayOffCredit
                 }
             }
 
@@ -743,7 +742,7 @@ export class UserService {
             // An owner's role stays Admin (LATER_CHANGES_PLAN.md §7.3, step 3b2, PR 428).
             const leavesAdmin = regularUser.role === 'ADMIN' && updateData.role !== undefined && updateData.role !== 'ADMIN'
             let suspension: SuspensionAnswer | null = null
-            const updated = await (handOff || keepFrom || leavesAdmin || salaryPlan || lifting
+            const updated = await (handOff || keepFrom || leavesAdmin || salaryPlan || lifting || allowance !== null
                 ? prisma.$transaction(async (tx) => {
                     // First, as its months are locked in order, the salary's after them.
                     if (lifting) {
@@ -754,6 +753,18 @@ export class UserService {
                     if (leavesAdmin) await keepsOwnerAnAdmin(tx, id)
                     if (handOff) await TeamHandOff.apply(tx, id, handOff, { id: session.user.id, role: userRole })
                     const kept = keepFrom ? await keepAsWritten(tx, 'User', id, keepFrom) : null
+                    // Sent with every save of the profile, changed or not, so
+                    // it has to come to what approving their leave left: a day
+                    // in a closed year isn't this balance's, and one approved
+                    // early for next year is (LATER_CHANGES_PLAN.md §7.81).
+                    if (allowance !== null) {
+                        const { takenFromBalance } = await import("./day-off-credit.service")
+                        // Held by the first, before the second reads. Days carried in from
+                        // the year before are on top of the allowance (§7.82).
+                        const taken = await takenFromBalance(tx, id)
+                        const { carriedInto } = await import("./day-off-carry.service")
+                        updateData.dayOffCredit = allowance + await carriedInto(tx, id) - taken
+                    }
                     // With the salary: their page shows the salary set last, next
                     // month's too (DESIGN.md, A salary change's payroll); each
                     // month's payslip pays the salary for it, from the history.
@@ -1071,7 +1082,7 @@ export class UserService {
     static async getDayOffHistory(userId: string) {
         const user = await prisma.user.findUnique({
             where: { id: userId },
-            select: { dayOffCredit: true, baseDayOffCredit: true }
+            select: { dayOffCredit: true, baseDayOffCredit: true, lastDayOffResetYear: true, status: true, role: true }
         })
 
         if (!user) throw new Error("USER_NOT_FOUND")
@@ -1094,21 +1105,35 @@ export class UserService {
         // snapshot — a leave day appearing in a year whose balance never
         // counted it.
         const yearOf = (r: { date: Date }) => calendarYear(new Date(r.date))
+        // Leave taken from the credit over the new year is in both years, with
+        // the days each year's credit gave (`yearDays`), so a year's list adds
+        // up to what its balance says (LATER_CHANGES_PLAN.md §7.81).
+        const listed = requests.flatMap(r => {
+            const shares = r.deductionType === 'CREDIT' ? creditByYear(r, r.daysDeducted ?? 0) : []
+            if (shares.length > 1) return shares.map(share => ({ year: share.year, request: { ...r, yearDays: share.days } }))
+            return [{ year: shares[0]?.year ?? yearOf(r), request: r }]
+        })
 
         const years = Array.from(new Set([
-            ...requests.map(yearOf),
+            ...listed.map(l => l.year),
             ...snapshots.map(s => s.year)
         ])).sort((a, b) => b - a)
 
         const historyByYear = years.map(year => ({
             year,
             snapshot: snapshots.find(s => s.year === year) || null,
-            requests: requests.filter(r => yearOf(r) === year)
+            requests: listed.filter(l => l.year === year).map(l => l.request)
         }))
 
         return {
             baseCredit: user.baseDayOffCredit,
             remainingCredit: user.dayOffCredit,
+            // The year the balance is for, and the days carried into it from
+            // the one before (LATER_CHANGES_PLAN.md §7.82).
+            year: user.lastDayOffResetYear,
+            carriedIn: snapshots.find(s => s.year === user.lastDayOffResetYear - 1)?.carriedDays ?? 0,
+            // Whether days can still be carried into it for them.
+            carriesOver: carriesOver(user),
             history: historyByYear
         }
     }
