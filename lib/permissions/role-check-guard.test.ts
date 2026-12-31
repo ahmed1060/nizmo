@@ -57,6 +57,9 @@ const ALLOWED: [file: string, line: string, why: string][] = [
     ["lib/services/owner.service.ts", 'if (owner && (them?.role !== "ADMIN" || them.actingUntil !== null)) throw new OwnerRefused("OWNER_NOT_ADMIN")', THE_PERSON],
     ["lib/services/user.service.ts", "const leavesAdmin = regularUser.role === 'ADMIN' && updateData.role !== undefined && updateData.role !== 'ADMIN'", THE_PERSON],
 
+    // An Admin has no leave credit, so none is carried for one (LATER_CHANGES_PLAN.md §7.82).
+    ["lib/day-off-carry.ts", "export const carriesOver = (person: { status: string; role: string }) => person.status !== 'ARCHIVED' && person.status !== 'DELETED' && person.role !== 'ADMIN'", THE_PERSON],
+
     // app/api/tasks/bulk/route.ts
     ["app/api/tasks/bulk/route.ts", "if (['ADMIN', 'SUPER_ADMIN'].includes(user.role)) { isTaskValid = false; break }", THE_PERSON],
 

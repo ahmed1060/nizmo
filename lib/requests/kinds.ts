@@ -92,7 +92,7 @@ export type DayOffFacts = {
     deducted: number
     deductedFrom: "CREDIT" | "SALARY"
     rejectionReason: string | null
-    /** The asker's balance, for whoever may decide it: what approving can take from. */
+    /** What the asker has left in the year its days are in, for whoever may decide it: what approving can take from. */
     credit: number | null
 }
 

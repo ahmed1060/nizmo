@@ -77,6 +77,8 @@ const models: Record<string, any> = {
         findUnique: async ({ where }: any) => USERS[where.id] ?? null,
         findMany: async ({ where }: any) => { seen.notified.push(JSON.stringify(where)); return [] },
         update: async ({ where }: any) => ({ ...USERS[where.id], dayOffCredit: 10 }),
+        // Leave taken from or given back to the balance, which always covers it here.
+        updateMany: async () => ({ count: 1 }),
     }),
 }
 

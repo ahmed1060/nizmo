@@ -21,6 +21,18 @@ export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     },
     {
         on: "2026-12-31",
+        prs: [673],
+        en: "Leave credit by year, from Employees, lists everyone in a closed year and carries what was left into the year after, by hand: for one person or up to 100 at once, with undo (lib/services/day-off-carry.service.ts). The annual reset still carries nothing by itself, and days carried end with the year they went into. Seen with See leave requests and changed with Adjust leave balances, never one's own. One migration adds a column: the days carried out of each closed year. No new permission.",
+        ar: "تعرض صفحة أرصدة الإجازات، من صفحة الموظفين، أرصدة الجميع في كل سنة منتهية، ومنها يُرحَّل المتبقي إلى السنة التالية يدويًا: لموظف واحد أو لما يصل إلى ١٠٠ موظف معًا، مع إمكان التراجع (lib/services/day-off-carry.service.ts). ولا يزال التجديد السنوي لا يرحّل شيئًا تلقائيًا، وتنتهي الأيام المرحّلة بنهاية السنة التي رُحّلت إليها. يراها من يملك صلاحية عرض طلبات الإجازة، ويرحّل من يملك صلاحية تعديل أرصدة الإجازات، ولا يرحّل أحد لنفسه. ترحيل واحد لقاعدة البيانات يضيف عمودًا: الأيام المرحّلة من كل سنة منتهية. بلا صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-31",
+        prs: [672],
+        en: "The annual leave reset takes leave already approved for the new year out of the new year's credit, and gives those days back to the year it closes (lib/services/day-off-credit.service.ts). Late approvals, Reconsider and rolling back change the year each day is in, and saving a profile no longer gives January's days back. The reset runs daily, at 3:00 in Cairo in winter, with work to do once a year, so whoever it fails for is tried again the next day, and System health shows it failing until then. No migration, no new permission.",
+        ar: "يخصم التجديد السنوي لرصيد الإجازات أيام الإجازات المعتمدة مسبقًا للسنة الجديدة من رصيد السنة الجديدة، ويعيدها إلى السنة التي يغلقها (lib/services/day-off-credit.service.ts). والاعتماد المتأخر وإعادة النظر والتراجع تغيّر رصيد السنة التي يقع فيها كل يوم، ولم يعد حفظ الملف الشخصي يعيد أيام يناير. وتعمل المهمة يوميًا، الساعة ٣:٠٠ بتوقيت القاهرة شتاءً، وإن كان عملها مرة في السنة، فمن تعذّر تجديد رصيده يُعاد تجديده في اليوم التالي، وتظهر المهمة متعثرة في صحة النظام حتى ذلك الحين. بلا ترحيل ولا صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-31",
         prs: [662],
         en: "Give custody's form (CashAdvanceDialog) shows the recipient's balance before and after under the amount, then what's left at the source. A running balance below zero reads as what the company owes, with no minus (givenBalances in lib/cash-advances.ts). Custody for a task or a client reads as held for that alone. Nothing is worked out differently. No migration, no new permission.",
         ar: "تعرض نافذة صرف العهدة (CashAdvanceDialog) رصيد المستلم قبل التحويل وبعده أسفل المبلغ، ثم المتبقي في المصدر. ويظهر الرصيد العام الأقل من الصفر على أنه المستحق على الشركة، دون علامة سالب (givenBalances في lib/cash-advances.ts). وتظهر العهدة لمهمة أو لعميل على أنها المخصّص لها أو له وحده. ولم تتغير طريقة الحساب. بلا ترحيل ولا صلاحية جديدة.",

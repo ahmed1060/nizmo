@@ -2498,6 +2498,30 @@ a.ui-file-open:focus-visible,
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+/* ── Carrying leave credit (LATER_CHANGES_PLAN.md §7.82) ── */
+/* What the new balance comes to, between the number typed and the buttons. */
+.ui-carry-sum {
+  border-block: 1px solid var(--rule);
+  padding-block: var(--space-3);
+}
+/* Everyone it's for, in the dialog: a table on phones too, unlike a page's. */
+.ui-carry-people {
+  overflow-x: auto;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-menu);
+}
+.ui-carry-people .ui-table th,
+.ui-carry-people .ui-table td {
+  padding-inline: var(--space-3);
+}
+@media (max-width: 767px) {
+  .ui-carry-people .ui-table th,
+  .ui-carry-people .ui-table td {
+    padding-inline: var(--space-2);
+    white-space: normal;
+  }
+}
+
 /* ── What an edit changed (§5.5; components/DiffViewer.tsx) ── */
 .ui-diff {
   display: flex;
