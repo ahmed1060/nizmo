@@ -461,7 +461,7 @@ CLIENTS is `CLIENTS_PLAN.md`, THIRD is `THIRD_CHANGES_PLAN.md`.
 - **Password length.** CLIENT_PORTAL_PLAN line 2279 says 12 to 72, lines 612, 797 and 2343 say 8 to 72. **8 holds** (#341; PASSWORD_MIN).
 - **The invitation's email and the save.** CLIENT_PORTAL_PLAN lines 2184-2189 (sent inside the save, an unsent one saves nothing) and 2200-2201 (no audit entry) against 655-671. **The later ones hold** (#325's fix, #328).
 - **The update email's language.** Decided as both languages in one email, changed at CLIENT_PORTAL_PLAN line 465. **One language, the person's, holds.** But the office's and client's names in it are still English (taxEmailPlan passes company.name and client.name).
-- **What a client sees.** The privacy page said "that client's tax position only". CLIENT_PORTAL_ROUND_2_PLAN gives them statements and documents, and #627 the Tax Authority's lines. **The code holds**, and the privacy page says so since #662, with the update email CLIENT_PORTAL_PLAN line 812 asks for.
+- **What a client sees.** The privacy page said "that client's tax position only". CLIENT_PORTAL_ROUND_2_PLAN gives them statements and documents, and #627 the Tax Authority's lines. **The code holds**, and the privacy page says so since #663, with the update email CLIENT_PORTAL_PLAN line 812 asks for.
 - **Phone notices.** CLIENT_PORTAL_ROUND_2_PLAN line 291 "No phone push" against LATER_CHANGES_PLAN.md §7.76, PR 4 (#612). **#612 holds.**
 - **Order of an item's claims.** CLIENT_PORTAL_PLAN line 865 (oldest due first, what the server gives) against line 956 (latest last day to pay first, what the page shows). Different layers. **Line 956 holds** for the reader.
 - **Issued statements' columns.** CLIENT_PORTAL_ROUND_2_PLAN lines 131-140 list eight columns, the client's table (165) has the type apart. #583 put issuer, approval date and type under their neighbours. **#583 holds.**
@@ -1575,7 +1575,7 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | §5.2 · unsent-keeps-entry | Done | No | An invitation that couldn't be sent keeps its audit entry, with a second after it | #328; RESEND_CLIENT_INVITATION_NOT_SENT in client-account.service.ts |
 | §5.3 | Done | No | Signing in as one of a client's people | #331 to #335; lib/client-sign-in.ts, proxy.ts, app/(portal). two-factor joined it in round 2 (#578) |
 | §5.3 · reset-code-language | Not started | No | The password reset code's email in the person's own language | sendVerificationCodeEmail in lib/email.ts takes no language: the email is in English for everyone. 'in English as theirs is for now' (line 760); the two-factor code emailed at sign-in uses the same English email; no later plan found takes it up |
-| §5.5 | Done | No | The privacy policy's line on a client's people | #326, #662; app/(legal)/privacy/page.tsx, A client's people, and Services we rely on. it says all they see and which emails they get, and tells the company's own people what of theirs a client's people see |
+| §5.5 | Done | No | The privacy policy's line on a client's people | #326, #663; app/(legal)/privacy/page.tsx, A client's people, and Services we rely on. it says all they see and which emails they get, and tells the company's own people what of theirs a client's people see |
 | §5.4 | Done | No | What a client account never sees | #331; every company route refuses it, app/api/portal reads the client from the session. round 2 lets them see approved statements and shared records, on purpose; the heading comes after 5.5 in the file |
 | §6 | Done | No | The client's tax position page | #336 to #339, #344, #352; components/portal/PortalHome.tsx, PortalClaims.tsx. now one tab of several; tidied in #583 |
 | §7 | Done | No | Contacting the accountant on WhatsApp | #340, #343 to #345; components/portal/ContactWhatsApp.tsx |
@@ -19975,7 +19975,7 @@ keeps the name and email of each of a client's people the office invites
 to the portal, and emails them their invitation and, where the office
 turns it on, a note when their tax position is updated (§4.4).
 
-Since #662 it also says all they see once signed in, not the tax position
+Since #663 it also says all they see once signed in, not the tax position
 alone; the other emails they get, which they can turn off, but for those on
 their account's security; and, to the company's own people, that a client's
 people see its responsible accountant's name and WhatsApp number, and in an
@@ -21652,7 +21652,7 @@ with a tax position is archived, and deleted for good from the archive
   client's tax position. With it, the client portal's plan is built.
 - **2026-11-26:** A client's obligations added to §13, to be decided with
   the client's other pages (`LATER_CHANGES_PLAN.md` §7.7).
-- **2026-12-31:** The privacy policy corrected (#662, §5.5): it said a
+- **2026-12-31:** The privacy policy corrected (#663, §5.5): it said a
   client's people see the tax position only, and none of the update emails.
   The part on a client's people is in the words the owner approved. No migration.
 <!-- END CLIENT_PORTAL_PLAN.md -->
