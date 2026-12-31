@@ -23,8 +23,8 @@ there's no launcher here and nothing in this folder runs code.
 Do what upstream says to do when the launcher is unavailable: read the
 project's context directly.
 
-- **Product context:** `UI_PLAN.md` (what's decided and why) and `DESIGN.md`
-  §1. There's no `PRODUCT.md`; don't write one.
+- **Product context:** the `UI_PLAN.md` part of `MIGHTY_PLAN.md` (what's
+  decided and why) and `DESIGN.md` §1. There's no `PRODUCT.md`; don't write one.
 - **The visual world:** `DESIGN.md`. It's decided (style A, "Polished",
   `UI_PLAN.md` §7.2), so this skill works inside it and never replaces it.
 

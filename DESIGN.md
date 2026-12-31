@@ -13,6 +13,9 @@ name, logo and brand colour; nothing of Stripe's brand is copied.
 
 The names used on screen are in `UI_PLAN.md` §3.
 
+The plans named here, such as `UI_PLAN.md` or `LATER_CHANGES_PLAN.md`, are
+parts of `MIGHTY_PLAN.md`. Search it for the name and the section.
+
 ---
 
 ## 1. What Nizmo is, and what the design is for

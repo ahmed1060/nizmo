@@ -3929,7 +3929,7 @@ export const en = {
         face_unavailable_LEGAL_NOT_CONFIRMED: "The company hasn't confirmed its legal readiness for face verification (Settings → Attendance).",
         face_unavailable_POLICY_OFF: "The company's attendance policy doesn't offer face verification (Settings → Attendance).",
         face_sys_title: "Face verification",
-        face_sys_hint: "Checks at check-in that the person is who they say, with matching done on the phone. Biometric processing needs a legal basis: turn it on only after your own consultation (see ATTENDANCE_PLAN.md §10). Each company must also confirm its legal readiness and offer it in its policy.",
+        face_sys_hint: "Checks at check-in that the person is who they say, with matching done on the phone. Biometric processing needs a legal basis: turn it on only after your own consultation (see ATTENDANCE_PLAN.md §10 in MIGHTY_PLAN.md). Each company must also confirm its legal readiness and offer it in its policy.",
         face_sys_state_OFF: "Off for every company",
         face_sys_state_ON: "On: companies that confirmed their legal readiness can offer it",
         face_sys_state_PAUSED: "Paused everywhere; enrolments are kept",

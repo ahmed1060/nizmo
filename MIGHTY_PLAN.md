@@ -2,10 +2,11 @@
 
 This is Nizmo's one plan file. It holds every plan worked on so far, word for
 word, with a status for each point. New plans go in it too. It was put together
-on 31 December 2026, from `main` at `4b57c297`.
+on 31 December 2026, from `main` at `4b57c297`, and the 14 files it came from
+were then deleted.
 
-It holds 1791 points: 1371 done, and 164 pieces of work still open (§2).
-Of the ones done, 70 are verified and 1301 aren't yet.
+It holds 1791 points: 1372 done, and 163 pieces of work still open (§2).
+Of the ones done, 70 are verified and 1302 aren't yet.
 
 ## 1. How to read it
 
@@ -20,7 +21,10 @@ Of the ones done, 70 are verified and 1301 aren't yet.
 section, such as `LATER_CHANGES_PLAN.md §7.77`. Search this file for exactly
 that: it's the section's heading. A number with no heading of its own, such as
 `CLIENTS_PLAN.md §4.3`, is item 3 of that §4's list. Inside a part, a bare §7.2
-means that part's own.
+means that part's own. New comments cite a section the same way, by its heading.
+
+**An old file as it was** is in git's history: `git show 8fc8d70b:ROLES_PLAN.md`,
+and the same for the others. `8fc8d70b` is a commit on `main` that had them all.
 
 **Status:**
 
@@ -72,8 +76,8 @@ View raw, or in an editor.
 | `REALTIME_PLAN.md` | 32 | 17 | 0 | 5 | 7 | 3 | 3 |
 | `UI_PLAN.md` | 420 | 386 | 1 | 3 | 10 | 20 | 7 |
 | `mobile/RELEASE_PLAN.md` | 52 | 4 | 5 | 41 | 0 | 2 | 0 |
-| Everything else (§5.15) | 33 | 21 | 4 | 4 | 2 | 2 | 1 |
-| **All** | 1791 | 1371 | 37 | 179 | 120 | 84 | 70 |
+| Everything else (§5.15) | 33 | 22 | 3 | 4 | 2 | 2 | 1 |
+| **All** | 1791 | 1372 | 36 | 179 | 120 | 84 | 70 |
 
 ## 2. What's open now
 
@@ -224,11 +228,10 @@ is listed once. The first groups are in the owner's order.
 - **Not started** · ATTENDANCE_PLAN.md Phase 4 · later-plan-next: A plan PR for what comes next, from the first setup. Later item; fixes were made one by one (#355 to #366)
 - **Not started** · ATTENDANCE_PLAN.md Phase 4 · import-office-file: Check the import reads the file the office's PC software exports. Less needed now that the agent runs
 
-### Everything else that's open, or offered for later (47)
+### Everything else that's open, or offered for later (46)
 
 - **In progress** · CODEX_REVIEWS.md Waiting for Codex · catch-up: Bring the list of Codex reviews up to date after #535. Whether #547 and #550 were ever reviewed isn't recorded here
 - **In progress** · UI_PLAN.md log 2026-11-01 #145 · middle-dot: Follow-up: a middle dot between numbers reads as a zero in Arabic. Left for later in #145; most pages were moved off it since, one by one, but never all
-- **In progress** · Our records R2: One plan file from now on; the old files go only on the owner's word. The old files are still there. New plans go in this file
 - **In progress** · Our records R10: Custody given by mistake to someone who stays below zero can be taken back. The fix started on the owner's word the same day, in a small PR of its own
 - **Not started** · LATER_CHANGES_PLAN.md §3.1 · rest-of-the-list: The other names of the planned 2,000 in Nizmo's list. Optional: "more can be added at any time"; learned spellings fill the gap
 - **Not started** · LATER_CHANGES_PLAN.md §3.1 · tax-update-email-names: The tax update email names everyone in the reader's language. Waits until the tax portal's work is over
@@ -315,6 +318,9 @@ their own tries until they ask for this list, then to go through it one by one.
 - The camera button, a photo and a scanned PDF made smaller (§7.77, #620, #621).
 - The company's name as a notification's title (§7.76, #632).
 - The side bar's swipe, and the iPhone app's header in a new build (#652).
+- The site installed under the company's name and icon: on an iPhone, in Chrome
+  on Android and on a computer, and over an iPhone's old copy
+  (THIRD_CHANGES_PLAN.md §1.4, #650).
 
 **With somebody else, or by a real run:**
 
@@ -513,7 +519,7 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | Point | Status | Verified | What | How we know, and notes |
 |---|---|---|---|---|
 | intro | Info | - | What this plan is, its status words, and where it stood | file header, lines 1-62. its status paragraphs of 26 and 27 November/December are out of date |
-| §1 | In progress | No | The company's name and icon after sign-in (moved to the third plan) | browser tab merged in #648 (28 December), installed name and icon and the sign-in line in #650 (31 December), install bar in #657. moved to THIRD_CHANGES_PLAN.md §1; its own rows belong there |
+| §1 | In progress | No | The company's name and icon after sign-in (moved to the third plan) | browser tab merged in #648 (28 December), the installed name and icon and the sign-in line in #650 (31 December), the install bar in #657. moved to THIRD_CHANGES_PLAN.md §1; its own rows belong there |
 | §2 | Done | No | Every "manage" permission split by what it does | #365, #367, #377-#383, #385, #386; parts in lib/permissions/catalogue.ts, old ones in RETIRED. the grant that carried it to production was checked there (see its item) |
 | §2 · split-clients | Done | No | clients.manage split into add, edit and delete clients | #365; clients.create/edit/delete in the catalogue. a later part, clients.pick_accountant, came with §7.43 |
 | §2 · split-obligations | Done | No | obligations.manage split into create, edit, approve and delete | #367; obligations.create/edit/approve/delete in the catalogue. later plans added obligations.move, revert, extend, rate and edit_details |
@@ -918,7 +924,7 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | §7.74 · pr-630 | Done | No | Fix: Home's Task requests and recurring fees numbers open what they count | #630 merged 26 Dec. reported by the owner; no trial of the fix recorded |
 | §7.74 · pr-638 | Done | Yes | Fix: My work this week's links open what the section shows | #638 merged; lib/due-week.ts. Tried by the owner as an employee, it works (our records, 28 Dec 00:50). proof is in our own records only |
 | §7.74 · lists-not-narrowed | Dropped | - | Requests and Costs lists narrowed to the team where Home counts the team only | 5995-5999 says these two lists open on more than the number. a known limit, left as it is; no later PR changes it |
-| §7.75 | Done | No | Nizmo's icon on a phone's home screen | #606 merged; app/apple-icon.png, lib/app-manifest.ts. a notification did reach an iPhone, which needs the site on its home screen, but nobody recorded looking at the icon. The company's own name and icon took its place after sign-in (THIRD_CHANGES_PLAN.md §1.4, #650) |
+| §7.75 | Done | No | Nizmo's icon on a phone's home screen | #606 merged; app/apple-icon.png, app/manifest.ts. a notification did reach an iPhone, which needs the site on its home screen, but nobody recorded looking at the icon. The company's own name and icon come next (THIRD_CHANGES_PLAN) |
 | §7.76 | Done | Yes | Notifications on people's devices | #607, #609, #611, #612, #632 merged; lib/push/web.ts. "The test notification reached an iPhone and a Windows laptop" (7975-7977, 26 Dec). the switch is on in both companies (our records); an everyday notice arriving isn't recorded |
 | §7.76 · pr-607 | Done | No | PR 1: which notices reach a device, what they say and when | #607 merged; lib/device-notice.ts, lib/device-timing.ts. nothing seen by itself; quiet hours and grouping have no real try recorded |
 | §7.76 · pr-609 | Done | Yes | PR 2: sending to people's browsers | #609 merged; lib/push/web.ts; the test one reached an iPhone and a Windows laptop (7975, 6130) |
@@ -984,27 +990,27 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 
 | Point | Status | Verified | What | How we know, and notes |
 |---|---|---|---|---|
-| §0 | Info | - | Third plan: status and how its parts are marked | PR #647 is open, so main's copy still says "proposed, to discuss after the second plan". line numbers are PR #647's version; main still has the version of 22 November |
-| §0 · pr-647 | Info | - | Put this version of the plan on main | #647 open (the list of merged PRs); main's THIRD_CHANGES_PLAN.md is the 60-line version. its text is Part 2 of this file, so #647 needn't be merged once this file is |
-| §1 | In progress | No | The company's name and icon after sign-in, in place of Nizmo's | step 1 (#648), step 2 (#650) and step 3 (#657) on main. what's left is trying it, and a notification's own icon |
+| §0 | Info | - | Third plan: status and how its parts are marked | taken in PR #647's version, whose line numbers these are. main's own copy was the shorter one of 22 November |
+| §0 · pr-647 | Info | - | Put this version of the plan on main | its text is Part 2 of this file, so #647 needn't be merged |
+| §1 | In progress | No | The company's name and icon after sign-in, in place of Nizmo's | steps 1, 2 and 3 are built (#648, #650, #657). what's left is trying it, and a notification's own icon. line numbers are PR #647's version |
 | §1.1 | Done | No | What the owner decided on 28 December | tab in #648; no install before sign-in, and the sign-in line, in #650; the bar and the bell's item in #657 |
 | §1.2 | Info | - | What each place showed on 28 December, before the work | side bar and top bar already carried the company's name and logo. the browser tab's row is out of date since #648 |
 | §1.3 | Done | No | The browser tab shows the page, then the company, with the company's icon | #648 merged 28 Dec; lib/company-tab.ts, lib/tab-icon.ts, lib/useTabTitle.ts. 199-200: live, "Not tried yet on a signed-in account" |
 | §1.3 · no-logo | Done | No | A company with no logo: the first letter of its name on its brand colour | companyIcons in lib/tab-icon.ts; company_logo_none in lib/translations/en.ts |
-| §1.3 · super-admin | Done | No | The Super Admin's tab stays Nizmo's, a company in view or not | companyTab returns nothing with no company (lib/company-tab.ts); previewing a role too, by keepsNizmoName in lib/company-scope.ts (#650) |
+| §1.3 · super-admin | Done | No | The Super Admin's tab stays Nizmo's, a company in view or not | companyTab returns nothing with no company (lib/company-tab.ts) |
 | §1.3 · clients | Done | No | A client's tab shows their office's name and logo | app/(portal)/layout.tsx, components/portal/PortalTitle.tsx. no real client tried it |
 | §1.3 · sign-out | Done | No | Signing out, or a session that ends, gives the tab back to Nizmo | keepTitle in lib/tab-title.ts |
 | §1.3 · own-titles | Done | No | Tax statement, privacy policy and terms keep titles of their own | app/(legal)/privacy/page.tsx uses buildTitle; lib/tax-statement-staff.test.ts |
 | §1.3 · title-bug | Done | No | A page reached by a link no longer reads "Nizmo" alone in the tab | #648; lib/tab-title.ts watches the title and puts the page's back. found in #356 |
 | §1.4 | Done | No | Installing from the browser under the company's name and icon | name, icon and sign-in line in #650; bar, bell item and cookie in #657. not tried on a real device |
-| §1.4 · manifest-company | Done | No | What's installed carries the company's name and a square icon | #650 merged 31 Dec: app/manifest.webmanifest/route.ts, lib/app-icon.ts, app/api/app-icon. the Super Admin's is Nizmo's, previewing a role too |
-| §1.4 · no-install-before-sign-in | Done | No | The sign-in page has nothing to install from | #650: components/ManifestLink.tsx, only in the signed-in layouts; the route answers 404 with no session. Safari still offers it on any page, which a site can't stop |
-| §1.4 · sign-in-line | Done | No | A line on the sign-in page says to sign in first, then goes into its phone icon | #650: components/sign-in/InstallLine.tsx, SHOWN_MS = 7000 |
+| §1.4 · manifest-company | Done | No | What's installed carries the company's name and a square icon | #650 merged 31 Dec: app/manifest.webmanifest/route.ts, lib/app-icon.ts, app/api/app-icon |
+| §1.4 · no-install-before-sign-in | Done | No | The sign-in page has nothing to install from | #650 merged 31 Dec: components/ManifestLink.tsx, only in the signed-in layouts; the route answers 404 with no session. Safari still offers it on any page, which a site can't stop |
+| §1.4 · sign-in-line | Done | No | A line on the sign-in page says to sign in first, then goes into its phone icon | #650 merged 31 Dec: components/sign-in/InstallLine.tsx, SHOWN_MS = 7000 |
 | §1.4 · bar | Done | No | A bar after sign-in offers Install app, Installed and Not now | #657: InstallBar in components/install/InstallOffer.tsx, on the Dashboard and the client's area's first page; lib/install-offer-client.ts hears the browser |
 | §1.4 · bell-item | Done | No | Not now moves the offer into the bell's list until the person says it's installed | #657: InstallAsk in components/install/InstallOffer.tsx, under the bell's top. Takes the place of an Install app in the account menu, first proposed and dropped |
 | §1.4 · cookie | Done | No | The choice is kept in a cookie in that browser, with no database change | #657: nizmo-install, set by the server for 400 days and set again once it's 30 days old (lib/install-offer.ts) |
 | §1.4 · choice-on-account | Dropped | - | Keep the choice with the person's account instead | 150-153: "Not proposed". one press on a phone would hide it on a computer; would need a database change |
-| §1.4 · already-installed | Done | No | Copies installed already keep working and keep their notifications | #650 keeps the manifest's id; not tried (221-222). an iPhone keeps the old icon until it's removed and added again |
+| §1.4 · already-installed | Done | No | Copies installed already keep working and keep their notifications | #650 merged 31 Dec: the manifest keeps its id; not tried (221-222). an iPhone keeps the old icon until it's removed and added again |
 | §1.4 · shared-device | Dropped | - | A shared device keeps the first company's icon | 165-171: left as it is. a person belongs to one company |
 | §1.4 · iphone-steps | Done | No | The bell's iPhone steps say the company's name in place of Nizmo's | #657: the offer's own steps name the company. The notifications' steps show only until something is chosen about installing, and name nobody |
 | §1.5 | Done | No | The check-in app keeps Nizmo's name and icon outside, and the company's inside | 180-184: decided, already works that way. no work in it |
@@ -1012,14 +1018,14 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | §1.6 | In progress | No | The three steps, each a PR on the owner's word | the three steps are built (#648, #650, #657); what's to try isn't tried |
 | §1.6 · step-1 | Done | No | Step 1: the browser's tab, for a company's people and for clients | #648 merged 28 Dec and live; hint in company_logo_setting_hint. "Not tried yet on a signed-in account" (200) |
 | §1.6 · try-tab | Not started | No | Try the tab on a signed-in account (outside the code) | 200 says it hasn't been; the owner's own testing list has it (our records) |
-| §1.6 · step-2 | Done | No | Step 2: what's installed, and the sign-in page's line | #650 merged on the owner's word, 31 Dec, after its second Codex review found nothing |
+| §1.6 · step-2 | Done | No | Step 2: what's installed, and the sign-in page's line | #650 merged 31 Dec on the owner's word. not tried yet on a phone |
 | §1.6 · step-3 | Done | No | Step 3: the bar, the bell's item, the cookie and the iPhone's steps | #657 |
 | §1.6 · try-manifest-session | Not started | No | Try on a preview: the manifest and icons asked for with the session, each browser | no try recorded; #650 has crossOrigin="use-credentials" |
 | §1.6 · try-tab-icon-browsers | Not started | No | Try on a preview: a tab icon that needs a session, in Safari and Firefox | no try recorded. already matters, as the tab is live since #648 |
 | §1.6 · try-old-iphone | Not started | No | Try on a preview: an iPhone older than iOS 26, added from the sign-in page | no try recorded. it may open in Safari and get no notifications |
 | §1.6 · try-chrome-offer | Not started | No | Try on a preview: Chrome offers to install after a sign-in that doesn't reload the page | no try recorded |
 | §1.6 · try-other-sign-in | Not started | No | Try on a preview: another sign-in, or signing out, leaves an installed copy working | no try recorded |
-| §1.6 · webp-logo | Done | No | A WebP logo is drawn as the square icon too | 255-256 says it's drawn like the others; lib/app-icon.test.ts draws one. answered by a test, not on a phone |
+| §1.6 · webp-logo | Done | No | A WebP logo is drawn as the square icon too | 255-256 says it's drawn like the others; lib/app-icon.test.ts draws one (#650). answered by a test, not on a phone |
 | §1.6 · notification-icon | Not started | No | A notification's own icon on Android and computers becomes the company's | public/sw.js:17 still has /icons/nizmo-192.png. "Found, not in this work"; nobody asked for it yet |
 | Change log | Info | - | Third plan's change log | 228-257 |
 
@@ -2345,7 +2351,7 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | Waiting for Codex · catch-up | In progress | No | Bring the list of Codex reviews up to date after #535 | last checked 3 December; nothing listed for the PRs after #535, and #547 and #550, merged on 17 December, are still under Waiting. whether #547 and #550 were ever reviewed isn't recorded here |
 | §10 · outfit-font | Not started | No | Take the Outfit font out once no page uses it | still used: app/globals.css line 140, app/fonts.ts. a small clean-up; UI_PLAN.md doesn't mention it |
 | R1 | Info | - | The owner's own tries are put off until they ask for the list | the owner's word, 28 December 2026. the list is §3 |
-| R2 | In progress | No | One plan file from now on; the old files go only on the owner's word | the owner's ask of 28 December 2026; this file. the old files are still there. New plans go in this file |
+| R2 | Done | No | One plan file from now on; the old files go only on the owner's word | the owner's ask of 28 December 2026: this file (#653), then the 14 old files deleted. New plans go in this file |
 | R3 | Dropped | - | A copy button in the emails that carry a code | the owner's word, 26 December 2026. not needed |
 | R4 | Done | No | Someone taken off a task, even one already paid, can be put back; nothing is paid twice | decided 17 December 2026; `rejoinedAt` in lib/former-parts.ts (#561 to #563). not written in LATER_CHANGES_PLAN.md §7.63 |
 | R5 | Done | No | A person taken off a task is rated at the end with everyone else | decided 17 December 2026; `withTakenOff` in lib/services/rating.service.ts. not written in LATER_CHANGES_PLAN.md §7.63 |
@@ -2379,7 +2385,8 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 One part for each old file, in the board's order. Only two things were added:
 each heading has the file's name before its number, and its status is under it.
 `UI_PLAN.md` and `CLIENTS_PLAN.md` are taken with the points the owner added on
-31 December 2026, and `THIRD_CHANGES_PLAN.md` as rewritten in #647.
+31 December 2026, and `THIRD_CHANGES_PLAN.md` as rewritten in #647. The one line
+those points replaced is kept under `CLIENTS_PLAN.md §9`.
 
 <!-- BEGIN LATER_CHANGES_PLAN.md -->
 # Part 1. LATER_CHANGES_PLAN.md: Later changes: plan
@@ -10975,10 +10982,9 @@ on the owner's word:
 2. **What's installed:** the logo drawn as a square icon at the sizes phones
    ask for; the manifest and the iPhone's name and icon for the signed-in
    person's company; none on the sign-in page, and the phone icon with its
-   line. **Built, and merged on the owner's word on 31 December 2026 (#650).**
-   Not tried yet on a real device. The icon's address is signed and
-   opens with no session, as a phone may ask for it without one; it gives
-   only the small picture of the logo.
+   line. **Built, merged on the owner's word on 31 December 2026 (#650).**
+   The icon's address is signed and opens with no session, as a phone may ask
+   for it without one; it gives only the small picture of the logo.
 3. **The bar:** the offer, the iPhone's steps, the item in the bell's list,
    the cookie that keeps the choice, and the bell's steps in the company's
    name. **Built (#657).** Not tried yet on a real device.
@@ -11032,9 +11038,11 @@ computers is Nizmo's, though its title is the company's.
   word (#648). What's installed, with the sign-in page's line, is #650. A
   WebP logo is drawn like the others, and a letter is drawn from outlines of
   the app's own typefaces.
-- **2026-12-31, step 2 merged, step 3 built:** Step 2 was merged on the
-  owner's word (#650), with the Super Admin's tab and installed name staying
-  Nizmo's while previewing a role too. Step 3 is #657.
+- **2026-12-31, step 2 merged:** What's installed and the sign-in page's line are
+  on main, on the owner's word (#650). Not tried yet on a phone.
+- **2026-12-31, step 3 built:** The bar, the bell's item and the cookie are
+  #657. Its Arabic button is «تثبيت التطبيق», a noun, as the app's other
+  buttons are, in place of the mock-up's command.
 <!-- END THIRD_CHANGES_PLAN.md -->
 
 <!-- BEGIN TAX_SERVER_PLAN.md -->
@@ -12438,7 +12446,7 @@ Decided in round 5:
 - The **"who can do this?" view** (§13.5) is a Super Admin screen: pick a
   company and a permission, see every person who holds it.
 
-The full design is in [`ROLES_PLAN.md`](ROLES_PLAN.md). Everything below assumes it
+The full design is in `ROLES_PLAN.md`. Everything below assumes it
 exists and refers to permissions by name.
 
 ---
@@ -13146,7 +13154,7 @@ Names and shapes for discussion, not final. All company-scoped.
 
 > **Status: Info** · **Verified: -**
 
-**Defined in [`ROLES_PLAN.md` §5](ROLES_PLAN.md#5-data-model), not here.** In short:
+**Defined in `ROLES_PLAN.md` §5, not here.** In short:
 every `Role` belongs to one company and has a base role; `User.role` (the enum) is
 **kept** as a derived base role, because team structure and subscription
 behaviour depend on it; permissions come from `RoleGrant`. An earlier sketch in
@@ -16280,7 +16288,7 @@ picked up later. Before the first line of implementation:
    *Done 27 September 2026 (§1). Redo it if Phase 0 starts much later.*
 2. **Nothing legal blocks the build.** Face verification ships switched off; the
    protected Super Admin enables it after their consultation (§10).
-3. **The roles project has its own plan** in [`ROLES_PLAN.md`](ROLES_PLAN.md). It
+3. **The roles project has its own plan** in `ROLES_PLAN.md`. It
    lands first and touches the whole product. *Built (#2, #3).*
 4. **Pick one pilot tenant** for the Phase 0 exit criterion before building
    Phase 0, so the month of real data is ready when the engine is.
@@ -17774,6 +17782,9 @@ each question.
 ## CLIENTS_PLAN.md §9. Later (future enhancements)
 
 > **Status: Info** · **Verified: -**
+
+An advance for a particular task or client was here, and moved to §7.9 on
+2026-11-09.
 
 ### CLIENTS_PLAN.md §9.1 Client Records (Not started)
 
@@ -20897,7 +20908,7 @@ width:
 > **Status: Not started** · **Verified: No** · open inside it: send-to-nizmo, returns-payments, undo-upload, copy-in-file, obligation-accountant, clients-see-obligations
 
 The round-two build order and status are kept in
-[CLIENT_PORTAL_ROUND_2_PLAN.md §7](CLIENT_PORTAL_ROUND_2_PLAN.md#7-build-order).
+`CLIENT_PORTAL_ROUND_2_PLAN.md` §7.
 Portal tabs and account statements are tracked as its first PR.
 
 - **Send to Nizmo** from the export button: it would open Nizmo's upload
@@ -22406,7 +22417,7 @@ by a profile editor takes effect when the employee's session rechecks it.
 
 Status: **built.** Part A (steps 1–2) is #2, Part B (steps 3–5 and every
 screen in §6) is #3. It is the first item of the attendance plan's Foundation
-phase ([`ATTENDANCE_PLAN.md` §4](ATTENDANCE_PLAN.md#4-prerequisite-roles-and-permissions)).
+phase (`ATTENDANCE_PLAN.md` §4).
 
 Where the build settled something this plan left open, the PRs say so:
 - Acting roles end in the session at the return date, whatever the company's
