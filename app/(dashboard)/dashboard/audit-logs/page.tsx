@@ -70,7 +70,7 @@ export default function AuditLogsPage() {
     const viewer = useViewer()
     const { can } = useCan()
     if (viewer?.role === 'SUPER_ADMIN') return <EveryCompanysLog />
-    return can('audit.view') ? <CompanyAuditLog /> : <AccessDenied superAdmins />
+    return can('audit.view') ? <CompanyAuditLog /> : <AccessDenied />
 }
 
 function EveryCompanysLog() {

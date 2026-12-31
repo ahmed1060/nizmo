@@ -168,7 +168,9 @@ describe("finding one", () => {
         row({ id: "a2" }),
         row({ id: "a3", entityType: "USER", action: "UPDATE_USER", entityId: LAILA.id }),
     ]
-    beforeEach(() => db.auditLog.findMany.mockImplementation(async ({ where }: any) => where.id ? three.filter(r => where.id.in.includes(r.id)) : three))
+    beforeEach(() => {
+        db.auditLog.findMany.mockImplementation(async ({ where }: any) => where.id ? three.filter(r => where.id.in.includes(r.id)) : three)
+    })
 
     it("is by its item's name, in either language", async () => {
         expect((await ask("?search=horizon")).list).toMatchObject({ total: 1, data: [{ id: "a1" }] })

@@ -111,7 +111,8 @@ describe("A page someone can't open", () => {
         // (LATER_CHANGES_PLAN.md §7.59).
         // 19 with a company's tax server's problems, 20 with its setup steps
         // (TAX_SERVER_PLAN.md).
-        expect(said.length).toBe(20)
+        // 19 once a company's own people could open its audit log (ROLES_PLAN.md §3.2).
+        expect(said.length).toBe(19)
         // And no page says it of a page others open.
         for (const file of [...files("app"), ...files("components")]) {
             const src = readFileSync(file, "utf8")

@@ -97,7 +97,7 @@ describe("the Audit logs page", () => {
     it("is closed to whoever's role doesn't have it, an Admin's too, and asks the server nothing for them", async () => {
         const html = await render({ ...people, [LIST]: listed([entry()]) }, { viewer: { id: "a1", role: "ADMIN", companyId: "c1" } })
         // It says so, in place of the page (lib/access-denied-page.test.ts).
-        expect(html).toContain(en.access_denied_super_admins)
+        expect(html).toContain(esc(en.access_denied_role))
         expect(state.keys.every(k => k === null)).toBe(true)
     })
 
