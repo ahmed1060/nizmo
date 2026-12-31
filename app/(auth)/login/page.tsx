@@ -289,7 +289,7 @@ export default function LoginPage() {
 
     if (stage === 'credentials') {
         return (
-            <SignInScreen title={t('sign_in_title')}>
+            <SignInScreen installLine title={t('sign_in_title')}>
                 <CredentialsStep
                     identifier={identifier}
                     password={password}
@@ -310,7 +310,7 @@ export default function LoginPage() {
     }
 
     return (
-        <SignInScreen title={t('sign_in_code_title')} subtitle={t(stage === 'app' ? 'sign_in_code_app_hint' : 'sign_in_code_email_hint')}>
+        <SignInScreen installLine title={t('sign_in_code_title')} subtitle={t(stage === 'app' ? 'sign_in_code_app_hint' : 'sign_in_code_email_hint')}>
             <CodeStep key={stage}
                 kind={stage}
                 code={code}

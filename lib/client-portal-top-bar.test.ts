@@ -79,7 +79,7 @@ describe("what the area's frame reads for its top bar", () => {
     it("the session's company's name in both languages, logo and brand colour, in one read (PR 409)", async () => {
         const { portalFrame } = await import("./client-portal-frame")
         const frame = await portalFrame(CLIENT)
-        expect(frame).toEqual({ company: { name: "Nile Works", nameAr: "أعمال النيل", logoUrl: null }, brand: "#0d9488" })
+        expect(frame).toEqual({ company: { name: "Nile Works", nameAr: "أعمال النيل", logoUrl: null }, logoPath: null, brand: "#0d9488" })
         expect(state.companyReads).toHaveLength(1)
         expect(state.companyReads[0]).toEqual({ where: { id: "co-1" }, select: { name: true, nameAr: true, logoUrl: true, brandColour: true } })
     })

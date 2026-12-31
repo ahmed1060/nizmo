@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
-import manifest from "@/app/manifest"
+import { NIZMO_MANIFEST } from "@/lib/app-manifest"
 
 /** A PNG's size, and whether it can be see-through, from its header. */
 function png(file: string) {
@@ -11,7 +11,7 @@ function png(file: string) {
 }
 
 describe("Nizmo on a phone's home screen", () => {
-    const { icons = [], ...rest } = manifest()
+    const { icons = [], ...rest } = NIZMO_MANIFEST
 
     it("has its name under the icon and opens full screen, at the page that sends each person on", () => {
         expect(rest).toMatchObject({ name: "Nizmo", short_name: "Nizmo", start_url: "/", scope: "/", display: "standalone" })
