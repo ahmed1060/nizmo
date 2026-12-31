@@ -125,16 +125,16 @@ describe("the section on a client's page", () => {
     })
 })
 
-describe("Add person's note", () => {
-    it("says all the account shows, as the privacy policy does, not the tax position alone", () => {
+describe("what a client's people see, as the office is told it", () => {
+    it.each(["client_people_line", "client_person_note"] as const)("%s says all of it, as the privacy policy does, not the tax position alone", key => {
         for (const seen of ["tax position", "approved account statements", "documents shared with it", "Tax Authority's letters, alerts and notifications", "responsible accountant", "WhatsApp number"]) {
-            expect(en.client_person_note, seen).toContain(seen)
+            expect(en[key], seen).toContain(seen)
         }
-        expect(en.client_person_note).not.toContain("only")
-        for (const seen of ["الموقف الضريبي", "كشوف حسابه المعتمدة", "المستندات", "مصلحة الضرائب", "المحاسب المسؤول", "رقم واتساب"]) {
-            expect(ar.client_person_note, seen).toContain(seen)
+        expect(en[key]).not.toMatch(/only|nothing else/)
+        for (const seen of ["الضريبي", "كشوف حسابه المعتمدة", "المستندات", "مصلحة الضرائب", "المحاسب المسؤول", "رقم واتساب"]) {
+            expect(ar[key], seen).toContain(seen)
         }
-        expect(ar.client_person_note).not.toContain("إلا")
+        expect(ar[key]).not.toContain("إلا")
     })
 })
 

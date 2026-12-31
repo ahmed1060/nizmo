@@ -5475,7 +5475,7 @@ export const en = {
         tax_export_know_sends: "The button reads the table on the screen and saves a file on the computer. It sends nothing to Nizmo or anywhere else, and keeps nothing in the browser once the portal's page is closed.",
         // People who can sign in, on a client's page (CLIENT_PORTAL_PLAN.md §5.2, step 6c-1, PR 326).
         client_people_title: "People who can sign in",
-        client_people_line: "People from this client. They see its tax position, the documents shared with it and its approved statements, and nothing else.",
+        client_people_line: "People from this client. They see its tax position, its approved account statements, the documents shared with it, and the Tax Authority's letters, alerts and notifications shown to it. They also see the name of its responsible accountant, and their WhatsApp number if their profile has one.",
         client_people_add: "Add person",
         client_people_loading: "Loading the people who can sign in…",
         client_people_failed: "The people who can sign in didn't load.",

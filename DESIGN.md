@@ -2450,8 +2450,8 @@ These are built once, in the building-blocks PR, and every page uses them
   may manage them, where the company's package has the client portal
   (`CLIENT_PORTAL_PLAN.md` §5.2). It comes right after Tax position, as
   they're who it's for.
-  - A line under its title says who they are: from the client, and they
-    see its tax position only.
+  - A line under its title says who they are: from the client, and all
+    they see, as Add person's note says it.
   - Add person is a secondary button on the end of its heading. An
     archived client hasn't it: its people can't sign in (§5.3), and are
     still listed, to be removed.
