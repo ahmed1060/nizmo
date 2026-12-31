@@ -132,6 +132,8 @@ const GATES: Gate[] = [
     // Changed in Part B: not on one's own pay (ROLES_PLAN.md §4.2, rule 5).
     // Recorded first as admins(r), own page or not.
     { what: "history: adjustments (flag: one's own page)", file: D + "employees/[id]/history/page.tsx", uses: "const canUndo = canFor('salary_adjustments.reverse', params.id as string | undefined)", before: (r, own) => admins(r) && !own, now: (p, own, role) => p.canFor("salary_adjustments.reverse", own ? ACTOR[role].id : "someone-else") },
+    { what: "history: carry leave credit over (flag: one's own page)", file: D + "employees/[id]/history/page.tsx", uses: "const canCarry = canFor('dayoff.adjust_credit', id)", before: (r, own) => admins(r) && !own, now: (p, own, role) => p.canFor("dayoff.adjust_credit", own ? ACTOR[role].id : "someone-else") },
+    { what: "employees: leave credit by year", file: D + "employees/page.tsx", uses: "const seesLeave = features.has('DAY_OFF') && can('dayoff.view')", before: admins, now: p => p.can("dayoff.view") },
     { what: "history: re-evaluate day off", file: D + "employees/[id]/history/page.tsx", uses: "const canReevaluateDayOff = can('dayoff.approve')", before: admins, now: p => p.can("dayoff.approve") },
     { what: "new employee: team leader", file: D + "employees/new/page.tsx", uses: "const canAssignTeam = can('employees.assign_team')", before: r => r === "SUPER_ADMIN" || r === "ADMIN", now: p => p.can("employees.assign_team") },
     { what: "new employee: role", file: D + "employees/new/page.tsx", uses: "const canAssignRole = can('employees.assign_role')", before: r => r === "SUPER_ADMIN" || r === "ADMIN", now: p => p.can("employees.assign_role") },

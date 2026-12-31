@@ -14,6 +14,7 @@ import { generateTempPassword } from "@/lib/generate-password"
 
 import { CreateUserInput, UpdateUserInput } from "../validations/user.schema"
 import { arabicBeside, hasArabic } from "@/lib/names"
+import { carriesOver } from "@/lib/day-off-carry"
 import { creditByYear } from "@/lib/day-off-credit"
 import { calendarDateStr, calendarMonth, calendarYear, DEFAULT_TIME_ZONE } from "@/lib/time"
 import { inContractStartRange, startOfDate } from "@/lib/contract-start"
@@ -561,6 +562,9 @@ export class UserService {
                 // below, in the same transaction as the rest of the update.
                 updateData.salary = salary
             }
+            // Worked out as it's written, with the person held: days carried or
+            // taken by leave meanwhile are in it, not written over.
+            let balanceFrom: ((tx: Prisma.TransactionClient) => Promise<number>) | null = null
             if (can(session.user, "dayoff.adjust_credit", person) && sessionHasModule(session, "DAY_OFF")) {
                 if (dayOffCredit !== undefined) updateData.dayOffCredit = dayOffCredit
                 if (baseDayOffCredit !== undefined) {
@@ -569,8 +573,14 @@ export class UserService {
                     // it has to come to what approving their leave left: a day
                     // in a closed year isn't this balance's, and one approved
                     // early for next year is (LATER_CHANGES_PLAN.md §7.81).
-                    const { takenFromBalance } = await import("./day-off-credit.service")
-                    updateData.dayOffCredit = baseDayOffCredit - await takenFromBalance(prisma, id)
+                    // Days carried in from the year before are on top of the
+                    // allowance, whatever it's changed to (§7.82).
+                    const { holdCredit, takenFromBalance } = await import("./day-off-credit.service")
+                    const { carriedInto } = await import("./day-off-carry.service")
+                    balanceFrom = async tx => {
+                        await holdCredit(tx, id)
+                        return baseDayOffCredit + await carriedInto(tx, id) - await takenFromBalance(tx, id)
+                    }
                 }
             }
 
@@ -744,7 +754,7 @@ export class UserService {
             // An owner's role stays Admin (LATER_CHANGES_PLAN.md §7.3, step 3b2, PR 428).
             const leavesAdmin = regularUser.role === 'ADMIN' && updateData.role !== undefined && updateData.role !== 'ADMIN'
             let suspension: SuspensionAnswer | null = null
-            const updated = await (handOff || keepFrom || leavesAdmin || salaryPlan || lifting
+            const updated = await (handOff || keepFrom || leavesAdmin || salaryPlan || lifting || balanceFrom
                 ? prisma.$transaction(async (tx) => {
                     // First, as its months are locked in order, the salary's after them.
                     if (lifting) {
@@ -755,6 +765,7 @@ export class UserService {
                     if (leavesAdmin) await keepsOwnerAnAdmin(tx, id)
                     if (handOff) await TeamHandOff.apply(tx, id, handOff, { id: session.user.id, role: userRole })
                     const kept = keepFrom ? await keepAsWritten(tx, 'User', id, keepFrom) : null
+                    if (balanceFrom) updateData.dayOffCredit = await balanceFrom(tx)
                     // With the salary: their page shows the salary set last, next
                     // month's too (DESIGN.md, A salary change's payroll); each
                     // month's payslip pays the salary for it, from the history.
@@ -1072,7 +1083,7 @@ export class UserService {
     static async getDayOffHistory(userId: string) {
         const user = await prisma.user.findUnique({
             where: { id: userId },
-            select: { dayOffCredit: true, baseDayOffCredit: true }
+            select: { dayOffCredit: true, baseDayOffCredit: true, lastDayOffResetYear: true, status: true, role: true }
         })
 
         if (!user) throw new Error("USER_NOT_FOUND")
@@ -1118,6 +1129,12 @@ export class UserService {
         return {
             baseCredit: user.baseDayOffCredit,
             remainingCredit: user.dayOffCredit,
+            // The year the balance is for, and the days carried into it from
+            // the one before (LATER_CHANGES_PLAN.md §7.82).
+            year: user.lastDayOffResetYear,
+            carriedIn: snapshots.find(s => s.year === user.lastDayOffResetYear - 1)?.carriedDays ?? 0,
+            // Whether days can still be carried into it for them.
+            carriesOver: carriesOver(user),
             history: historyByYear
         }
     }

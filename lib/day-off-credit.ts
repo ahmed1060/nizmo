@@ -7,9 +7,12 @@ import { countedDates, splitByMonth } from "./day-off-months"
  * approved request ever made, so it counted days taken out of salary, which
  * never touch the credit, and every year before the last reset; the Day Off
  * page said something else for the same person.
+ *
+ * Days carried in from the year before (LATER_CHANGES_PLAN.md §7.82) are this
+ * year's too: without them, taking one would read as taking nothing.
  */
-export function usedDayOffCredit(base: number | null | undefined, remaining: number | null | undefined): number {
-    return Math.max(0, (base ?? 0) - (remaining ?? 0))
+export function usedDayOffCredit(base: number | null | undefined, remaining: number | null | undefined, carried = 0): number {
+    return Math.max(0, (base ?? 0) + carried - (remaining ?? 0))
 }
 
 /**

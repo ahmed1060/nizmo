@@ -17,8 +17,9 @@ type Leave = { userId: string; date: Date; endDate: Date | null }
 
 const round = (n: number) => Math.round(n * 100) / 100
 
-async function closedYears(db: Tx | typeof prisma, userId: string): Promise<Set<number>> {
-    return new Set((await db.dayOffCreditSnapshot.findMany({ where: { userId }, select: { year: true } })).map(s => s.year))
+/** The years the reset closed, each with the days of it carried into the next by hand (§7.82). */
+async function closedYears(db: Tx | typeof prisma, userId: string): Promise<Map<number, number>> {
+    return new Map((await db.dayOffCreditSnapshot.findMany({ where: { userId }, select: { year: true, carriedDays: true } })).map(s => [s.year, s.carriedDays ?? 0]))
 }
 
 /** Holds the person, as the annual reset does, so neither reads the other's half-done change. */
@@ -27,7 +28,9 @@ export const holdCredit = (tx: Tx, userId: string) => tx.$queryRaw`SELECT id FRO
 /**
  * Changes what leave took from the credit, from these days to those: 0 to 5
  * as it's approved, 5 to 3 as it's reconsidered, 3 to 0 as it's rolled back.
- * False where a year hasn't enough left, for the caller to refuse the whole act.
+ * False where a year hasn't enough left, for the caller to refuse the whole act:
+ * days carried out of a closed year are the next one's now, so they aren't
+ * there to take a second time.
  */
 export async function moveCredit(tx: Tx, leave: Leave, from: number, to: number): Promise<boolean> {
     const { userId } = leave
@@ -46,7 +49,7 @@ export async function moveCredit(tx: Tx, leave: Leave, from: number, to: number)
         if (taken === 0) continue
         const { count } = year === null
             ? await tx.user.updateMany({ where: { id: userId, ...(taken > 0 && { dayOffCredit: { gte: taken } }) }, data: { dayOffCredit: { decrement: taken } } })
-            : await tx.dayOffCreditSnapshot.updateMany({ where: { userId, year, ...(taken > 0 && { remainingCredit: { gte: taken } }) }, data: { remainingCredit: { decrement: taken } } })
+            : await tx.dayOffCreditSnapshot.updateMany({ where: { userId, year, ...(taken > 0 && { remainingCredit: { gte: round(taken + (closed.get(year) ?? 0)) } }) }, data: { remainingCredit: { decrement: taken } } })
         if (count === 0) return false
     }
     return true
