@@ -81,6 +81,8 @@ vi.mock("@/lib/prisma", () => {
             dayOffRequest: {
                 findFirst: read("dayOffRequest.findFirst", { id: "d1", type: "CASUAL", status: "PENDING", date: new Date("2026-11-10T00:00:00Z"), endDate: null }),
             },
+            // Days carried in from last year (LATER_CHANGES_PLAN.md §7.82): none.
+            dayOffCreditSnapshot: { findUnique: read("dayOffCreditSnapshot.findUnique", null) },
             obligation: { findMany: read("obligation.findMany", []), count: read("obligation.count", 0) },
             user: { findUnique: read("user.findUnique", { dayOffCredit: 15, baseDayOffCredit: 21 }) },
             company: { findUnique: read("company.findUnique", null) },

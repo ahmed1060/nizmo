@@ -175,7 +175,11 @@ describe("the side bar on a phone", () => {
     it("slides in over 200ms as the page beside it dims, and out over 150ms, as a phone's own sheets move", () => {
         expect(final(".ui-side-bar", "transition", NARROW)).toBe("transform 150ms var(--ease-drawer), visibility 0s linear 150ms")
         expect(final('.ui-side-bar[data-open="true"]', "transition", NARROW)).toBe("transform 200ms var(--ease-drawer)")
-        expect(final(".ui-side-scrim", "animation", NARROW)).toBe("ui-fade-in 200ms var(--ease-out)")
+        // The dimming too, both ways: it goes with the finger in a swipe, so it can't only play once as it comes.
+        expect(final(".ui-side-scrim", "transition", NARROW)).toBe("opacity 150ms var(--ease-drawer), visibility 0s linear 150ms")
+        expect(final('.ui-side-scrim[data-open="true"]', "transition", NARROW)).toBe("opacity 200ms var(--ease-drawer)")
+        // Under the finger, both are where it puts them, at once.
+        expect(final(".ui-side-bar[data-held]", "transition", NARROW)).toBe("none")
         expect(DOC).toContain("150ms for the side bar going")
     })
 })
@@ -199,15 +203,16 @@ describe("coming in", () => {
 
 describe('with "reduce motion"', () => {
     it("is at once, fades too, as DESIGN.md says where Emil Design Engineering would keep them", () => {
-        for (const selector of [...POP_UPS, ".ui-dialog-backdrop", ".ui-dialog", ".ui-calendar-layer", ".ui-side-scrim", ".ui-toast"]) {
+        for (const selector of [...POP_UPS, ".ui-dialog-backdrop", ".ui-dialog", ".ui-calendar-layer", ".ui-toast"]) {
             expect([selector, final(selector, "animation", PHONE, NARROW, REDUCE)]).toEqual([selector, "none"])
         }
         expect(final(".ui-side-bar", "transition", NARROW, REDUCE)).toBe("none")
         expect(final('.ui-side-bar[data-open="true"]', "transition", NARROW, REDUCE)).toBe("none")
+        expect(final('.ui-side-scrim[data-open="true"]', "transition", NARROW, REDUCE)).toBe("none")
         expect(DOC).toContain("movement becomes an instant change, and so do fades")
         // And app/globals.css ends every animation at once, whatever its rule (lib/reduced-motion.test.ts):
         // none of these is a spinner, which keeps turning.
-        for (const selector of [...POP_UPS, ".ui-dialog-backdrop", ".ui-dialog", ".ui-calendar-layer", ".ui-side-scrim"]) expect(selector).not.toContain("spin")
+        for (const selector of [...POP_UPS, ".ui-dialog-backdrop", ".ui-dialog", ".ui-calendar-layer"]) expect(selector).not.toContain("spin")
     })
 
     it("is at once in Arabic too, where a right-to-left rule that moves something outranks the plain one", () => {

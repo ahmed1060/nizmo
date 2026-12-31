@@ -2511,6 +2511,30 @@ a.ui-file-open:focus-visible,
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+/* ── Carrying leave credit (LATER_CHANGES_PLAN.md §7.82) ── */
+/* What the new balance comes to, between the number typed and the buttons. */
+.ui-carry-sum {
+  border-block: 1px solid var(--rule);
+  padding-block: var(--space-3);
+}
+/* Everyone it's for, in the dialog: a table on phones too, unlike a page's. */
+.ui-carry-people {
+  overflow-x: auto;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-menu);
+}
+.ui-carry-people .ui-table th,
+.ui-carry-people .ui-table td {
+  padding-inline: var(--space-3);
+}
+@media (max-width: 767px) {
+  .ui-carry-people .ui-table th,
+  .ui-carry-people .ui-table td {
+    padding-inline: var(--space-2);
+    white-space: normal;
+  }
+}
+
 /* ── What an edit changed (§5.5; components/DiffViewer.tsx) ── */
 .ui-diff {
   display: flex;
@@ -3877,7 +3901,7 @@ tbody + tbody .ui-doc-group-row th {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  padding-block-start: max(env(safe-area-inset-top), var(--space-3));
+  padding-block-start: max(var(--safe-top), var(--space-3));
   padding-inline: var(--space-4);
 }
 .ui-camera-close {
@@ -3925,7 +3949,7 @@ tbody + tbody .ui-doc-group-row th {
   justify-items: center;
   gap: var(--space-3);
   padding-inline: var(--space-4);
-  padding-block-end: max(env(safe-area-inset-bottom), var(--space-6));
+  padding-block-end: max(var(--safe-bottom), var(--space-6));
 }
 .ui-camera-step {
   display: grid;
@@ -4890,6 +4914,39 @@ a.ui-row:focus-visible {
   color: var(--ink);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+/* A row that opens a page of its own and has a menu too, such as a client's
+   section of records (CLIENTS_PLAN.md §9.1): its name is the link, over the
+   whole row but its menu. */
+.ui-row-opens {
+  position: relative;
+}
+.ui-row-opens:hover {
+  background: var(--brand-tint);
+}
+.ui-row-opens > a {
+  color: inherit;
+  text-decoration: none;
+}
+.ui-row-opens > a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.ui-row-opens > a:focus-visible {
+  outline: none;
+}
+.ui-row-opens > a:focus-visible::after {
+  outline: 2px solid var(--brand-text);
+  outline-offset: -2px;
+}
+.ui-row-opens .ui-row-end button {
+  position: relative;
+  z-index: 1;
+}
+.ui-row-opens-mark {
+  color: var(--muted);
 }
 
 /* A row that opens (§5.5): its title and detail are the button, with a
@@ -7078,24 +7135,29 @@ a.ui-donut-row:focus-visible {
 
 /* ── The side bar (DESIGN.md §5.1, components/SideBar.tsx) ──
    Beside the page on a computer, in its flow, staying put as the page
-   scrolls; on a phone or a tablet a drawer from the start side, over the
-   dimmed page. Which one is decided here, not by script, so the first paint
+   scrolls, a little off the window's edges with round corners and a light
+   shadow (UI_PLAN.md §4.8); on a phone or a tablet a drawer from the start
+   side, over the dimmed page. Which one is decided here, not by script, so the first paint
    is already right on both, and the page keeps no margin in step with its
    width. */
 .ui-side-bar {
   position: sticky;
-  inset-block-start: var(--connection-banner-height, 0px);
+  inset-block-start: calc(var(--space-3) + var(--connection-banner-height, 0px));
   align-self: flex-start;
   flex: none;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
   inline-size: 248px;
-  block-size: calc(100vh - var(--connection-banner-height, 0px));
-  block-size: calc(100dvh - var(--connection-banner-height, 0px));
+  block-size: calc(100vh - 2 * var(--space-3) - var(--connection-banner-height, 0px));
+  block-size: calc(100dvh - 2 * var(--space-3) - var(--connection-banner-height, 0px));
+  margin-block: var(--space-3);
+  margin-inline: var(--space-3) 0;
   padding: var(--space-4) var(--space-3);
   background: var(--panel);
-  border-inline-end: 1px solid var(--rule);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-side-bar);
+  box-shadow: var(--side-bar-shadow);
   color: var(--ink);
   font-family: var(--font-ui);
   /* Over the page, for About Nizmo's menu, which opens beside it (§7.59). */
@@ -7351,7 +7413,13 @@ a.ui-donut-row:focus-visible {
     z-index: 50;
     inline-size: min(296px, calc(100vw - 48px));
     block-size: auto;
+    margin: 0;
     padding: var(--space-2) var(--space-3) var(--space-4);
+    /* On the edge it comes from, and round on the page's side. */
+    border: 0;
+    border-radius: 0;
+    border-start-end-radius: var(--radius-drawer);
+    border-end-end-radius: var(--radius-drawer);
     background: var(--panel-raised);
     box-shadow: var(--elev-2);
     transform: translateX(-100%);
@@ -7374,12 +7442,37 @@ a.ui-donut-row:focus-visible {
     visibility: visible;
     transition: transform 200ms var(--ease-drawer);
   }
+  /* The page dims as the side bar comes in, and clears as it goes. */
   .ui-side-scrim {
     display: block;
     position: fixed;
     inset: 0;
     z-index: 49;
     background: var(--scrim);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 150ms var(--ease-drawer), visibility 0s linear 150ms;
+  }
+  .ui-side-scrim[data-open="true"] {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transition: opacity 200ms var(--ease-drawer);
+  }
+  /* Under the finger (components/useSidebarSwipe.ts), both are where it puts
+     them, at once. */
+  .ui-side-bar[data-held],
+  .ui-side-scrim[data-held] {
+    visibility: visible;
+    transition: none;
+  }
+  /* A sideways swipe is the side bar's, so the browser doesn't take it for a
+     scroll and answer late or not at all; up and down, and pinching, are its
+     own. A wide table or a row of tabs has its own again, as anything that
+     scrolls does. Zoomed in, a finger moves around the page every way. */
+  html:not([data-zoomed]) :is(.ui-shell, .ui-side-groups) {
+    touch-action: pan-y pinch-zoom;
   }
   .ui-side-head {
     min-block-size: 56px;
@@ -7435,7 +7528,9 @@ a.ui-donut-row:focus-visible {
 
 @media (prefers-reduced-motion: reduce) {
   .ui-side-bar,
-  .ui-side-bar[data-open="true"] {
+  .ui-side-bar[data-open="true"],
+  .ui-side-scrim,
+  .ui-side-scrim[data-open="true"] {
     transition: none;
   }
   /* The carets of Requests and Settings turn at once (§7.55, §7.59). */
@@ -9055,13 +9150,6 @@ a.ui-notice:focus-visible {
   animation: ui-grow-in 200ms var(--ease-out);
 }
 
-/* The page beside the side bar dims as the side bar slides in. */
-@media (max-width: 1023px) {
-  .ui-side-scrim {
-    animation: ui-fade-in 200ms var(--ease-out);
-  }
-}
-
 /* On a phone the calendar is in the middle of the screen over the dimmed
    page, and opens as a dialog does. */
 @media (max-width: 767px) {
@@ -9124,7 +9212,6 @@ a.ui-notice:focus-visible {
   .ui-calendar-layer,
   .ui-dialog-backdrop,
   .ui-dialog,
-  .ui-side-scrim,
   .ui-topbar-count[data-rising] {
     animation: none;
   }
@@ -10115,3 +10202,137 @@ a.ui-notice:focus-visible {
   display: block;
   font-weight: 400;
 }
+
+/* ── The phone's whole screen (§5.1; UI_PLAN.md §4.7) ──
+   In the Nizmo app, and the site on a phone's home screen, the page's colour
+   reaches the screen's edges, behind the clock and the home bar, and what's
+   used stays clear of both. lib/phone-screen.ts says which it is on <html>;
+   a page in a browser's tab is neither, and nothing here touches it. How much
+   the phone covers is app/globals.css's --safe-top and the rest. */
+html[data-screen] body {
+  background: var(--page);
+  animation: none;
+}
+html[data-screen] body::before {
+  display: none;
+}
+html[data-screen]:has(#main-content) {
+  scroll-padding-top: calc(60px + 16px + 1rem + var(--safe-top));
+}
+/* Behind the clock. In the app the page passes under it, blurred and in the
+   page's colour, so the clock is read over anything; it fades out just below.
+   On the home screen the page stops there. */
+html[data-screen] body::after {
+  content: "";
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline: 0;
+  z-index: 39;
+  block-size: var(--safe-top);
+  background: var(--page);
+  pointer-events: none;
+}
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  html[data-screen="app"] body::after {
+    block-size: calc(1.17 * var(--safe-top));
+    background: color-mix(in srgb, var(--page) 72%, transparent);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    -webkit-mask-image: linear-gradient(black 72%, transparent);
+    mask-image: linear-gradient(black 72%, transparent);
+  }
+}
+
+/* The top bar right under the clock, floating or not: never further down than it was. */
+html[data-screen] .ui-topbar-frame {
+  block-size: calc(60px + var(--safe-top));
+}
+html[data-screen] .ui-topbar-frame .ui-topbar {
+  inset-block-start: var(--safe-top);
+}
+html[data-screen] .ui-topbar-frame[data-floating="true"] .ui-topbar {
+  inset-block-start: max(var(--safe-top), var(--space-4));
+}
+html[data-screen] .ui-topbar.ui-portal-topbar {
+  block-size: calc(60px + var(--safe-top));
+  padding-block-start: var(--safe-top);
+  background: var(--page);
+}
+/* The page, clear of a camera at its side and of the home bar at its end. */
+html[data-screen] .ui-shell-main {
+  padding-block-end: var(--safe-bottom);
+  padding-inline: var(--safe-start) var(--safe-end);
+}
+html[data-screen] :is(.ui-portal, .ui-legal, .ui-signin, .ui-error-page) {
+  border: 0 solid transparent;
+  border-inline-width: var(--safe-start) var(--safe-end);
+  border-block-end-width: var(--safe-bottom);
+}
+html[data-screen] :is(.ui-legal, .ui-signin, .ui-error-page) {
+  border-block-start-width: var(--safe-top);
+}
+html[data-screen] .floating-attribution {
+  bottom: calc(1rem + var(--safe-bottom));
+}
+
+/* The side bar: its colour to the screen's edges, its content clear of them. */
+html[data-screen] .ui-side-bar {
+  inset-block-start: max(var(--safe-top), var(--space-3));
+  block-size: calc(100dvh - max(var(--safe-top), var(--space-3)) - max(var(--safe-bottom), var(--space-3)));
+  margin-block: max(var(--safe-top), var(--space-3)) max(var(--safe-bottom), var(--space-3));
+}
+
+/* What opens over the page. */
+html[data-screen] .ui-dialog-backdrop {
+  padding: max(var(--safe-top), var(--space-4)) max(var(--safe-right), var(--space-4)) max(var(--safe-bottom), var(--space-4)) max(var(--safe-left), var(--space-4));
+}
+html[data-screen] .ui-cover {
+  padding: max(var(--safe-top), var(--space-4)) max(var(--safe-right), var(--space-4)) max(var(--safe-bottom), var(--space-4)) max(var(--safe-left), var(--space-4));
+}
+html[data-screen] .ui-toasts {
+  inset-block-start: max(var(--safe-top), var(--space-4));
+  inset-inline-end: max(var(--safe-end), var(--space-4));
+  max-block-size: calc(100dvh - max(var(--safe-top), var(--space-4)) - max(var(--safe-bottom), var(--space-4)));
+}
+html[data-screen] .ui-connection-corner .ui-connection-badge {
+  inset-block-start: max(var(--safe-top), var(--space-4));
+  inset-inline-end: max(var(--safe-end), var(--space-4));
+}
+html[data-screen] body:not(:has(.ui-topbar)):has(.ui-connection-corner .ui-connection-badge) .ui-toasts {
+  inset-block-start: calc(max(var(--safe-top), var(--space-4)) + var(--space-4) + 32px);
+}
+html[data-screen] .nav-progress {
+  top: var(--safe-top);
+}
+html[data-screen] .skip-link:focus {
+  top: max(var(--safe-top), 1rem);
+}
+
+@media (max-width: 1023px) {
+  html[data-screen] .ui-topbar-frame,
+  html[data-screen] .ui-topbar.ui-portal-topbar {
+    block-size: calc(56px + var(--safe-top));
+  }
+  html[data-screen] .ui-topbar-frame[data-floating="true"] .ui-topbar {
+    inset-block-start: max(var(--safe-top), var(--space-2));
+  }
+  html[data-screen] .ui-side-bar {
+    inset-block: 0;
+    block-size: auto;
+    inline-size: calc(min(296px, 100vw - 48px - var(--safe-start)) + var(--safe-start));
+    margin: 0;
+    padding-block: calc(var(--space-2) + var(--safe-top)) max(var(--space-4), var(--space-2) + var(--safe-bottom));
+    padding-inline-start: calc(var(--space-3) + var(--safe-start));
+  }
+}
+@media (max-width: 767px) {
+  html[data-screen] .ui-calendar-layer {
+    padding: max(var(--safe-top), var(--space-2)) max(var(--safe-right), var(--space-2)) max(var(--safe-bottom), var(--space-2)) max(var(--safe-left), var(--space-2));
+  }
+}
+@media print {
+  html[data-screen] body::after {
+    display: none;
+  }
+}
+/* end of the phone's whole screen */

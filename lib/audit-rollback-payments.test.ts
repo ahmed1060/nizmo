@@ -256,6 +256,52 @@ describe("custody", () => {
         await closedAs("l1", "SPENT")
     })
 
+    describe("given to someone the company owes", () => {
+        const gave = (amount: number, details: Row, id = "n1") => log("l1", "GIVE_CASH_ADVANCE", "e1", { entryId: id, amount, ...details })
+        const debt = (amount: number) => entry("n0", "TRANSFERRED", -amount)
+
+        it("is taken back while they're still below zero, whatever moved since", async () => {
+            state.rows = { cashAdvanceEntry: [debt(3545), entry("n1", "GIVEN", 882)] }
+            state.logs = [gave(882, { runningBefore: -3545, balance: -2663 })]
+            expect(await standing("l1")).toEqual({ state: "open" })
+            expect(await rollBack("l1")).toBeNull()
+            expect(added("cashAdvanceEntry")).toEqual([{ ...correction, userId: "e1", fundingSource: null, amount: -882 }])
+            expect(state.logged[0]).toMatchObject({ before: { balance: "-2663.00" }, after: { balance: "-3545.00" } })
+            for (const since of [entry("n2", "SETTLED", 2663), entry("n2", "TRANSFERRED", -500), entry("n2", "GIVEN", 100)]) {
+                state.written = []
+                state.rows.cashAdvanceEntry = [debt(3545), entry("n1", "GIVEN", 882), since]
+                expect(await rollBack("l1")).toBeNull()
+                expect(added("cashAdvanceEntry").map(e => e.amount)).toEqual([-882])
+            }
+        })
+
+        it("before that was kept goes by all they held then", async () => {
+            state.rows = { cashAdvanceEntry: [debt(3545), entry("n1", "GIVEN", 882)] }
+            state.logs = [gave(882, { balance: -2663 })]
+            expect(await rollBack("l1")).toBeNull()
+            expect(added("cashAdvanceEntry").map(e => e.amount)).toEqual([-882])
+        })
+
+        it("and more than they were owed is taken back only while they hold the rest", async () => {
+            state.rows = { cashAdvanceEntry: [debt(155), entry("n1", "GIVEN", 200)] }
+            state.logs = [gave(200, { runningBefore: -155, balance: 45 })]
+            expect(await rollBack("l1")).toBeNull()
+            expect(added("cashAdvanceEntry").map(e => e.amount)).toEqual([-200])
+            Object.assign(state, { written: [], logged: [] })
+            state.rows.cashAdvanceEntry.push(entry("n2", "SPENT", -5))
+            await closedAs("l1", "SPENT")
+        })
+
+        it("only since, or for a correction, still needs them to hold it all", async () => {
+            state.rows = { cashAdvanceEntry: [entry("n1", "GIVEN", 200), entry("n2", "TRANSFERRED", -300)] }
+            state.logs = [gave(200, { balance: 200 })]
+            await closedAs("l1", "SPENT")
+            state.rows = { cashAdvanceEntry: [debt(100), entry("n1", "CORRECTION", 150)] }
+            state.logs = [log("l1", "CORRECT_CASH_ADVANCE", "e1", { entryId: "n1", amount: 150, balance: 50 })]
+            await closedAs("l1", "SPENT")
+        })
+    })
+
     it("returned goes back to what it was for while that's open, and else to their running balance", async () => {
         const task = { id: "t1", status: "IN_PROGRESS", assignees: [{ id: "e1" }] }
         state.rows = { cashAdvanceEntry: [entry("n1", "GIVEN", 500, { forTaskId: "t1" }), entry("n2", "RETURNED", -500, { forTaskId: "t1" })], task: [task] }

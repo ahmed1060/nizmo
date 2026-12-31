@@ -42,7 +42,7 @@ vi.mock("@/lib/prisma", () => ({
         taskRequest: { count: async () => 0 }, expense: { count: async () => 0 }, clientExpense: { count: async () => 0 },
         clientFeeSchedule: { count: async () => 0 }, faceReview: { count: async () => 0 },
         salaryRecord: { aggregate: async () => ({ _sum: { bonusDays: 0, deductions: 0 } }), findUnique: async () => null },
-        dayOffRequest: { findFirst: async () => null },
+        dayOffRequest: { findFirst: async () => null }, dayOffCreditSnapshot: { findUnique: async () => null },
         obligation: { findMany: async () => [], count: async () => 0 },
         user: { findUnique: async () => ({ dayOffCredit: 15, baseDayOffCredit: 21 }) },
         // The company a Super Admin looks at, by its name.

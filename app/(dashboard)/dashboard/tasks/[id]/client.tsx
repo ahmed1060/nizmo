@@ -486,7 +486,7 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
     // A record's renewal task, handed in by its one assignee who can renew
     // the record: they say whether the new document came (§7.62). Anyone
     // else hands it in as any task, and the record waits for its document.
-    const asksRenewal = !!task.recordId && !task.renewalSettledAt && userRole !== 'SUPER_ADMIN'
+    const asksRenewal = !!task.recordId && !!initialTask.renews && !task.renewalSettledAt && userRole !== 'SUPER_ADMIN'
         && can('records.contribute') && requiredAssigneeIds(task.assignees ?? []).length === 1
 
     const handleUploadRequest = () => {
@@ -1198,7 +1198,7 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
                 onTransfer={handleTransfer}
             />
 
-            <FinishRenewalDialog open={finishingRenewal} onClose={() => setFinishingRenewal(false)} onFinish={renewal => handleUpload(false, false, renewal)} />
+            {initialTask.renews && <FinishRenewalDialog open={finishingRenewal} record={initialTask.renews} onClose={() => setFinishingRenewal(false)} onFinish={renewal => handleUpload(false, false, renewal)} />}
             <TaskConfirmModals
                 showDeleteConfirm={showDeleteConfirm}
                 setShowDeleteConfirm={setShowDeleteConfirm}

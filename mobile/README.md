@@ -33,6 +33,13 @@ saved or closed, or on Android for up to an hour after it was opened, cleared
 the next time the app starts or is handed a file. A build from before this
 plugin works as it did, without PDFs or downloads.
 
+`NizmoScreen` is on Android alone, for what's behind the page (see
+[The whole screen](#the-whole-screen)):
+
+| Method | What it does |
+| --- | --- |
+| `setGround({ colour })` | The colour of the strips behind the phone's bars, `#rrggbb`, on a phone whose web view can't draw under them. Rejects with `INVALID_COLOUR` |
+
 The page side is `lib/mobile/native.ts` (the bridge) and
 `lib/mobile/check-in-flow.ts` (registering and checking in); for files,
 `lib/mobile/files.ts` and `components/AppFiles.tsx`. What the phone
@@ -41,7 +48,7 @@ checks it with.
 
 Where the code is:
 
-- Android: `NizmoCheckInPlugin.java` and `NizmoFilesPlugin.java` in
+- Android: `NizmoCheckInPlugin.java`, `NizmoFilesPlugin.java` and `NizmoScreenPlugin.java` in
   `android/app/src/main/java/com/shsd/nizmo/`, registered in `MainActivity.java`; location permissions in `AndroidManifest.xml`.
 - iOS: `NizmoCheckInPlugin.swift` and `NizmoFilesPlugin.swift` in
   `ios/App/App/`, registered by
@@ -85,6 +92,8 @@ upload, since the stores never let it change afterwards.
   mark; the generated files are committed. It also reformats
   `android/app/src/main/AndroidManifest.xml`; that change is only spacing and
   needn't be kept.
+- **The whole screen** ([more](#the-whole-screen)): the page's colour reaches
+  the screen's edges, behind the clock and the home bar.
 - **Back button (Android):** goes back a page; from the first page it puts the
   app in the background instead of closing it (`MainActivity.java`).
 - **No connection:** the app shows its own page (`www/index.html`) instead of
@@ -95,6 +104,27 @@ upload, since the stores never let it change afterwards.
   shows as it is (`MainActivity.java`; on iOS that is already the case).
 - **Links to other sites** open in the phone's browser, not inside the app
   (Capacitor's default for any address other than the site's).
+
+### The whole screen
+
+The web view covers the whole screen, on iPhone and Android, and the site
+keeps its own controls clear of the clock, the camera and the home bar
+(DESIGN.md §5.1; UI_PLAN.md §4.7). The page does it for itself, in
+`lib/phone-screen.ts`:
+
+- it asks for the whole screen with `viewport-fit=cover`, which it never does
+  in a browser's tab. Capacitor's own SystemBars, part of its core, then says
+  how much the phone covers;
+- it sets the clock's ink from Nizmo's theme, with `SystemBars.setStyle`;
+- on Android with a web view from before version 140, Capacitor keeps the page
+  between the phone's bars instead. `NizmoScreen.setGround` gives the strips
+  there the page's colour.
+
+So the site has to be live with it before a build that has it is installed: on
+an older site the page would start under the clock. The other way round is
+fine. An iPhone app built before keeps its frame, with the strips above and
+below, until a new one is installed, and an Android app built before is drawn
+to the edges by the site alone where its web view can.
 
 ### Trying it
 
@@ -193,24 +223,26 @@ under **Artifacts** for 30 days:
   a build from Xcode, it stops opening after 7 days, and it has no push
   notifications or App Attest.
 
-Optional settings (Settings → Secrets and variables → Actions):
+Settings (Settings → Secrets and variables → Actions). Only
+`ANDROID_DEBUG_KEYSTORE` is required, and only by manual Android builds:
 
-- **`GOOGLE_SERVICES_JSON`** (secret): the whole text of the Firebase
+- **`GOOGLE_SERVICES_JSON`** (secret, optional): the whole text of the Firebase
   `google-services.json`, for push notifications on Android.
-- **`ANDROID_DEBUG_KEYSTORE`** (secret): the key the APK is signed with, as
-  base64. Without it each run uses a new key, and Android refuses to install
-  a build over one signed with a different key: the old one has to be
-  uninstalled first, which also forgets the phone's registration. Make one
-  once (Command Prompt, with Android Studio's or any Java's `keytool`):
+- **`ANDROID_DEBUG_KEYSTORE`** (secret, required): the key the APK is signed
+  with, as base64. Without it a manual build stops before it builds anything,
+  and a build whose APK comes out signed with another key fails. Android
+  refuses to install a build over one signed with a different key: the old one
+  has to be uninstalled first, which also forgets the phone's registration.
+  Make one once (Command Prompt, with Android Studio's or any Java's `keytool`):
   ```
   keytool -genkeypair -keystore nizmo-debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
   powershell -c "[Convert]::ToBase64String([IO.File]::ReadAllBytes('nizmo-debug.keystore')) | Set-Clipboard"
   ```
   The second line copies the base64 to the clipboard; paste it as the
   secret's value. Keep the `.keystore` file out of the repository.
-- **`NIZMO_ANDROID_CERT_SHA256`** (variable): optional signing certificate fingerprint. When set, a manual build fails unless the APK is signed by that certificate.
-- **`IOS_RUNNER`** (variable): optional runner label for manual iOS builds, for example `macos-latest`. The default is `macos-15`.
-- **`NIZMO_CLOUD_PROJECT_NUMBER`** (variable): see Attestation below.
+- **`NIZMO_ANDROID_CERT_SHA256`** (variable, optional): the fingerprint of that key. When set, a manual build stops if the secret ever holds another key. Each run's summary shows the fingerprint to copy.
+- **`IOS_RUNNER`** (variable, optional): the GitHub machine for manual iOS builds. The default is `macos-15-intel`, the one pull requests use. If a run stays queued, set it to another label, such as `macos-26`, and run again.
+- **`NIZMO_CLOUD_PROJECT_NUMBER`** (variable, optional): see Attestation below.
 
 ### If the iPhone opens the offline screen
 

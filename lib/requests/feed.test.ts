@@ -226,6 +226,16 @@ describe("a day off's row", () => {
         expect(dayOffRow(employee, request({ userId: "e1" })).dayOff?.credit).toBeNull()
     })
 
+    it("carries what the year its days are in has left (LATER_CHANGES_PLAN.md §7.81)", () => {
+        // This year's is used up, and the closed year still covers it: approving offers the credit.
+        const user = { firstName: "Mona", lastName: "Adel", teamLeaderId: "h1", companyId: "c1", dayOffCredit: 0, dayOffCreditSnapshots: [{ year: 2026, remainingCredit: 4, carriedDays: 0 }] }
+        expect(dayOffRow(admin, request({ user })).dayOff?.credit).toBe(4)
+        expect(dayOffRow(admin, request({ user, date: new Date("2027-01-05T00:00:00Z"), endDate: null })).dayOff?.credit).toBe(0)
+        // Days carried out of it by hand are the next year's now (§7.82).
+        const carried = { ...user, dayOffCreditSnapshots: [{ year: 2026, remainingCredit: 4, carriedDays: 3 }] }
+        expect(dayOffRow(admin, request({ user: carried })).dayOff?.credit).toBe(1)
+    })
+
     it("once decided, says what came of it, and is ordered by when it was", () => {
         const decided = new Date("2026-10-30T12:00:00Z")
         const approved = dayOffRow(admin, request({ status: "APPROVED", daysDeducted: 2.5, deductionType: "SALARY", updatedAt: decided }))

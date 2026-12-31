@@ -1,7 +1,7 @@
 import type { Prisma } from "@prisma/client"
 import { changesOf } from "@/lib/audit-changes"
 import { CASH_ACCOUNT_TITLE_MAX } from "@/lib/cash-accounts"
-import { cashAdvancesInUse, type AdvanceFor } from "@/lib/cash-advances"
+import { canTakeBack, cashAdvancesInUse, owedAsGiven, type AdvanceFor } from "@/lib/cash-advances"
 import { nameInArabic, personName } from "@/lib/names"
 import { APPROVED_STATUSES } from "@/lib/rating"
 import type { RollbackClosed, RollbackWill } from "@/lib/rollback"
@@ -46,10 +46,10 @@ async function balances(db: Db, userIds: string[]) {
 }
 type Balances = Awaited<ReturnType<typeof balances>>
 
-/** Whether they still hold this much of it: on what it was for first, then as running custody. */
-const holds = (held: Balances, companyId: string, userId: string, part: AdvanceFor, amount: number) => {
+/** Whether they still hold this much of it: on what it was for first, then as running custody, but for what the company `owed` them as they were given it. */
+const holds = (held: Balances, companyId: string, userId: string, part: AdvanceFor, amount: number, owed = 0) => {
     const running = held.on(companyId, userId, RUNNING)
-    return isRunning(part) ? running >= amount : cents(amount - Math.max(0, held.on(companyId, userId, part))) <= Math.max(0, running)
+    return isRunning(part) ? canTakeBack(running, amount, owed) : canTakeBack(running, cents(amount - Math.max(0, held.on(companyId, userId, part))))
 }
 
 /** Of these tasks and clients, those custody may still be held for: the task isn't decided, the client isn't archived. */
@@ -70,6 +70,8 @@ type CustodyRow = {
     entry: Given; part: AdvanceFor; amount: number
     /** Given from a cash account, or from the giver's own custody: where it goes back to. */
     movement: Movement | null; giver: Person | null
+    /** What the company owed them as they were given it (§7.51); none for any other act. */
+    owed: number
     /** Everyone's balance as it's read, for the entry. */
     before: number
 }
@@ -108,13 +110,14 @@ export const CUSTODY: RollbackKind<CustodyRow> = {
             const { companyId, userId } = row
             // Put back, it's on what it was for while that's still open, and otherwise on their running balance.
             const part = amount < 0 && !open(partOf(row), userId, row.company) ? RUNNING : partOf(row)
+            const owed = row.kind === "GIVEN" && isRunning(part) ? owedAsGiven(detailsOf(entry)) : 0
             const why: RollbackClosed | null = !cashAdvancesInUse(row.company) ? "CUSTODY_OFF"
                 : row.fundingReversedAt || movement?.reversal ? "CHANGED"
                     : leftCompany(row.user, companyId) || (byGiver(row) && (!giver || leftCompany(giver, companyId))) ? "LEFT"
                         // A settled negative balance goes back below zero; nothing else does.
-                        : amount > 0 && row.kind !== "SETTLED" && !holds(held, companyId, userId, part, amount) ? "SPENT" : null
+                        : amount > 0 && row.kind !== "SETTLED" && !holds(held, companyId, userId, part, amount, owed) ? "SPENT" : null
             return {
-                why, row: { entry: row, part, amount, movement, giver, before: held.all(companyId, userId) },
+                why, row: { entry: row, part, amount, movement, giver, owed, before: held.all(companyId, userId) },
                 item: { seenAt: row.id, will: entry.action as CustodyAction, purpose: row.note, amount: Math.abs(amount).toFixed(2), date: dayOf(row.date), ...namesOf(row.user) },
             }
         }
@@ -123,7 +126,7 @@ export const CUSTODY: RollbackKind<CustodyRow> = {
         const { holdCustody } = await import("./cash-advance.service")
         await holdCustody(tx, { companyId: entry.companyId, parts: [{ taskId: entry.forTaskId, clientId: entry.forClientId }], accountId: movement?.accountId, people: [entry.userId, ...(giver ? [giver.id] : [])] })
     },
-    async undo(entry, { entry: row, part, amount, movement, giver, before }, { by, reason, name }) {
+    async undo(entry, { entry: row, part, amount, movement, giver, owed, before }, { by, reason, name }) {
         const { takeBack, todayIn } = await import("./cash-advance.service")
         const { companyId, userId } = row, { tx } = by
         const correction = {
@@ -131,7 +134,7 @@ export const CUSTODY: RollbackKind<CustodyRow> = {
             recordedById: by.superAdminId, recordedByName: name || null,
         }
         if (amount > 0 && row.kind !== "SETTLED") {
-            if (!await takeBack(tx, { ...correction, userId, fundingSource: row.fundingSource }, part, amount)) throw new Error("ROLLBACK_SPENT")
+            if (!await takeBack(tx, { ...correction, userId, fundingSource: row.fundingSource }, part, amount, owed)) throw new Error("ROLLBACK_SPENT")
         } else await tx.cashAdvanceEntry.create({ data: { ...correction, userId, amount: -amount, forTaskId: part.taskId, forClientId: part.clientId } })
         if (row.kind === "GIVEN") {
             await tx.cashAdvanceEntry.update({ where: { id: row.id }, data: { fundingReversedAt: new Date() } })
