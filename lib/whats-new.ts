@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-31",
+        en: "While a month's payroll is a draft, the Payroll page now warns of anyone whose salary advance installments and other debts together take more of their pay than the limit in the company's settings, and shows how much over. An installment can be moved to a later month from there. The month can still be approved as it is.",
+        ar: "أثناء كون رواتب الشهر مسودة، أصبحت صفحة كشف الرواتب تنبّه إلى من تأخذ أقساط سلفته وديونه الأخرى معًا من راتبه أكثر من الحد المحدد في إعدادات الشركة، وتوضح مقدار الزيادة. ويمكن نقل القسط إلى شهر لاحق من المكان نفسه. ويبقى اعتماد الشهر كما هو ممكنًا.",
+    },
+    {
+        on: "2026-12-31",
         en: "Custody can be given to someone whose balance is below zero, even if it stays below zero after it. Given from a cash account by mistake, it can now be reversed too, and their balance goes back to what it was.",
         ar: "يمكن إعطاء العهدة لمن رصيده أقل من الصفر، حتى إن بقي أقل من الصفر بعدها. وإذا أُعطيت بالخطأ من حساب نقدي، أصبح من الممكن عكس التحويل أيضًا، ويعود الرصيد كما كان.",
     },

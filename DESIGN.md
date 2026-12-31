@@ -3760,6 +3760,29 @@ These are built once, in the building-blocks PR, and every page uses them
   - In the audit log, on the salary advance: settled, what was left, from
     which installment, and how; moved, which installment, from which
     payroll month and to which.
+- **Debts over the limit** (`LATER_CHANGES_PLAN.md` §7.12): the Payroll
+  page's warning, on a draft, of whose debts take more of the month's pay
+  than the company's limit on all debts together, 25% unless changed.
+  - **A card** in the Waiting on someone colour (§2.3), after the people
+    whose month couldn't be worked out and before the list of everyone,
+    there only while somebody is over it. It says what the limit is, and
+    that the month can be approved as it is: nothing waits on it.
+  - **Each person is a row** that opens (Rows, above): "3,000.00 taken for
+    debts, 33.33% of net pay", and at its end "750.00 over the limit".
+    Opened, how it was worked out: Monthly net pay, Most for debts (25%),
+    then each of the month's lines for debts, as their payslip has them.
+  - **Counted** are a salary advance's installments and what's taken back
+    of a debt, of the monthly salary's net pay after the payroll
+    deductions, whatever the month's attendance: the same measure as when
+    a salary advance is asked for. Exactly at the limit isn't over it.
+  - **Move the next installment,** at the row's end, for whoever may manage
+    their salary advances, where one is due in that month: the profile
+    card's own dialog (Managing a salary advance, above). Moved, the
+    register is read again. With more than one due, the largest is first.
+    Someone whose debts aren't salary advances has no button.
+  - **In the list of everyone,** the same people have a badge beside their
+    name, "Debts over the limit".
+  - An approved month has neither, as its figures are fixed.
 - **A salary advance at a contract's end** (`LATER_CHANGES_PLAN.md` §7.5,
   step 5b; the owner's answers of 29 November): ending a contract asks
   whoever ends it what happens to what's left of the person's salary

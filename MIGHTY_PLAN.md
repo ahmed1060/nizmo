@@ -5,8 +5,8 @@ word, with a status for each point. New plans go in it too. It was put together
 on 31 December 2026, from `main` at `4b57c297`, and the 14 files it came from
 were then deleted.
 
-It holds 1791 points: 1374 done, and 161 pieces of work still open (§2).
-Of the ones done, 70 are verified and 1304 aren't yet.
+It holds 1791 points: 1376 done, and 160 pieces of work still open (§2).
+Of the ones done, 70 are verified and 1306 aren't yet.
 
 ## 1. How to read it
 
@@ -62,7 +62,7 @@ View raw, or in an editor.
 
 | Plan | Points | Done | In progress | Not started | Dropped | Info | Done and verified |
 |---|---|---|---|---|---|---|---|
-| `LATER_CHANGES_PLAN.md` | 467 | 378 | 5 | 38 | 36 | 10 | 37 |
+| `LATER_CHANGES_PLAN.md` | 467 | 380 | 4 | 37 | 36 | 10 | 37 |
 | `THIRD_CHANGES_PLAN.md` | 38 | 22 | 2 | 7 | 3 | 4 | 0 |
 | `TAX_SERVER_PLAN.md` | 38 | 27 | 2 | 7 | 1 | 1 | 0 |
 | `TAX_SERVER_BUILD_PLAN.md` | 31 | 20 | 2 | 8 | 0 | 1 | 0 |
@@ -77,7 +77,7 @@ View raw, or in an editor.
 | `UI_PLAN.md` | 420 | 386 | 1 | 3 | 10 | 20 | 7 |
 | `mobile/RELEASE_PLAN.md` | 52 | 4 | 5 | 41 | 0 | 2 | 0 |
 | Everything else (§5.15) | 33 | 24 | 2 | 3 | 2 | 2 | 1 |
-| **All** | 1791 | 1374 | 35 | 178 | 120 | 84 | 70 |
+| **All** | 1791 | 1376 | 34 | 177 | 120 | 84 | 70 |
 
 ## 2. What's open now
 
@@ -140,11 +140,10 @@ is listed once. The first groups are in the owner's order.
 - **Not started** · LATER_CHANGES_PLAN.md §7.35 · moved-place-recheck: Moving a task's place re-checks only locations with proof
 - **Not started** · LATER_CHANGES_PLAN.md §7.35 · company-without-app: A company without the app: browser locations wait for their reviewer. Part of the same decision; waits for the review
 
-### Decided in a plan, and found missing or partial in the code (8)
+### Decided in a plan, and found missing or partial in the code (7)
 
 - **In progress** · ATTENDANCE_PLAN.md §13.1 · partial-overtime: Approve part of a day's overtime from the screen. Minutes can be typed only when approving ahead of the day
 - **In progress** · CLIENT_PORTAL_PLAN.md §5.5: The privacy policy's line on a client's people. The invitation is there; the update email isn't, and it still says they see 'that client's tax position only', untrue since documents, statements and the Tax Authority's tab
-- **Not started** · LATER_CHANGES_PLAN.md §7.12 · payroll-page-warning: The Payroll page warns of a month over the limit on all debts. Never listed as left out: found by reading the code
 - **Not started** · ATTENDANCE_PLAN.md §13.1 · mark-leave: Mark an absent day as leave from the Exceptions screen. In the plan's table, nowhere said to be dropped
 - **Not started** · ATTENDANCE_PLAN.md §13.4 · integrity-spike: Red notice when failed check-ins suddenly rise. The Check-ins page shows the numbers, but nobody is told
 - **Not started** · ATTENDANCE_PLAN.md §15 · prune-punches: Delete old raw scans of paid months. First due in January 2028 by its own rule
@@ -343,7 +342,7 @@ CLIENTS is `CLIENTS_PLAN.md`, THIRD is `THIRD_CHANGES_PLAN.md`.
 
 ### `LATER_CHANGES_PLAN.md`, §1 to §7.18
 
-- **The Payroll page's warning of a month over the limit on all debts.** Decided at 2563-2567 and planned "with salary advances" at 2636-2638; §7.12 (2533) and §7.5 (1669) both say Done. The code has no such warning: `debtsLimitPercent` is read only by the salary advance and settings services. Holds today: not built. Nothing in the file says it was dropped.
+- **The Payroll page's warning of a month over the limit on all debts.** Decided at 2563-2567 and planned "with salary advances" at 2636-2638; §7.12 (2533) and §7.5 (1669) both say Done. The code has no such warning: `debtsLimitPercent` is read only by the salary advance and settings services. Nothing in the file said it was dropped. Holds today: built in #665.
 - **Missions' days back.** §7.4, 4c (1651) and 1578 say the policy holds a number of days, 7 unless changed. §7.20 point 5 (line 2869 on, #448) removed it, and the code agrees (`lib/mission-days-back.test.ts`). §7.20 holds.
 - **The first day a request may be asked for.** §7.4 (1565, 1586, 1623) says never before the 1st of last month. §7.20 point 4 says from the payroll month's first day, or last month's until its payroll is approved. §7.20 holds.
 - **Missing punches.** 1580 says no limit, later. §7.20 point 6 (#448) limits how far back (`MISSING_PUNCH_OUT_OF_RANGE`). Only "how many a month" is still later.
@@ -671,12 +670,12 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | §7.10 · companies-moved | Done | No | The live companies moved to payday on day 1 of the month after | by #430's migration 20270124000000_payday_and_close. outside the code; no check of it in production found in this file's log |
 | §7.10 · dont-move-payday | Dropped | - | A payday that stays on a day off | not offered, the owner 27 November; a day picked by hand for one month still stays |
 | §7.11 | Done | No | Clearer words on Attendance's Exceptions | #430; "Don't deduct", "Deduct per policy", "Present, no deduction" in lib/translations/en.ts |
-| §7.12 | In progress | No | Payroll deductions: income tax, social insurance and the company's own | #440, #442, #456, #491 on main; the Payroll page's warning of a month over the limit on all debts isn't. heading says Done; see item payroll-page-warning |
+| §7.12 | Done | No | Payroll deductions: income tax, social insurance and the company's own | #440, #442, #456, #491; the Payroll page's warning of a month over the limit on all debts in #665 |
 | §7.12 · 9a | Done | No | The company's deductions, on a card and as payslip lines | #440; components/CompanyDeductionsCard.tsx, payroll-deduction.service.ts. no company had set one by 29 November (lines 2680-2681) |
 | §7.12 · 9b | Done | No | Each person's deductions: as the company, their own, or not applied | #442; components/profile/PersonDeductionsCard.tsx |
 | §7.12 · brackets-and-insured-wage | Done | No | Income tax brackets and insured wage limits | #491; taxBrackets and insuredWage in lib/payroll-deductions.ts. planned for later here, merged 10 December |
 | §7.12 · debts-limit | Done | No | The limit on all debts together, checked when an advance is asked for | #445, #449; debtsLimitPercent in salary-advance-policy.service.ts |
-| §7.12 · payroll-page-warning | Not started | No | The Payroll page warns of a month over the limit on all debts | decided 27 November (lines 2563-2567 and 2636-2638); debtsLimitPercent is read only by the salary advance and settings services, nothing in payroll/page.tsx or the payroll services. never listed as left out: found by reading the code |
+| §7.12 · payroll-page-warning | Done | No | The Payroll page warns of a month over the limit on all debts, and moves an installment from there | #665; lib/debts-limit.ts, payroll/DebtsOverLimit.tsx. decided 27 November (lines 2563-2567 and 2636-2638), found missing by reading the code, mockup approved 31 December |
 | §7.12 · 9c | Done | No | A final settlement takes the payroll deductions, by the days worked | #456; settlement.service.ts. the text still says waiting to merge; no settlement had been made in production by 29 November |
 | §7.13 | Done | No | A salary change says which payroll it's for | #437; SALARY_MONTH_PASSED, PAYROLL_MONTH_LOCKED. the fix itself was confirmed on real payslips (see its item) |
 | §7.13 · zero-salary-fix | Done | Yes | Two November payslips that paid days at 0 put right | #437. The owner recalculated November's payroll draft on the real site, "so the two payslips paid at 0 are put right" (lines 7348-7349 and 2717-2719, 29 November) |
@@ -4970,7 +4969,7 @@ with قبول: «قبول العذر» and «قبول».
 
 ### LATER_CHANGES_PLAN.md §7.12 Payroll deductions (Done, #440, #442, #456 and #491, merged 28 November to 10 December)
 
-> **Status: In progress** · **Verified: No** · open inside it: payroll-page-warning
+> **Status: Done** · **Verified: No**
 
 Talked through with the owner on 2026-11-27, from the law's limit on
 installments (§7.9).
@@ -5076,6 +5075,25 @@ installments (§7.9).
    - **With salary advances (§7.5):** the 25% limit's setting, its check
      when one's asked for, and the Payroll page's warning, as the debts it
      counts arrive with them.
+   - **The Payroll page's warning (#665; the mockup approved by the owner on
+     31 December 2026, `DESIGN.md` §5.5, Debts over the limit):** a draft
+     lists whose debts take more of the month than the limit, by how much,
+     and how it was worked out.
+     - Counted: a salary advance's installments and what's taken back of a
+       debt, as the month's lines have them. Not attendance, other
+       deductions, tax, insurance or custody.
+     - The limit is a share of the same net pay as when an advance is asked
+       for: the monthly salary, at the month's end, less the payroll
+       deductions, whatever the attendance.
+     - A warning only: approving asks nothing more, and an approved month
+       has none.
+     - The owner asked for something to do about it there: Move the next
+       installment, beside whoever has one due in that month, opens the
+       profile card's own dialog (§7.5, step 5a) and asks what it asks. The
+       ones after it follow, one a month, so two are never taken in one
+       month. A debt that isn't a salary advance can't be put off, so it has
+       no such button.
+     - No migration, no new permission.
    - **9c, a contract's final settlement** (decided by the owner on 29
      November; built in one PR, `DESIGN.md` first, waiting to merge): the
      settlement takes the payroll deductions a payslip would, by the days

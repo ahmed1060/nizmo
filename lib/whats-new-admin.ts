@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-31",
+        prs: [665],
+        en: "The Payroll page's warning of debts over the limit (lib/debts-limit.ts) reads each company's debtsLimitPercent, 25 unless changed, against the same net pay as asking for a salary advance. It counts the SALARY_ADVANCE and DEBT_RECOVERY lines, on a draft only, and never stops an approval. Moving an installment from it needs Manage salary advances, so the Super Admin sees the warning without the button. No migration, no new permission.",
+        ar: "يقرأ تنبيه الديون المتجاوزة للحد في صفحة كشف الرواتب (lib/debts-limit.ts) قيمة debtsLimitPercent لكل شركة، وهي ٢٥ ما لم تُغيَّر، من صافي الراتب نفسه الذي يُحسب عند طلب سلفة. ويحتسب سطور SALARY_ADVANCE وDEBT_RECOVERY في المسودة فقط، ولا يوقف الاعتماد. ونقل القسط منه يتطلب صلاحية إدارة سلف الراتب، فيظهر التنبيه للسوبر أدمن دون الزر. بلا ترحيل ولا صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-31",
         prs: [649, 654],
         en: "Custody given to someone whose balance stays below zero can be rolled back from its entry in the audit log, as well as reversed on its cash account. Only what they were left holding has to be there still: the part that paid what the company owed them as it was recorded comes back as owed. No migration, no new permission.",
         ar: "يمكن التراجع عن عهدة أُعطيت لمن بقي رصيده أقل من الصفر من إدخالها في سجل المراجعة، وكذلك عكسها في حسابها النقدي. ولا يُشترط أن يبقى معه إلا ما زاد على المستحق له: فالجزء الذي سدّد ما كان مستحقًا له على الشركة وقت التسجيل يعود مستحقًا كما كان. بلا ترحيل ولا صلاحية جديدة.",
