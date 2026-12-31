@@ -7439,7 +7439,7 @@ export const en = {
         records_expiry_date: "Expiry date",
         records_reminder: "Remind, days before",
         records_reminder_label: "Reminder",
-        records_reminder_hint: "Whoever added the record is reminded then, and again on the day.",
+        records_reminder_hint: "Everyone who sees this client is reminded then, and again on the day.",
         records_reminder_needs_date: "Choose an expiry date for the reminder to count back from.",
         records_reminder_range: "Choose from 1 to 365 days.",
         records_reminder_before: "{days} before",

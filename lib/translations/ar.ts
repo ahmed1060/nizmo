@@ -7405,7 +7405,7 @@ export const ar = {
         records_expiry_date: "تاريخ الانتهاء",
         records_reminder: "التذكير، قبلها بأيام",
         records_reminder_label: "التذكير",
-        records_reminder_hint: "يُذكَّر من أضاف السجل حينها، ثم في يوم الانتهاء.",
+        records_reminder_hint: "يُذكَّر حينها كل من يظهر له هذا العميل، ثم في يوم الانتهاء.",
         records_reminder_needs_date: "يُرجى اختيار تاريخ انتهاء ليُحسب التذكير منه.",
         records_reminder_range: "يُرجى اختيار مدة من ١ إلى ٣٦٥ يومًا.",
         records_reminder_before: "قبلها بـ {days}",

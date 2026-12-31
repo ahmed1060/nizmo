@@ -1,5 +1,5 @@
 import { hasModule, resolveBundles } from "@/lib/features/bundles"
-import { PACKAGE_FACTS } from "./company-package"
+import { companyHasModule, PACKAGE_FACTS } from "./company-package"
 import { andSeenClient, ofSeenClients, seenClients, seersOf, seesClient } from "./client-visibility"
 import { addDocumentReminder, notifyDocumentChange, remindOfMovedRecord } from "./portal-documents.service"
 import { Prisma } from "@prisma/client"
@@ -11,7 +11,6 @@ import { calendarDateStr, endOfDayIn } from "@/lib/time"
 import { resolveTimeZone } from "@/lib/timezone"
 import { can } from "@/lib/permissions/can"
 import { holdersOf } from "@/lib/permissions/holders"
-import { contractEnded } from "@/lib/client-accountant"
 import { changesOf } from "@/lib/audit-changes"
 import { mayOpenWaitingTaskRequest, type TaskRequestViewer } from "@/lib/task-request-access"
 import type { Permission } from "@/lib/permissions/catalogue"
@@ -275,47 +274,45 @@ async function removeFiles(files: readonly RecordFile[], companyId: string) {
 }
 
 /**
+ * Who a record's notices go to: everyone at work who sees its client and may
+ * open its records, whoever added it (the owner, 31 December;
+ * CLIENTS_PLAN.md §9.2). That's the client's responsible accountant, the
+ * others who work on it, and whoever sees every client; each once, however
+ * many ways they see it. Null in a company whose package has no records:
+ * its people aren't owed one, as its link opens for nobody there.
+ */
+async function toldOf(tx: Prisma.TransactionClient, clientId: string): Promise<string[] | null> {
+    const client = await tx.client.findUnique({ where: { id: clientId }, select: { companyId: true } })
+    if (!client || !await companyHasModule(client.companyId, "RECORDS", tx)) return null
+    const people = await tx.user.findMany({
+        where: { companyId: client.companyId, status: { in: ["ACTIVE", "OFFLINE"] }, AND: [seersOf(clientId), holdersOf("records.view")] },
+        select: { id: true },
+    })
+    return people.map(person => person.id)
+}
+
+/**
  * A record's notice, in its own transaction, with the record held and
  * whoever it goes to held too, so they can't be deleted while it's sent.
  * The record is held first, as an edit and its company's deletion hold it
  * before the people its company deletes. A user's own deletion holds them
  * before their records, so they're asked for without waiting: one being
- * deleted means letting go, and going again once they are, when the record
- * no longer names them (Codex on #82). A Super Admin who added it is held
- * the same way. Empty for nobody to send it to.
+ * deleted means letting go, and going again once they are (Codex on #82).
  *
- * One added by someone who doesn't see its client any more goes to the
- * client's responsible accountant instead, or, with none at work, to whoever
- * sees every client and their records: it's still owed, and whoever added it
- * couldn't open it (CLIENTS_PLAN.md §9.2).
+ * With nobody at work who sees the client, it isn't sent, and not marked as
+ * sent either, nor is the client reminded yet: it's still owed, and goes once
+ * somebody does, while its day lasts.
  */
-type Recipient = { userId: string } | { superAdminId: string }
-
-async function toldOf(tx: Prisma.TransactionClient, clientId: string, addedBy: string): Promise<string[]> {
-    if (await tx.user.findFirst({ where: { AND: [{ id: addedBy }, seersOf(clientId)] }, select: { id: true } })) return [addedBy]
-    const client = await tx.client.findUnique({ where: { id: clientId }, select: { companyId: true, responsibleAccountant: { select: { id: true, status: true } } } })
-    const accountant = client?.responsibleAccountant
-    if (accountant && !contractEnded(accountant.status)) return [accountant.id]
-    if (!client) return []
-    const all = await tx.user.findMany({
-        where: { companyId: client.companyId, status: { in: ["ACTIVE", "OFFLINE"] }, AND: [holdersOf("clients.view_all"), holdersOf("records.view")] },
-        select: { id: true }, orderBy: { id: "asc" },
-    })
-    return all.map(person => person.id)
-}
-
-async function withNotice(recordId: string, send: (tx: Prisma.TransactionClient, to: Recipient[]) => Promise<void>) {
+async function withNotice(recordId: string, send: (tx: Prisma.TransactionClient, to: string[]) => Promise<void>) {
     for (let attempt = 1; ; attempt++) {
         try {
             return await prisma.$transaction(async tx => {
-                const [held] = await tx.$queryRaw<{ createdById: string | null; createdBySuperAdminId: string | null; clientId: string }[]>`SELECT "createdById", "createdBySuperAdminId", (SELECT s."clientId" FROM "ClientSection" s WHERE s.id = "ClientNote"."sectionId") AS "clientId" FROM "ClientNote" WHERE id = ${recordId} FOR NO KEY UPDATE`
-                if (!held) return
-                const to: Recipient[] = []
-                for (const userId of held.createdById ? await toldOf(tx, held.clientId, held.createdById) : []) {
-                    if ((await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "User" WHERE id = ${userId} FOR KEY SHARE NOWAIT`).length) to.push({ userId })
-                }
-                if (!to.length && held.createdBySuperAdminId && (await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "SuperAdmin" WHERE id = ${held.createdBySuperAdminId} FOR KEY SHARE NOWAIT`).length) to.push({ superAdminId: held.createdBySuperAdminId })
-                await send(tx, to)
+                const [held] = await tx.$queryRaw<{ clientId: string | null }[]>`SELECT (SELECT s."clientId" FROM "ClientSection" s WHERE s.id = "ClientNote"."sectionId") AS "clientId" FROM "ClientNote" WHERE id = ${recordId} FOR NO KEY UPDATE`
+                if (!held?.clientId) return
+                const people = await toldOf(tx, held.clientId)
+                if (!people) return await send(tx, [])
+                const there = people.length ? await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "User" WHERE id = ANY(${people}) ORDER BY id FOR KEY SHARE NOWAIT` : []
+                if (there.length) await send(tx, there.map(person => person.id))
             })
         } catch (error) {
             if (attempt >= 5 || !lockNotAvailable(error)) throw error
@@ -974,11 +971,10 @@ export class RecordService {
     }
 
     /**
-     * The daily reminder (vercel.json): whoever added a record, or whoever
-     * answers for its client where they don't see it any more (toldOf), hears
-     * about it the day it expires, and the chosen number of days before, each day
-     * counted where the record's company is. Each is sent once per deadline;
-     * changing the date owes them again.
+     * The daily reminder (vercel.json): everyone who sees a record's client and
+     * its records (toldOf) hears about it the day it expires, and the chosen
+     * number of days before, each day counted where the record's company is.
+     * Each is sent once per deadline; changing the date owes them again.
      */
     static async checkExpiries() {
         let expiringToday = 0
@@ -1010,16 +1006,8 @@ export class RecordService {
                 const claimed = await tx.clientRecord.updateMany({ where: { id: record.id, expiryDate: record.expiryDate, notifiedOnExpiry: false }, data: { notifiedOnExpiry: true } })
                 if (!claimed.count) return
                 expiring++
-                for (const recipient of to) {
-                    await tx.notification.create({
-                        data: {
-                            ...recipient,
-                            type: "NOTE_EXPIRING",
-                            ...noticeRow({ key: "notice_note_expiring_today", params: { snippet: record.content.slice(0, 20), client: clientParam(record.section.client!) } }),
-                            relatedId: link(record.id),
-                        },
-                    })
-                }
+                const notice = { type: "NOTE_EXPIRING", ...noticeRow({ key: "notice_note_expiring_today", params: { snippet: record.content.slice(0, 20), client: clientParam(record.section.client!) } }), relatedId: link(record.id) }
+                await tx.notification.createMany({ data: to.map(userId => ({ userId, ...notice })) })
             })
         }
 
@@ -1038,16 +1026,8 @@ export class RecordService {
                 })
                 if (!claimed.count) return
                 reminded++
-                for (const recipient of to) {
-                    await tx.notification.create({
-                        data: {
-                            ...recipient,
-                            type: "NOTE_REMINDER",
-                            ...noticeRow({ key: "notice_note_expiring", params: { snippet: record.content.slice(0, 20), client: clientParam(record.section.client!), days: daysBetween(today, expires) } }),
-                            relatedId: link(record.id),
-                        },
-                    })
-                }
+                const notice = { type: "NOTE_REMINDER", ...noticeRow({ key: "notice_note_expiring", params: { snippet: record.content.slice(0, 20), client: clientParam(record.section.client!), days: daysBetween(today, expires) } }), relatedId: link(record.id) }
+                await tx.notification.createMany({ data: to.map(userId => ({ userId, ...notice })) })
                 // Not from the section as read above: the helper reads whether it's shared now. A share in
                 // progress locks the section's records before its catch-up, so it waits for this claim, or
                 // this waits for it (PR 576). No section lock here: deleting one locks it before its records.

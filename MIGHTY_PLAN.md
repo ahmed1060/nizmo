@@ -5,8 +5,8 @@ word, with a status for each point. New plans go in it too. It was put together
 on 31 December 2026, from `main` at `4b57c297`, and the 14 files it came from
 were then deleted.
 
-It holds 1791 points: 1373 done, and 162 pieces of work still open (§2).
-Of the ones done, 70 are verified and 1303 aren't yet.
+It holds 1791 points: 1374 done, and 161 pieces of work still open (§2).
+Of the ones done, 70 are verified and 1304 aren't yet.
 
 ## 1. How to read it
 
@@ -68,7 +68,7 @@ View raw, or in an editor.
 | `TAX_SERVER_BUILD_PLAN.md` | 31 | 20 | 2 | 8 | 0 | 1 | 0 |
 | `FIRST_CHANGES_PLAN.md` | 12 | 10 | 0 | 0 | 1 | 1 | 0 |
 | `ATTENDANCE_PLAN.md` | 247 | 159 | 11 | 47 | 14 | 16 | 14 |
-| `CLIENTS_PLAN.md` | 159 | 132 | 0 | 2 | 19 | 6 | 8 |
+| `CLIENTS_PLAN.md` | 159 | 133 | 0 | 1 | 19 | 6 | 8 |
 | `CLIENT_PORTAL_PLAN.md` | 112 | 83 | 2 | 10 | 13 | 4 | 0 |
 | `CLIENT_PORTAL_ROUND_2_PLAN.md` | 70 | 60 | 3 | 3 | 1 | 3 | 0 |
 | `CLIENT_PORTAL_ROUND_2_HANDOFF.md` | 8 | 2 | 0 | 1 | 0 | 5 | 0 |
@@ -77,7 +77,7 @@ View raw, or in an editor.
 | `UI_PLAN.md` | 420 | 386 | 1 | 3 | 10 | 20 | 7 |
 | `mobile/RELEASE_PLAN.md` | 52 | 4 | 5 | 41 | 0 | 2 | 0 |
 | Everything else (§5.15) | 33 | 22 | 3 | 4 | 2 | 2 | 1 |
-| **All** | 1791 | 1373 | 36 | 178 | 120 | 84 | 70 |
+| **All** | 1791 | 1374 | 36 | 177 | 120 | 84 | 70 |
 
 ## 2. What's open now
 
@@ -256,7 +256,6 @@ is listed once. The first groups are in the owner's order.
 - **Not started** · ATTENDANCE_PLAN.md §17.14 · supabase-pro: Move to Supabase Pro once a paying customer's payroll is there. The owner's decision; adds downloadable backups
 - **Not started** · ATTENDANCE_PLAN.md Phase 0 · exit-real-month: A real company runs a full month and agrees the numbers are right. The phase was built without it; the first customer's November data started from 1 November
 - **Not started** · ATTENDANCE_PLAN.md §21 · step-4: Pick a pilot company before Phase 0. Overtaken in practice by the first customer; goes with Phase 0's full real month
-- **Not started** · CLIENTS_PLAN.md §0.2 · reminder-who: The owner's answer: is whoever added a record the right person to remind? Open question; the feature is built the proposed way
 - **Not started** · CLIENT_PORTAL_PLAN.md §5.3 · reset-code-language: The password reset code's email in the person's own language. 'in English as theirs is for now' (line 760); the two-factor code emailed at sign-in uses the same English email; no later plan found takes it up
 - **Not started** · CLIENT_PORTAL_PLAN.md §10 · staff-drag-new: Staff drag the new button in place of the owner's older copy. Outside the code; not needed for a company on the office's tax server
 - **Not started** · CLIENT_PORTAL_PLAN.md §13 · send-to-nizmo: The export button hands its rows straight to Nizmo's upload. Starts with a test on the real portal; the office's tax server (#623 to #627) does away with the file where a company uses it
@@ -1393,8 +1392,8 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | §0.2 · add-record | Done | No | Add record on the Records page opens the whole form there | #82; RecordForm.tsx, api/records/clients |
 | §0.2 · files | Done | No | A record holds text and up to 10 files of 4 MB, removed from storage when unused | RECORD_FILES_MAX = 10 in lib/record-files.ts, RemovedRecordFile, api/records/uploads. photos and scanned PDFs are made smaller as they're picked since #620 and #621 |
 | §0.2 · expires-soon | Done | No | Expires soon shows from 30 days before the date, Expired after it | EXPIRES_SOON_DAYS = 30 in lib/record-expiry.ts. was Proposed; the owner settled on 30 days on 26 December (LATER §7.73) |
-| §0.2 · reminder | Done | No | A reminder to whoever added the record, some days before and on the day | record.service.ts withNotice, reading createdById and createdBySuperAdminId. built as proposed; the owner's answer isn't recorded, see its own row |
-| §0.2 · reminder-who | Not started | No | The owner's answer: is whoever added a record the right person to remind? | marked Proposed, 'to confirm or change' (132); no answer in the change log or later plans. open question; the feature is built the proposed way |
+| §0.2 · reminder | Done | No | A reminder of a record's expiry, some days before and on the day | record.service.ts withNotice; since #661 it goes to everyone who sees the client, see the next row |
+| §0.2 · reminder-who | Done | No | The owner's answer: is whoever added a record the right person to remind? | answered 31 December: no, everyone who sees the client is, for every record (§9.2); #661, record.service.ts toldOf, lib/record-reminders.test.ts |
 | §0.2 · no-delete-with-records | Dropped | - | A client with records can't be deleted until its records are | client.service.ts archives it instead. replaced by §4.3: a client with records is archived (#102) |
 | §0.3 | Done | Yes | Shipping the rename in four small PRs without breaking production | production run: 0c's grants renamed (1774), 0d's window 22:35-22:46 UTC with no errors after (1799); #82, #92, #94, #95 all merged 23 October; no @map of Vendor left, stored-names.ts gone |
 | §0.3 · 0a | Done | No | 0a: records move onto clients, with new permission names | #82, merged 23 October; migration 20261104000000_records_on_clients |
@@ -1522,7 +1521,7 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | §8 · rest-ui | Done | No | Then the rest of the UI plan: old pages one by one, and one Requests page | #117 to #222; UI_PLAN.md line 5171 says every page is on the building blocks. its own rows belong to UI_PLAN.md |
 | §8 · ui-tools | Done | No | The design tools are kept with the project | #77; .claude/skills holds ui-ux-pro-max and the others |
 | §9 | Info | - | Later: future enhancements | empty: 'Nothing waits here now'. two were added on 31 December 2026, §9.1 and §9.2 |
-| §10 | Info | - | Open questions | none left; the last answered on 15 October in UI_PLAN.md §2-§3. one Proposed point in §0.2 has no recorded answer: see reminder-who |
+| §10 | Info | - | Open questions | none left; the last answered on 15 October in UI_PLAN.md §2-§3, and the one Proposed point in §0.2 on 31 December (#661) |
 | §11 | Info | - | What was turned down | each below |
 | §11 · paid-to-locations | Dropped | - | 'Paid to' picked from shared locations | turned down |
 | §11 · owed-to-shops | Dropped | - | Tracking money owed to shops | turned down. the company doesn't buy on credit |
@@ -16352,7 +16351,7 @@ Production has no data in these parts, so now is the right time.
 
 ### CLIENTS_PLAN.md §0.2 Today's Clients section becomes Records, and moves onto clients (Decided)
 
-> **Status: Done** · **Verified: No** · open inside it: reminder-who
+> **Status: Done** · **Verified: No**
 
 - Today's Clients section keeps, for each business, **sections** of
   **notes**. A note can have an attached file, an expiry date and a
@@ -16443,8 +16442,10 @@ change):
 - **"Expires soon"** shows from 30 days before a record's expiry date, up to
   and including the day, and "Expired" after it. The filter has both, with
   "Expired" beside the decided "Expiring soon".
-- **A reminder** goes to whoever added the record, a Super Admin too, as
-  it did in the old section: the chosen number of days before, and on the day. It says how
+- **A reminder** went to whoever added the record, a Super Admin too, as
+  it did in the old section, until the owner decided on 31 December 2026 that
+  everyone who sees the client gets it (§9.2). It goes the chosen number of
+  days before, and on the day. It says how
   many days are actually left. Changing the date or the reminder sends them
   again for the new date; the old section never did, so a renewed licence
   was never reminded about again.
@@ -17812,6 +17813,8 @@ An advance for a particular task or client was here, and moved to §7.9 on
 
 - The mockup is approved. One responsible accountant for each client, whose name and number the client's people see, and any number of other employees who see the client and work on it.
 - See all clients is the built-in Admin role's alone at first. The owner gives it to others once the feature is out.
+- A client record's expiry reminder goes to everyone who sees the client: its responsible accountant, the others on it, and whoever sees every client. That's for every record, and whoever added it isn't told for adding it.
+- Nobody is added to clients by themselves as it goes live, whatever work they have. The owner adds whoever needs one.
 - Someone given a task for a client they aren't on sees the client's name on the task and nothing else: the client's page and records don't open. If they need them, they're added to the client.
 
 **As built (#661):**
@@ -17822,7 +17825,7 @@ An advance for a particular task or client was here, and moved to §7.9 on
 - Whoever adds a client and doesn't see them all is on it from the start.
 - The accountant is picked, and the others added and removed, in Who's responsible for this client on its page, by whoever holds `clients.pick_accountant`, now "Pick who's responsible for a client". It no longer needs the client portal, and the picker is gone from the tax position's foot.
 - The Clients page has a Responsible column in place of who added the client.
-- A record's expiry reminder goes to whoever added the record while they see the client, or else to its responsible accountant, or to whoever sees every client where it has none.
+- A record's expiry reminder goes to each of the people who see the client once, of those at work whose role holds See records. While there's nobody to tell, it isn't marked as sent, and goes once there is.
 - A task made from an approved request, or added under another task, keeps that one's client whoever makes it.
 
 ---
