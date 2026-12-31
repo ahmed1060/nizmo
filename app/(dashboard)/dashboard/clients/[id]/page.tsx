@@ -243,9 +243,11 @@ export default function ClientPage() {
             )}
             {seesRecords && !sectionsFailed && (
                 <>
-                    <Section title={modules.label('records')}>
+                    {/* Its latest, then its sections, each on a page of its own (§9.1). */}
+                    <Section title={modules.label('records')} action={<SectionLink href={`/dashboard/records?clientId=${encodeURIComponent(id)}`}>{t('records_view_all')}</SectionLink>}>
                         <RecordsList
                             clientId={id}
+                            recent
                             sections={sections}
                             adding={!archived && adding && can('records.contribute')}
                             onAddingChange={archived ? undefined : setAdding}

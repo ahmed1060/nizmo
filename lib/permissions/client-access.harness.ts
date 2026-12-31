@@ -14,7 +14,8 @@ const clientRow = (id: string) =>
 
 const sectionRow = (id: string) => {
     const clientId = ({ "s-1": "v-1", "s-2": "v-2" } as Record<string, string>)[id]
-    return clientId ? { id, title: "A section", clientId, client: { companyId: clientRow(clientId).companyId } } : null
+    // Of text records, so adding and editing one needs no file.
+    return clientId ? { id, title: "A section", kind: "TEXT", clientId, client: { companyId: clientRow(clientId).companyId } } : null
 }
 
 const recordRow = (id: string) => {
@@ -74,7 +75,7 @@ export const prismaMock: any = new Proxy({}, {
             if (text.includes("WITH matching")) return [{ total: 0, page: [] }]
             if (text.includes('FROM "Client"')) return clientRow(values[0]) ? [{ id: values[0] }] : []
             // The section's: by its id, or a client's section by name, which none of the fixtures is.
-            if (text.includes('FROM "ClientSection" WHERE id')) return sectionRow(values[0]) ? [{ id: values[0] }] : []
+            if (text.includes('FROM "ClientSection" WHERE id')) return sectionRow(values[0]) ? [{ id: values[0], kind: "TEXT" }] : []
             if (text.includes('FROM "ClientSection"')) return []
             if (text.includes('FROM "ClientNote" WHERE id')) return recordRow(values[0]) ? [{ id: values[0] }] : []
             if (text.includes('FROM "ClientNote"')) return []

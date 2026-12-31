@@ -318,6 +318,8 @@ One corner size for each level, so the level shows at a glance:
 | Menus, pop-ups, toasts | 8px |
 | Fields, side bar items, pager buttons | 6px |
 | The top bar, floating once the page scrolls (§5.1) | 24px |
+| The side bar on a computer (§5.1) | 18px |
+| The side bar's drawer on a phone (§5.1), on the page's side alone | 24px |
 
 ### 4.3 Depth
 
@@ -331,7 +333,8 @@ One corner size for each level, so the level shows at a glance:
   the hairline edge instead. The one exception is the glass top bar
   (§5.1), kept as it is today: its dark `--header-shadow` is deep enough
   to show, and with its hairline edge it sets the bar off from the page
-  scrolling under it.
+  scrolling under it. The side bar on a computer has a light shadow of its
+  own too, `--side-bar-shadow`, as it floats beside the page.
 - **No panel inside a panel.** Sections within a panel are split by
   hairlines, not by more cards with more shadows.
 - **No gradients as decoration.** The logo tile is solid `--brand`.
@@ -347,10 +350,12 @@ These are built once, in the building-blocks PR, and every page uses them
 
 - **Side bar** (computer), as the mock-up of the app's frame approved by
   the product owner on 2026-11-05 draws it:
-  - 248px wide, on the start side (right in Arabic), the window's full
-    height, staying put as the page scrolls;
-  - `--panel` background with a hairline `--rule` edge, in both themes. It
-    was dark slate in both;
+  - 248px wide, on the start side (right in Arabic), staying put as the page
+    scrolls. It floats 12px off the window's edges, with 18px corners and a
+    light shadow, `--side-bar-shadow` (the owner's mockup of 2026-12-31;
+    `UI_PLAN.md` §4.8). It was the window's full height, on its edge;
+  - `--panel` background with a hairline `--rule` edge all round, in both
+    themes. It was dark slate in both;
   - at its top, the company's mark and name. The mark is 32px across, with
     `--radius-menu` corners: the company's logo on its light plate
     (`--logo-plate`), which keeps a dark logo readable in dark mode, or
@@ -407,7 +412,20 @@ These are built once, in the building-blocks PR, and every page uses them
     when its name was clicked, which nothing on the screen said and a
     keyboard couldn't do.
 - **Side bar on phones** (narrower than 1024px): a drawer from the start
-  side, opened from the menu button:
+  side, opened from the menu button or with a swipe:
+  - it's on the edge it comes from, with 24px corners on the page's side
+    alone;
+  - **the swipe** (decided by the owner on 2026-12-31; `UI_PLAN.md` §4.8)
+    starts anywhere in the first third of the screen, on the side bar's own
+    side: right in Arabic, left in English. The side bar stays under the
+    finger, and the page dims with it. Let go past 40% of its width, or
+    quickly, it opens; if not, it goes back. The same swipe back closes it,
+    from the side bar or the page beside it;
+  - what scrolls sideways itself, such as a wide table or a row of tabs,
+    keeps the swipe, and so do the page going up and down, a slider, a field
+    being typed in, and a page that's zoomed in;
+  - the outermost 12px are the phone's or the browser's, for its own swipe
+    back. An iPhone's app has none, so there the swipe starts at the edge;
   - 296px wide, or the window's width less 48px where that's narrower, so
     the page shows beside it;
   - its items are 44px tall, with `--text-lg` names and 20px icons, and its
@@ -419,7 +437,8 @@ These are built once, in the building-blocks PR, and every page uses them
   - closed, it isn't drawn, so neither Tab nor a screen reader goes
     through its links. The old drawer only slid out of sight, and Tab went
     through every one of them;
-  - it slides in over 200ms and out over 150ms (§8);
+  - it slides in over 200ms and out over 150ms (§8), from where a finger
+    left it;
   - Check in sits at the top, beside Dashboard.
 - **The "Powered by" signature** stays as it is (decided by the product
   owner on 2026-11-05): on a computer in the page's bottom corner on the
@@ -427,6 +446,24 @@ These are built once, in the building-blocks PR, and every page uses them
   isn't in the side bar. The sign-in page has it too, in the same places
   (decided on 2026-11-08). Switched off in System settings, it's on
   neither, and the name it shows is the one set there.
+- **The phone's whole screen** (decided by the owner on 2026-12-31;
+  `UI_PLAN.md` §4.7), in the Nizmo app and in the site added to a phone's home
+  screen. A page in a browser's tab stays as it is:
+  - one colour from the top edge to the bottom one, `--page`, with no strip
+    above or below, the client's area's top bar in it too. The clock's and the battery's ink follows Nizmo's theme,
+    not the phone's;
+  - the top bar sits right under the clock and the camera, still or floating,
+    and the page's end stays above the home bar. Dialogs, toasts, the side
+    bar's drawer and the pages with no side bar keep clear of both too. How
+    much room that is, the phone says: a model is never named, and a phone
+    with no notch has no gap for one;
+  - in the app, the page passes behind the clock as it scrolls, under a 14px
+    blur and 72% `--page`, which fade out just below it, so the clock reads
+    over anything in both themes. An Android phone whose web view is from
+    before version 140 has a strip of `--page` there instead;
+  - on the home screen, the page stops below the clock: an iPhone writes it
+    in white whenever a page passes behind it there, which can't be read in
+    the light theme.
 - **Top bar:** 60px tall (56px on phones), as the approved mock-up of the
   app's frame draws it. It has no title: every page names itself in its
   page header (§5.5). On the end side it has the language switch, the bell
@@ -630,6 +667,11 @@ These are built once, in the building-blocks PR, and every page uses them
   44px wide too: a short one, such as a mobile number of a few digits, is
   tapped 22px each way from its middle. A client's mobile number, on its
   page, is one.
+- **The Archive button** on Tasks and Obligations (§5.4): a secondary button
+  in the waiting status's yellow, nearly white (34% of `--status-waiting-bg`
+  on `--panel`) with `--status-waiting-fg` words, and an archive icon. While
+  the archive shows it has all of `--status-waiting-bg` and the filled icon.
+  Its words, size and place are the same either way, and it's `aria-pressed`.
 - **Busy and disabled states** follow the existing rules from the buttons
   work (global CSS, and a confirmation showing its work under way, §5.5,
   Dialog).
@@ -949,6 +991,30 @@ These are built once, in the building-blocks PR, and every page uses them
   statuses, and finds the same ones, then Due in the next 7 days («مستحقة
   خلال ٧ أيام»). Someone who sees only their own work has the search alone,
   and the status filter only while a link put it on, to say so and be cleared.
+- **The archive** of Tasks and Obligations (`UI_PLAN.md` §4.9): work that's
+  over, its rating included, on the same page in the list's place.
+  - **The button** Archive («الأرشيف», §5.2) is after the one that adds, and
+    under it on phones, for everyone who has the list. Pressed, the page shows
+    the archive, and pressed again the list. It doesn't move: the line under
+    the title changes in the room of the longer of the two. The address keeps
+    which one shows (`archive=1`), and a status or a period only the archive
+    has opens it.
+  - **In it:** what's Completed or Rejected. Approved work still to be paid and
+    all that's Awaiting rating stay in the list, so in neither is anything
+    missing. A task group moves as one card, once it's finished and everything
+    in it is completed and rated, or rejected.
+  - **The status filter** has each view's own: the list Overdue, Due in the
+    next 7 days and the five statuses up to Awaiting rating, and the archive
+    Completed, Rejected and, on Tasks, Finished (nested tasks), under All
+    archived statuses. A status finds every task that shows it, one in a group
+    that's still open too, so a number opens all it counted.
+  - **The orders** are the list's, without In progress first: it opens on
+    Newest. The period work was completed in is a filter here alone.
+  - **A search that finds nothing** in one while the other has some says so,
+    "No results in the current list" («لا توجد نتائج في القائمة الحالية»),
+    with a button to them and how many: "Search the archive (3)" («البحث في
+    الأرشيف (٣)»). With nothing left in the list and nothing looked for, it
+    says the rest is in the archive.
 
 ### 5.5 The other blocks
 
@@ -1356,6 +1422,8 @@ These are built once, in the building-blocks PR, and every page uses them
     end. The row opens the list that holds what it counted.
   - A row with none isn't there. With nothing to decide, or nothing overdue,
     one row says so.
+  - The month's has what was completed and, under it, what waits for its
+    rating now, whenever it was finished, opening the list on it.
   - The month's has its work and the expenses approved beside client records,
     top performers and, under Now, how many items wait for a decision, which
     opens the week's. The small line has the month before's, "month before:
@@ -2373,7 +2441,7 @@ These are built once, in the building-blocks PR, and every page uses them
     in either language.
 - **A client's own page, its lists,** come five to a page, so every section
   stays in reach: tax claims, people who can sign in, locations, charges,
-  records and sections, and issued statements on its statement's page. Each
+  sections of records, and issued statements on its statement's page. Each
   has the pager at its foot (§5.4) once there's a second page. The same
   lists' own pages, such as Locations and Records, keep 20.
 - **Who's responsible for this client** (`CLIENTS_PLAN.md` §9.2): a section
@@ -2425,6 +2493,19 @@ These are built once, in the building-blocks PR, and every page uses them
   and No one where there's none. On a phone it's a line of the card. Whoever
   sees every client also has a filter for the ones with no responsible
   accountant.
+- **A client's records** (`CLIENTS_PLAN.md` §9.1): its page shows the latest
+  5, added, edited or renewed, a row each with its section and expiry date,
+  and no search, filters or pager. "View all records" beside the title opens
+  Records on that client alone.
+  - Its sections come under them, a row each: the name, what it holds as a
+    badge (Documents, or Text records), and how many records. The whole row
+    but its menu opens the section's own page, and an arrow at its end says so.
+  - A section's page has the name with that badge, the client as the way
+    back, Add record, and its records with the search and the expiry filter.
+  - A section of documents asks for a file with each record, and one of text
+    records has no file field. What a section holds is chosen as it's added,
+    and in Edit section while it's empty. After its first record the menu has
+    Rename section alone.
 - **People who can sign in:** a section on a client's page, for whoever
   may manage them, where the company's package has the client portal
   (`CLIENT_PORTAL_PLAN.md` §5.2). It comes right after Tax position, as
@@ -2997,6 +3078,13 @@ These are built once, in the building-blocks PR, and every page uses them
   - **Waiting for your rating:** Home tells whoever may rate how many are
     waiting for them, under Needs your decision, opening Tasks or
     Obligations on Awaiting rating. Both lists' status filters have it.
+  - **Completed is rated** (`UI_PLAN.md` §4.9, the owner, 31 December):
+    everywhere a status or a number shows it, work completed without a rating
+    while its company let it is Awaiting rating, once the company asks for
+    ratings again: Home's chart, both lists, the work's page, Costs, the
+    company reports and their emails. Rated, it's completed in the month it
+    was finished in. Work from before ratings, and work excluded from rating,
+    is completed.
   - **The ratings,** on the page once it's completed: for each person, the
     points "8 / 10" and their word, the ten segments filled up to them, a
     pill in good's colours "+8 points", the tags and the note, and "Rated
@@ -3042,10 +3130,11 @@ These are built once, in the building-blocks PR, and every page uses them
   as any required task payments are recorded. Turning it on completes work
   already awaiting a rating and clears its rating reminders. The person
   doing the work receives a completion notice.
-  - Completed work awaiting an optional rating shows “Not rated yet” in
-    lists and on its page. An assignee sees “Not rated yet, 0 points.”
-    The status filter finds these items even if the company later turns the
-    switch off.
+  - While the switch is on, completed work with no rating shows “Not rated
+    yet” in lists and on its page. An assignee sees “Not rated yet, 0
+    points.” Once the company turns it off, that work is Awaiting rating like
+    any other (Completed is rated, above). The status filter had a choice of
+    its own for it until 31 December.
   - The rating card is still available to an authorized rater. Points count
     in the company calendar month of completion. Unrated work contributes
     no appraisal score. Turning the setting off applies to later approvals.
@@ -4431,7 +4520,8 @@ These are built once, in the building-blocks PR, and every page uses them
     is in the middle of the screen, and opens the same way;
   - **a toast** fades in as it slides 16px in from the end side;
   - **the side bar on a phone** slides in as the page beside it dims, and
-    slides out faster than it came in.
+    slides out faster than it came in. Under a finger it's wherever the
+    finger is, and slides on from there once let go.
 - **Going is at once** for a menu, a panel, a dialog or a toast: what was
   asked for is done, and nothing waits for it to leave. Only the side bar,
   which stays in the page, slides out.
@@ -5522,3 +5612,5 @@ changed:
 - **2026-12-28:** The browser's tab shows the page, then the company's name, with its mark as the icon, once someone signs in (§5.1, `THIRD_CHANGES_PLAN.md` §1.3).
 - **2026-12-31:** Installed from the browser, the site has the company's name and mark (§5.1), and the sign-in page has a line on a phone that says to sign in first (§5.5, Sign-in; `THIRD_CHANGES_PLAN.md` §1.4).
 - **2026-12-31:** The offer to install the site, a note above the first page that Not now moves to the bell (§5.1, §5.5, `THIRD_CHANGES_PLAN.md` §1.4).
+- **2026-12-31:** The phone's whole screen in one colour, in the app and on the home screen (§5.1, `UI_PLAN.md` §4.7), the side bar's drawer under the finger from the first third of the screen, round on the page's side, and the side bar floating on a computer (§4.2, §4.3, §5.1, §8, `UI_PLAN.md` §4.8), as the approved mockup draws them.
+- **2026-12-31:** The archive of Tasks and Obligations, its yellow button, and completed counting only what's rated everywhere (§5.2, §5.4, §5.5, `UI_PLAN.md` §4.9), as the approved mockup draws them.

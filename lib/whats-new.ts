@@ -17,6 +17,51 @@ export const WHATS_NEW: WhatsNewItem[] = [
     },
     {
         on: "2026-12-31",
+        en: "Tasks and Obligations now have an Archive, with a button beside the one that adds new work. Work moves there once it's completed and rated, or rejected, so the list keeps only what still needs something. A group of tasks moves together, after it's finished. If what you search for is in the archive, the page says so, with a button to it.",
+        ar: "أصبح للمهام والالتزامات أرشيف، بزر بجوار زر الإضافة. ينتقل إليه العمل بعد اكتماله وتقييمه، أو عند رفضه، فلا يبقى في القائمة إلا ما يحتاج إلى إجراء. وتنتقل مجموعة المهام معًا بعد إنهائها. وإذا كان ما تبحث عنه في الأرشيف، توضح الصفحة ذلك مع زر للوصول إليه.",
+    },
+    {
+        on: "2026-12-31",
+        en: "Completed now counts only work that has been rated, on the Dashboard, in the lists and in the reports. Work that's finished and not rated yet is under Awaiting rating, older work included, and can be rated from its page.",
+        ar: "أصبحت «مكتملة» تشمل الأعمال التي تم تقييمها فقط، في لوحة التحكم والقوائم والتقارير. أما الأعمال المنتهية التي لم تُقيّم بعد، ومنها القديمة، فتظهر ضمن «بانتظار التقييم»، ويمكن تقييمها من صفحتها.",
+    },
+    {
+        on: "2026-12-31",
+        en: "A client's page now shows its latest 5 records, and each section opens on a page of its own, with search and a filter by expiry. A section holds either documents, each with at least one file, or text records, such as notes, with none. You choose which as you add the section, and can change it until its first record. The sections you have hold documents.",
+        ar: "أصبحت صفحة العميل تعرض آخر ٥ سجلات، ويُفتح كل قسم في صفحة خاصة به، مع بحث وتصفية حسب الانتهاء. والقسم إما للمستندات، ولكل سجل فيه ملف واحد على الأقل، أو للسجلات النصية، مثل الملاحظات، دون ملفات. ويُختار النوع عند إضافة القسم، ويمكن تغييره حتى إضافة أول سجل. والأقسام الموجودة الآن للمستندات.",
+    },
+    {
+        on: "2026-12-31",
+        en: "Leave credit by year, on the Employees page, shows what every employee had in each year that ended, what was taken and what was left. Whoever may adjust leave balances can carry days left into the new year from there, for one employee or several at once, and undo it. Nothing is carried over by itself.",
+        ar: "تعرض «أرصدة الإجازات» في صفحة الموظفين رصيد كل موظف في كل سنة انتهت، وما خُصم منه وما تبقى. ويمكن لمن له تعديل أرصدة الإجازات ترحيل الأيام المتبقية إلى السنة الجديدة، لموظف واحد أو لعدة موظفين معًا، والتراجع عن ذلك. ولا يُرحَّل شيء تلقائيًا.",
+    },
+    {
+        on: "2026-12-31",
+        en: "Each day off now comes out of the credit of the year it falls in. Days in January approved before the new year are taken from the new year's credit, and the year that ended keeps its own. Time off over the new year is listed under both years, with each year's days.",
+        ar: "أصبح كل يوم إجازة يُخصم من رصيد السنة التي يقع فيها. فأيام يناير المعتمدة قبل بداية السنة الجديدة تُخصم من رصيدها، وتحتفظ السنة المنتهية برصيدها كما هو. وتظهر الإجازة الممتدة بين سنتين تحت السنتين، ومع كل سنة أيامها.",
+    },
+    {
+        on: "2026-12-31",
+        en: "Give custody now shows what it comes to right under the amount, as you type it. A balance below zero is shown as the amount still owed to that person, in place of a number with a minus. Given for a task or a client, it says how much is held for that task or client alone.",
+        ar: "أصبحت نافذة صرف العهدة تعرض النتيجة أسفل المبلغ مباشرةً أثناء كتابته. ويظهر الرصيد الأقل من الصفر على أنه المبلغ المستحق لصاحب العهدة، بدلًا من رقم بعلامة سالب. وعند صرفها لمهمة أو لعميل، يظهر المبلغ على أنه المخصّص لهذه المهمة أو لهذا العميل وحده.",
+    },
+    {
+        on: "2026-12-31",
+        en: "On a phone, the side menu now follows your finger: swipe from anywhere in the first third of the screen, on the menu's side, and it opens. Swipe it back to close it. A wide table or a row of tabs still scrolls under your finger as before.",
+        ar: "على الهاتف، أصبحت القائمة الجانبية تتحرك مع إصبعك: اسحب من أي مكان في الثلث الأول من الشاشة من جهة القائمة لتفتح، واسحبها في الاتجاه العكسي لتغلق. وتبقى الجداول العريضة وصفوف التبويبات تتحرك تحت إصبعك كما كانت.",
+    },
+    {
+        on: "2026-12-31",
+        en: "Nizmo added to a phone's home screen now fills the screen in one colour, from the clock to the bottom edge. On a computer, the side menu has round corners and stands a little off the window's edges.",
+        ar: "أصبح Nizmo المضاف إلى الشاشة الرئيسية للهاتف يملأ الشاشة بلون واحد، من الساعة حتى الحافة السفلية. وعلى الكمبيوتر، أصبحت القائمة الجانبية بحواف دائرية وتبتعد قليلًا عن حواف النافذة.",
+    },
+    {
+        on: "2026-12-31",
+        en: "Custody can be given to someone whose balance is below zero, even if it stays below zero after it. Given from a cash account by mistake, it can now be reversed too, and their balance goes back to what it was.",
+        ar: "يمكن إعطاء العهدة لمن رصيده أقل من الصفر، حتى إن بقي أقل من الصفر بعدها. وإذا أُعطيت بالخطأ من حساب نقدي، أصبح من الممكن عكس التحويل أيضًا، ويعود الرصيد كما كان.",
+    },
+    {
+        on: "2026-12-31",
         en: "The Dashboard, and the first page of the client's area, now offer to install the site on your device: with a button on Android and computers, and with the steps on an iPhone. Not now moves the offer to the bell, and Installed ends it on that browser.",
         ar: "أصبحت لوحة التحكم، والصفحة الأولى في بوابة العملاء، تعرضان تثبيت الموقع على جهازك: بزر على Android والكمبيوتر، وبالخطوات على iPhone. وينقل «ليس الآن» العرض إلى الجرس، وينهيه «تم التثبيت» في ذلك المتصفح.",
     },

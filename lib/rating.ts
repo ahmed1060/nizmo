@@ -131,15 +131,27 @@ export interface ShownRating extends PersonRating {
 
 /** What a piece of work's page shows of its rating, for this person. */
 export interface RatingPage {
-    /** They may rate it, and it's awaiting its rating. */
+    /** They may rate it, and it's awaiting its rating, or completed without one. */
     mayRate: boolean
+    /** Completed without a rating, in a company that lets it be. */
     unrated?: boolean
     ownUnrated?: boolean
     ratings: ShownRating[]
 }
 
-export const NOT_RATED_YET = "NOT_RATED_YET"
-export const UNRATED_COMPLETED = { status: "COMPLETED", completedUnratedAt: { not: null } } as const
+/** Completed without a rating, and not rated since. */
+export function completedUnrated(work: { status: string; completedUnratedAt?: Date | string | null }): boolean {
+    return !!work.completedUnratedAt && (work.status === "COMPLETED" || work.status === "ARCHIVED")
+}
+
+/**
+ * The status people see: work completed without a rating waits for it, unless
+ * its company lets work complete without one (UI_PLAN.md §4.9). For one row
+ * what lib/completed-work.ts asks a query.
+ */
+export function shownStatus(work: { status: string; completedUnratedAt?: Date | string | null }, ratingOptional?: boolean | null): string {
+    return completedUnrated(work) && !ratingOptional ? "AWAITING_RATING" : work.status
+}
 
 export type RatingRefusal = "RATINGS_NOT_EVERYONE" | "RATING_POINTS_INVALID" | "RATING_TAGS_INVALID" | "RATING_NOTE_NEEDED" | "RATING_NOTE_TOO_LONG"
 

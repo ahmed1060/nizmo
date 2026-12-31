@@ -1,8 +1,8 @@
-import { workCompletedIn } from "@/lib/completed-work"
+import { OBLIGATIONS_AWAITING_RATING, TASKS_AWAITING_RATING, workCompletedIn } from "@/lib/completed-work"
 import { prisma } from "@/lib/prisma"
 import { decidedBySaved } from "@/lib/decided-by"
 import { Prisma } from "@prisma/client"
-import { checkRatings, mayRate, ratingShown, monthOfRatings, type PersonRating, type RatingPage } from "@/lib/rating"
+import { checkRatings, completedUnrated, mayRate, ratingShown, monthOfRatings, type PersonRating, type RatingPage } from "@/lib/rating"
 import { noticeRow } from "@/lib/notice-row"
 import type { NoticeKey } from "@/lib/notice"
 import type { TranslationKey } from "@/lib/translations"
@@ -52,10 +52,6 @@ function withTakenOff<W extends { assignees: { id: string; teamLeaderId: string 
     // Each once: someone moved off and put back on is still one person to rate.
     const seen = new Set(work.assignees.map(person => person.id))
     return { ...rest, assignees: [...work.assignees, ...formerAssignees.filter(person => !seen.has(person.id))] }
-}
-
-function completedUnrated(work: { status: string; completedUnratedAt?: Date | null }) {
-    return !!work.completedUnratedAt && (work.status === "COMPLETED" || work.status === "ARCHIVED")
 }
 
 export class RatingService {
@@ -151,7 +147,8 @@ export class RatingService {
 
     /**
      * How many are waiting for this person's rating: tasks and obligations
-     * awaiting it, in their company, that they may rate and aren't on.
+     * awaiting it, as the lists' Awaiting rating has them, in their company,
+     * that they may rate and aren't on.
      */
     static async waitingFor(user: Actor & { id: string }): Promise<{ tasks: number; obligations: number }> {
         return { tasks: (await this.toRate(user, "TASK")).length, obligations: (await this.toRate(user, "OBLIGATION")).length }
@@ -169,15 +166,14 @@ export class RatingService {
         const permission = PERMISSION[kind]
         if (!grantFor(user, permission)) return []
         const where = {
-            status: "AWAITING_RATING",
             ...(user.role !== "SUPER_ADMIN" && { companyId: user.companyId ?? "-" }),
             assignees: { none: { id: user.id } },
         }
         const select = { companyId: true, handedInAt: true, assignees: { select: { id: true, teamLeaderId: true } } } as const
         // Nor a task they were moved off: they're rated on it too.
         const rows = kind === "TASK"
-            ? (await prisma.task.findMany({ where: { ...where, formerAssignees: { none: { id: user.id } } } as Prisma.TaskWhereInput, select: { ...select, formerAssignees: select.assignees } })).map(w => withTakenOff(w)!)
-            : await prisma.obligation.findMany({ where: where as Prisma.ObligationWhereInput, select })
+            ? (await prisma.task.findMany({ where: { ...TASKS_AWAITING_RATING, ...where, formerAssignees: { none: { id: user.id } } }, select: { ...select, formerAssignees: select.assignees } })).map(w => withTakenOff(w)!)
+            : await prisma.obligation.findMany({ where: { ...OBLIGATIONS_AWAITING_RATING, ...where }, select })
         // Each person on it within their reach, the team's or the company's.
         return rows.filter(w => mayRate(user, permission, w))
     }
@@ -189,7 +185,7 @@ export class RatingService {
      * and the note as the company shows them, and who rated and when.
      */
     static async pageFor(kind: WorkKind, id: string, viewer: Actor & { id: string }): Promise<RatingPage | null> {
-        const select = { companyId: true, status: true, completedUnratedAt: true, assignees: { select: { id: true, teamLeaderId: true } }, company: { select: { ratingDetailsShown: true } } } as const
+        const select = { companyId: true, status: true, completedUnratedAt: true, assignees: { select: { id: true, teamLeaderId: true } }, company: { select: { ratingDetailsShown: true, taskRatingOptional: true, obligationRatingOptional: true } } } as const
         const work = kind === "TASK"
             ? withTakenOff(await prisma.task.findUnique({ where: { id }, select: { ...select, formerAssignees: select.assignees } }))
             : await prisma.obligation.findUnique({ where: { id }, select })
@@ -197,9 +193,10 @@ export class RatingService {
         const where = kind === "TASK" ? { taskId: id } : { obligationId: id }
         // Whoever may rate it sees everyone's, rated or not yet.
         const may = mayRate(viewer, PERMISSION[kind], work)
-        const unrated = completedUnrated(work)
-        const waiting = may && work.status === "AWAITING_RATING"
-        const rateNow = waiting || (may && unrated)
+        const leftUnrated = completedUnrated(work)
+        // Where the company asks for ratings, it's waiting for its own like any other (UI_PLAN.md §4.9).
+        const unrated = leftUnrated && !!(kind === "TASK" ? work.company?.taskRatingOptional : work.company?.obligationRatingOptional)
+        const rateNow = may && (leftUnrated || work.status === "AWAITING_RATING")
         const rows = await prisma.workRating.findMany({
             where,
             select: { userId: true, points: true, tags: true, note: true, excluded: true, createdAt: true, ratedBy: { select: { firstName: true, lastName: true, firstNameAr: true, lastNameAr: true } } },

@@ -640,7 +640,7 @@ export class TaskService {
         if (renewal?.issued) {
             const owner = await prisma.task.findUnique({ where: { id }, select: { companyId: true, recordId: true } })
             if (!owner) throw new Error("TASK_NOT_FOUND")
-            if (!owner.recordId || !owner.companyId || !RecordService.mayRenew(session, owner.companyId)) throw new Error("ACCESS_DENIED")
+            if (!owner.recordId || !owner.companyId || !await RecordService.mayRenew(session, owner.companyId, owner.recordId)) throw new Error("ACCESS_DENIED")
             await RecordService.checkRenewal(session, owner.companyId, renewal)
         }
 
@@ -820,11 +820,11 @@ export class TaskService {
 
             // A renewal's task settles it as it's handed in (§7.62): the new
             // document saved on the record, or the record left awaiting it,
-            // as it is when whoever hands it in doesn't add and edit records.
+            // as it is when whoever hands it in may not renew it (RecordService.mayRenew).
             // Only one person's task offers the choice.
             if (readyForReview && currentTask.recordId && !currentTask.renewalSettledAt) {
                 if (renewal?.issued) {
-                    if (requiredAssigneeIds(currentTask.assignees).length !== 1 || !RecordService.mayRenew(session, currentTask.companyId)) throw new Error("ACCESS_DENIED")
+                    if (requiredAssigneeIds(currentTask.assignees).length !== 1 || !await RecordService.mayRenew(session, currentTask.companyId, currentTask.recordId, tx)) throw new Error("ACCESS_DENIED")
                     await RecordService.renewIn(tx, session, currentTask.recordId, currentTask.companyId!, renewal, { taskId: id })
                 } else {
                     await tx.clientRecord.updateMany({ where: { id: currentTask.recordId }, data: { awaitingIssueAt: now } })
