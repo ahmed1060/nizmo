@@ -207,9 +207,11 @@ function DaysTab({ q, companyId, today, topics }: { q: string; companyId: string
     const seesOthers = p.can('attendance.view_team')
     const correctsCompany = p.companyWide('attendance.correct')
     const { year, monthNumber, month, monthName, setPeriod, months, years } = useMonthInAddress(today)
-    const [who, setWho] = useAddressState<string>('daysOf', '')
+    const [picked, setWho] = useAddressState<string>('daysOf', '')
     const { data: peopleBody } = useSWR(seesOthers ? `/api/attendance/people?${q}` : null, fetcher)
     const people: Person[] = useMemo(() => peopleBody?.data?.people ?? [], [peopleBody])
+    // Once the Super Admin picks another company, whoever was picked in the last one is everyone, as on Exceptions.
+    const who = companyId && !people.some(x => x.id === picked) ? '' : picked
     const url = `/api/attendance/days?${q}from=${month}-01&to=${lastDayOf(month)}${who ? `&userId=${encodeURIComponent(who)}` : ''}`
     const { data: body, error, isValidating, mutate } = useSWR(url, fetcher)
     const days: Day[] | null = body ? body.data?.days ?? [] : null
@@ -464,7 +466,7 @@ function PunchesTab({ q, companyId, today, topics }: { q: string; companyId: str
     const period = useMonthInAddress(today)
     const { monthNumber, year, month, monthName, setPeriod, months, years } = period
     const { day, setDay, days, dayName } = useDayInAddress(period)
-    const [who, setWho] = useAddressState<string>('punchesOf', '')
+    const [picked, setWho] = useAddressState<string>('punchesOf', '')
     const [withdrawing, setWithdrawing] = useState<Punch | null>(null)
     const [reason, setReason] = useState('')
     const [reasonError, setReasonError] = useState<string | undefined>()
@@ -472,6 +474,8 @@ function PunchesTab({ q, companyId, today, topics }: { q: string; companyId: str
 
     const { data: peopleBody } = useSWR(seesOthers || p.can('attendance.correct') ? `/api/attendance/people?${q}` : null, fetcher)
     const people: Person[] = useMemo(() => peopleBody?.data?.people ?? [], [peopleBody])
+    // Once the Super Admin picks another company, whoever was picked in the last one is everyone, as on Exceptions.
+    const who = companyId && picked !== UNMATCHED && picked !== MY_TEAM && !people.some(x => x.id === picked) ? '' : picked
     const from = day ? `${month}-${pad(day)}` : `${month}-01`
     const to = day ? from : lastDayOf(month)
     const listUrl = `/api/attendance/punches?${q}from=${from}&to=${to}${who === UNMATCHED ? '&unmatched=1' : who === MY_TEAM ? '&team=1' : who ? `&userId=${encodeURIComponent(who)}` : ''}`

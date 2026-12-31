@@ -21,6 +21,8 @@ const state = {
     keys: [] as (string | null)[],
     punches: {} as { data?: unknown; error?: unknown },
     search: "tab=punches",
+    /** The company in view, for a Super Admin. */
+    company: null as string | null,
 }
 vi.mock("next-auth/react", () => ({ useSession: () => ({ data: { user: { id: "u1", role: state.role } }, status: "authenticated" }) }))
 vi.mock("@/context/LanguageContext", () => ({
@@ -30,7 +32,7 @@ vi.mock("@/context/ToastContext", () => ({ useToast: () => ({ showToast: () => {
 vi.mock("@/lib/useCan", () => ({
     useCan: () => ({ can: (p: string) => state.grants.has(p), companyWide: (p: string) => state.wide.has(p), canFor: (p: string) => state.grants.has(p) || state.wide.has(p) }),
 }))
-vi.mock("@/context/CompanyContext", () => ({ useCompany: () => ({ selectedCompanyId: null, setSelectedCompanyId: () => {} }) }))
+vi.mock("@/context/CompanyContext", () => ({ useCompany: () => ({ selectedCompanyId: state.company, setSelectedCompanyId: () => {} }) }))
 vi.mock("swr", () => ({
     default: (key: string | null) => {
         state.keys.push(key)
@@ -60,7 +62,8 @@ const withdrawn = punch({ id: "p3", source: "MANUAL", at: "2026-10-14T08:00:00",
 const flagged = punch({ id: "p4", at: "2026-10-13T08:58:00", status: "FLAGGED", flagReasons: ["OUTSIDE_AREA"] })
 const own = punch({ id: "p5", userId: "u1", name: "Hana Saad", at: "2026-10-12T09:00:00" })
 
-async function page({ shows = [punch(), unmatched, withdrawn, flagged, own] as Punch[] | "loading" | "failed", truncated = false, role = "EMPLOYEE", grants = [] as string[], wide = [] as string[], locale = "en" as "en" | "ar", search = "tab=punches" } = {}) {
+async function page({ shows = [punch(), unmatched, withdrawn, flagged, own] as Punch[] | "loading" | "failed", truncated = false, role = "EMPLOYEE", grants = [] as string[], wide = [] as string[], locale = "en" as "en" | "ar", search = "tab=punches", company = null as string | null } = {}) {
+    state.company = company
     state.role = role
     state.grants = new Set(grants)
     state.wide = new Set(wide)
@@ -131,6 +134,19 @@ describe("the punches' period", () => {
         expect(bar).toContain('<option value="u2">Sami Nabil</option>')
         expect(bar).not.toContain('type="checkbox"')
         expect(period(panel(await page()))).not.toContain(">Person</label>")
+    })
+
+    it("is everyone's again once the Super Admin picks a company without the person picked", async () => {
+        const superAdmin = { ...TEAM, role: "SUPER_ADMIN", company: "delta" }
+        const month = "/api/attendance/punches?companyId=delta&from=2026-10-01&to=2026-10-31"
+        const bar = period(panel(await page({ ...superAdmin, search: "tab=punches&punchesOf=elsewhere" })))
+        expect(bar).toMatch(/<option value="" selected="">Everyone<\/option>/)
+        expect(punchesAsked()).toEqual([month])
+        // One of the company's own stays picked, and so do those with no person yet.
+        await page({ ...superAdmin, search: "tab=punches&punchesOf=u2" })
+        expect(punchesAsked()).toEqual([`${month}&userId=u2`])
+        await page({ ...superAdmin, search: "tab=punches&punchesOf=unmatched" })
+        expect(punchesAsked()).toEqual([`${month}&unmatched=1`])
     })
 })
 
