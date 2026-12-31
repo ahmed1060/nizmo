@@ -676,14 +676,30 @@ input::-webkit-credentials-auto-fill-button {
   --radius-field: 6px;
   /* Menus, pop-ups and toasts (DESIGN.md §4.2). */
   --radius-menu: 8px;
+  /* The side bar, floating on a computer (DESIGN.md §4.2). */
+  --radius-side-bar: 18px;
+  /* The side bar's drawer on a phone, on the page's side. */
+  --radius-drawer: 24px;
   /* Nothing stands above the top bar any more: the connection status is a
      badge inside it (LATER_CHANGES_PLAN.md §7.31, PR 545). Held at 0 so what
      was placed below the old banner keeps its place. */
   --connection-banner-height: 0px;
+  /* What the phone draws over the page's edges: its clock, camera and home
+     bar. None in a browser's tab; set below, where the page has the whole
+     screen. */
+  --safe-top: 0px;
+  --safe-right: 0px;
+  --safe-bottom: 0px;
+  --safe-left: 0px;
+  /* The side bar's side, and the other: a phone on its side has its camera at one. */
+  --safe-start: var(--safe-left);
+  --safe-end: var(--safe-right);
 
   --elev-1: 0 1px 3px rgba(13, 37, 61, 0.08);
   /* Level 2: menus, pop-ups, dialogs and toasts (DESIGN.md §4.3). */
   --elev-2: 0 8px 24px rgba(13, 37, 61, 0.12), 0 2px 6px rgba(13, 37, 61, 0.06);
+  /* The side bar's on a computer, floating off the window's edges (DESIGN.md §5.1). */
+  --side-bar-shadow: 0 1px 2px rgba(13, 37, 61, 0.04), 0 6px 20px rgba(13, 37, 61, 0.07);
 
   /* The curves things move on (DESIGN.md §8), the same in both themes:
      what comes in starts fast and settles, stronger than the browser's own
@@ -707,6 +723,26 @@ input::-webkit-credentials-auto-fill-button {
     --card-pad-block: var(--space-4);
     --card-pad-inline: var(--space-4);
   }
+}
+
+/* The page with the whole screen (components/ui/ui.css, The phone's whole
+   screen): how much of it the phone covers is what the phone says, never its
+   model. The browser says it; in the app on Android, Capacitor writes its own
+   figures on <html> instead, under these four names, as the web view there
+   got them wrong before version 140. */
+html[data-screen] {
+  --safe-area-inset-top: env(safe-area-inset-top, 0px);
+  --safe-area-inset-right: env(safe-area-inset-right, 0px);
+  --safe-area-inset-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-area-inset-left: env(safe-area-inset-left, 0px);
+  --safe-top: var(--safe-area-inset-top);
+  --safe-right: var(--safe-area-inset-right);
+  --safe-bottom: var(--safe-area-inset-bottom);
+  --safe-left: var(--safe-area-inset-left);
+}
+html[dir="rtl"] {
+  --safe-start: var(--safe-right);
+  --safe-end: var(--safe-left);
 }
 
 :root[data-theme="dark"] {
@@ -753,4 +789,5 @@ input::-webkit-credentials-auto-fill-button {
   /* Shadows don't show on dark: depth comes from --panel-raised and the rule. */
   --elev-1: none;
   --elev-2: none;
+  --side-bar-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
 }

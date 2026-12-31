@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
+import { readFileSync } from "node:fs"
 import { RECONSTRUCTED_NOTE } from "@/lib/leave-reset"
 
 // Mocked before the service loads, so the real lib/prisma never instantiates a
@@ -17,18 +18,21 @@ const { CronService } = await import("./cron.service")
 /**
  * The first test cron.service.ts has ever had.
  *
- * It deserves one more than most files here: the leave reset fires at one
- * o'clock on the 1st of January and nowhere else, so nobody will notice a fault
- * in it for up to a year, and by then the damage is a table that cannot be
- * corrected.
+ * It deserves one more than most files here: the leave reset has work to do
+ * once a year, so nobody will notice a fault in it for up to a year, and by
+ * then the damage is a table that cannot be corrected.
+ *
+ * Leave that falls in the new year is lib/leave-by-year.test.ts's.
  */
-const tx = () => {
+const tx = (users: any[] = []) => {
     const createMany = vi.fn().mockImplementation(({ data }: any) => ({ count: data.length }))
     const update = vi.fn()
     return {
         client: {
+            $queryRaw: vi.fn().mockResolvedValue([]),
+            dayOffRequest: { findMany: vi.fn().mockResolvedValue([]) },
             dayOffCreditSnapshot: { createMany },
-            user: { update },
+            user: { update, findUnique: async ({ where }: any) => users.find(u => u.id === where.id) ?? null },
         },
         createMany,
         update,
@@ -45,7 +49,7 @@ describe("CronService.resetDayOffCredits", () => {
 
     const run = async (users: any[]) => {
         mockPrisma.user.findMany.mockResolvedValue(users)
-        const harness = tx()
+        const harness = tx(users)
         mockPrisma.$transaction.mockImplementation(async (fn: any) => fn(harness.client))
         const result = await CronService.resetDayOffCredits()
         return { result, ...harness }
@@ -101,21 +105,31 @@ describe("CronService.resetDayOffCredits", () => {
         expect(result.count).toBe(0)
     })
 
-    it("carries on with the rest when one account fails", async () => {
-        mockPrisma.user.findMany.mockResolvedValue([
+    it("carries on with the rest when one account fails, then says the job failed", async () => {
+        // It was only logged, so System health showed a job that had worked,
+        // and that person kept last year's balance until the next January.
+        const users = [
             { id: "bad", lastDayOffResetYear: 2025, baseDayOffCredit: 21, dayOffCredit: 4 },
             { id: "good", lastDayOffResetYear: 2025, baseDayOffCredit: 21, dayOffCredit: 9 },
-        ])
+        ]
+        mockPrisma.user.findMany.mockResolvedValue(users)
+        const harness = tx(users)
         let call = 0
         mockPrisma.$transaction.mockImplementation(async (fn: any) => {
             call++
             if (call === 1) throw new Error("deadlock")
-            return fn(tx().client)
+            return fn(harness.client)
         })
         vi.spyOn(console, "error").mockImplementation(() => { })
 
-        const result = await CronService.resetDayOffCredits()
-        expect(result.count).toBe(1)
+        await expect(CronService.resetDayOffCredits()).rejects.toThrow("1 of 2 people failed and will be tried again tomorrow (bad)")
+        expect(harness.update).toHaveBeenCalledTimes(1)
+        expect(harness.update.mock.calls[0][0].where).toEqual({ id: "good" })
+    })
+
+    it("is tried again every day, for whoever it failed for", () => {
+        const { crons } = JSON.parse(readFileSync("vercel.json", "utf8")) as { crons: { path: string; schedule: string }[] }
+        expect(crons.find(c => c.path === "/api/cron/reset-day-off")?.schedule).toBe("0 1 * * *")
     })
 
     it("uses the company's calendar year, not the server's", async () => {

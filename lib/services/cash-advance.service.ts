@@ -19,9 +19,10 @@ import { custodyFunding } from "@/lib/cash-accounts"
 import { holdersOf } from "@/lib/permissions/holders"
 import { changesOf } from "@/lib/audit-changes"
 import { AuditLogService } from "./audit-log.service"
+import { leftCompany } from "./rollback-custody"
 import { CashAccountService, lockCashAccount, lockCashRequest, postCashMovement } from "./cash-account.service"
 import {
-    CASH_ADVANCE_NOTE_MAX, HANDOVER_FOLDER, RECORDED_KINDS, balanceAfter, cashAdvancesInUse, dayOf, forOf, recordedBalanceAfter, signedAmount, type AdvanceFor, type RecordedKind,
+    CASH_ADVANCE_NOTE_MAX, HANDOVER_FOLDER, RECORDED_KINDS, canTakeBack, cashAdvancesInUse, dayOf, forOf, owedAsGiven, owedFromEntries, recordedBalanceAfter, signedAmount, type AdvanceFor, type RecordedKind,
 } from "@/lib/cash-advances"
 
 /**
@@ -282,16 +283,30 @@ export async function holdCustody(tx: Prisma.TransactionClient, { companyId, par
  * Takes custody back from someone, by corrections: what's still held for what
  * it was for, then the rest from their running balance. False, with nothing
  * written, where they hold less: a balance below zero means the company owes
- * them (§7.42), which taking back must not invent. Under the hold on it.
+ * them (§7.42), which taking back must not invent. What it already `owed`
+ * them as they were given it as running custody isn't invented: that comes
+ * back. Under the hold on it.
  */
-export async function takeBack(tx: Prisma.TransactionClient, correction: Omit<Prisma.CashAdvanceEntryUncheckedCreateInput, "amount" | "forTaskId" | "forClientId">, part: AdvanceFor, amount: number): Promise<boolean> {
+export async function takeBack(tx: Prisma.TransactionClient, correction: Omit<Prisma.CashAdvanceEntryUncheckedCreateInput, "amount" | "forTaskId" | "forClientId">, part: AdvanceFor, amount: number, owed = 0): Promise<boolean> {
     const { companyId, userId } = correction
     const held = part.taskId || part.clientId ? Math.max(0, await partOf(tx, companyId, userId, part)) : 0
     const earmarked = Math.min(amount, held), running = cents(amount - earmarked)
-    if (running > 0 && balanceAfter(await partOf(tx, companyId, userId, RUNNING), -running) === null) return false
+    if (running > 0 && !canTakeBack(await partOf(tx, companyId, userId, RUNNING), running, owed)) return false
     if (earmarked > 0) await tx.cashAdvanceEntry.create({ data: { ...correction, amount: -earmarked, forTaskId: part.taskId, forClientId: part.clientId } })
     if (running > 0) await tx.cashAdvanceEntry.create({ data: { ...correction, amount: -running } })
     return true
+}
+
+/** What the company owed someone as they were given this running custody: as its audit entry has it, or their entries once that's cleared. */
+async function owedBefore(tx: Prisma.TransactionClient, given: { id: string; companyId: string; userId: string; createdAt: Date }): Promise<number> {
+    const giving = await tx.auditLog.findFirst({
+        where: { action: "GIVE_CASH_ADVANCE", entityId: given.userId, details: { path: ["entryId"], equals: given.id } }, select: { details: true },
+    })
+    if (giving) return owedAsGiven(giving.details as Record<string, unknown>)
+    const others = await tx.cashAdvanceEntry.findMany({
+        where: { companyId: given.companyId, userId: given.userId, forTaskId: null, forClientId: null, id: { not: given.id } }, select: { amount: true, createdAt: true },
+    })
+    return owedFromEntries(others.map(e => ({ amount: Number(e.amount), createdAt: e.createdAt })), given.createdAt)
 }
 
 /** Whoever moved it: a user, or a Super Admin. */
@@ -571,7 +586,7 @@ export class CashAdvanceService {
                         action: { GIVEN: "GIVE_CASH_ADVANCE", RETURNED: "RETURN_CASH_ADVANCE", CORRECTION: "CORRECT_CASH_ADVANCE", SETTLED: "SETTLE_CASH_ADVANCE" }[kind],
                         entityType: "USER", entityId: person.id, companyId,
                         userId: superAdmin ? null : session.user.id, superAdminId: superAdmin ? session.user.id : null,
-                        details: { entryId: entry.id, amount, date, balance: after, ...(account && { accountId: account.id }), ...(kind === "SETTLED" && { runningBefore: before, runningAfter: cents(before + amount) }), ...(note && { note }), ...(part.taskId && { forTaskId: part.taskId }), ...(part.clientId && { forClientId: part.clientId }) },
+                        details: { entryId: entry.id, amount, date, balance: after, ...(account && { accountId: account.id }), ...(kind === "GIVEN" && before < 0 && { runningBefore: before }), ...(kind === "SETTLED" && { runningBefore: before, runningAfter: cents(before + amount) }), ...(note && { note }), ...(part.taskId && { forTaskId: part.taskId }), ...(part.clientId && { forClientId: part.clientId }) },
                     },
                 })
                 // Someone whose contract has ended holds nothing: a correction
@@ -872,7 +887,7 @@ export class CashAdvanceService {
                 throw new Error("CASH_ACCOUNT_ALREADY_REVERSED")
             }
             const previous = await tx.cashAdvanceEntry.findUnique({ where: { id: credit.id },
-                select: { forTaskId: true, forClientId: true, user: { select: { companyId: true } } } })
+                select: { forTaskId: true, forClientId: true, user: { select: { companyId: true, status: true } } } })
             if (!previous || previous.user.companyId !== companyId || previous.forTaskId !== part.taskId || previous.forClientId !== part.clientId) {
                 throw new Error("CASH_ACCOUNT_TRANSFER_MISSING")
             }
@@ -880,7 +895,10 @@ export class CashAdvanceService {
             const date = new Date(`${await todayIn(companyId, tx)}T00:00:00Z`)
             const correction = { companyId, userId: credit.userId, kind: "CORRECTION" as const, date, note: title,
                 recordedById: user.id, recordedByName: user.name, fundingSource: account.name, transferTitle: title }
-            if (!await takeBack(tx, correction, part, amount)) throw new Error("CASH_ACCOUNT_REVERSAL_SPENT")
+            // Given as running custody, what the company owed them then comes back (§7.51): not once they've
+            // left, when their final settlement has paid it.
+            const owed = part.taskId || part.clientId || leftCompany(previous.user, companyId) ? 0 : await owedBefore(tx, credit)
+            if (!await takeBack(tx, correction, part, amount, owed)) throw new Error("CASH_ACCOUNT_REVERSAL_SPENT")
             await tx.cashAdvanceEntry.update({ where: { id: credit.id }, data: { fundingReversedAt: new Date() } })
             const changed = await postCashMovement(tx, account, user, { kind: "REVERSAL", title, amount, reversesId: initial.id,
                 recipientId: initial.recipientId, recipientName: initial.recipientName })

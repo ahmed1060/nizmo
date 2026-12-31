@@ -1635,6 +1635,10 @@ model DayOffCreditSnapshot {
   /// reconstructed closing balance is a different kind of fact from a measured
   /// one and a reader deserves to be able to tell.
   note            String?
+  /// Days of `remainingCredit` carried by hand into the year after
+  /// (LATER_CHANGES_PLAN.md §7.82). They were added to the balance then; the
+  /// closed year's own figures stay as they were. Zero until somebody does.
+  carriedDays     Float    @default(0)
   createdAt       DateTime @default(now())
   user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 

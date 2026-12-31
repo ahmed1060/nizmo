@@ -25,7 +25,8 @@ export const SCHEDULED_JOBS = [
     // outside (mobile/README.md, "Reminders"), so it is late here until that is set up.
     { job: "check-in-reminder", label: "Check-in reminders", everyHours: 1, firedBy: "external" },
     { job: "salary-init", label: "Salary records", everyHours: 24 * 31 },
-    { job: "reset-day-off", label: "Leave reset", everyHours: 24 * 366 },
+    // Resets people once a year; run daily so whoever it failed for is tried again the next day.
+    { job: "reset-day-off", label: "Leave reset", everyHours: 24 },
 ] as const
 
 export type JobName = (typeof SCHEDULED_JOBS)[number]["job"]

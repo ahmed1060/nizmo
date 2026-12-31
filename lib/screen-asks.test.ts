@@ -83,6 +83,8 @@ const LOCATION_COMPANY = "const pickCompany = choosing && sharedChosen && superA
 const CHARGE_FEE = ["const canSet = can('charges.set')", ": !canSet ? [] : c.notCharged"]
 const CHARGE_COLLECT = ["const canCollect = can('charges.collect')", "{canCollect && offer && <Button"]
 const CHARGE_UNCOLLECT = ["const canCollect = can('charges.collect')", "? (canCollect ? [{ key: 'uncollect'"]
+// Days off carried into the year after, or taken back, offered on each row where the server says so.
+const CARRIES: Gate = { in: "lib/services/day-off-carry.service.ts", code: 'action: !opensInto(user, year) || !can(session.user, "dayoff.adjust_credit", target(user)) ? null' }
 // A client's people: seen with client_accounts.view, each change with its own part (PR 381).
 const PEOPLE_MAY = "const may = { invite: can('client_accounts.invite'), remove: can('client_accounts.remove') }"
 const LOCATION_CHANGE = ["const canEdit = can('locations.edit')", "const canArchive = can('locations.archive')", "locationActions(l, { edit: canEdit, archive: canArchive, delete: canDelete })"]
@@ -1022,6 +1024,15 @@ const SCREENS: Record<string, Screen> = {
             "POST /api/users/[x]/unlock-sign-in": when("employees.reset_password",
                 { in: "app/api/users/route.ts", code: 'const locks = can(session.user, "employees.reset_password") ? await lockedUntil(' }),
             "GET /api/realtime/token": ANYONE,
+        },
+    },
+    // Everyone's leave credit by year (LATER_CHANGES_PLAN.md §7.82): each row says who may carry it.
+    "employees/day-off-years": {
+        opens: ["dayoff.view"],
+        asks: {
+            "GET /api/day-off-years": needs("dayoff.view"),
+            "POST /api/day-off-years": when("dayoff.adjust_credit", CARRIES),
+            "DELETE /api/day-off-years": when("dayoff.adjust_credit", CARRIES),
         },
     },
     // The company's owners (LATER_CHANGES_PLAN.md §7.3, step 3c, PR 429), for whoever sees the whole company's people.

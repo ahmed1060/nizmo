@@ -2,13 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Nizmo</title>
 <!-- The site this build opens, written by capacitor.config.ts: "Try again" goes there, not back to this page. -->
 <script src="site.js"></script>
 <style>
   :root { color-scheme: light dark; }
-  body { margin: 0; min-height: 100vh; display: grid; place-items: center; font-family: system-ui, sans-serif; background: #f4f5fb; color: #1f2333; padding: 16px; box-sizing: border-box; text-align: center; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; font-family: system-ui, sans-serif; background: #f4f5fb; color: #1f2333; padding: calc(16px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px))) 16px calc(16px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))); box-sizing: border-box; text-align: center; }
   @media (prefers-color-scheme: dark) { body { background: #12141c; color: #e8e9f0; } }
   button { margin-top: 1rem; padding: 0.8rem 1.6rem; border: 0; border-radius: 0.8rem; font-size: 1rem; background: #6c63ff; color: #fff; }
 </style>
@@ -22,6 +22,8 @@
     <button onclick="location.replace(window.NIZMO_SITE || '/')">Try again · حاول مرة أخرى</button>
   </main>
   <script>
+    // This page follows the phone's theme, not Nizmo's, so the clock over it does too.
+    try { window.Capacitor.Plugins.SystemBars.setStyle({ style: 'DEFAULT' }); } catch {}
     if (window.NIZMO_SITE) {
       const address = document.getElementById('launch-address');
       address.textContent = window.NIZMO_SITE;

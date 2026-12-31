@@ -89,9 +89,11 @@ describe("overdue tracks the job's own interval", () => {
         expect(isOverdue(monthly, hoursAgo(24 * 60), now)).toBe(true)
     })
 
-    it("gives the yearly reset a year", () => {
-        const yearly = SCHEDULED_JOBS.find(j => j.job === "reset-day-off")!.everyHours
-        expect(isOverdue(yearly, hoursAgo(24 * 300), now)).toBe(false)
+    it("expects the leave reset daily, though it has work to do once a year", () => {
+        // Given a year, a reset that had stopped firing was said to be fine until the January after.
+        const daily = SCHEDULED_JOBS.find(j => j.job === "reset-day-off")!.everyHours
+        expect(isOverdue(daily, hoursAgo(25), now)).toBe(false)
+        expect(isOverdue(daily, hoursAgo(24 * 3), now)).toBe(true)
     })
 })
 

@@ -5,8 +5,8 @@ word, with a status for each point. New plans go in it too. It was put together
 on 31 December 2026, from `main` at `4b57c297`, and the 14 files it came from
 were then deleted.
 
-It holds 1791 points: 1373 done, and 162 pieces of work still open (§2).
-Of the ones done, 70 are verified and 1303 aren't yet.
+It holds 1797 points: 1381 done, and 160 pieces of work still open (§2).
+Of the ones done, 70 are verified and 1311 aren't yet.
 
 ## 1. How to read it
 
@@ -62,22 +62,22 @@ View raw, or in an editor.
 
 | Plan | Points | Done | In progress | Not started | Dropped | Info | Done and verified |
 |---|---|---|---|---|---|---|---|
-| `LATER_CHANGES_PLAN.md` | 467 | 378 | 5 | 38 | 36 | 10 | 37 |
+| `LATER_CHANGES_PLAN.md` | 472 | 380 | 5 | 41 | 36 | 10 | 37 |
 | `THIRD_CHANGES_PLAN.md` | 38 | 22 | 2 | 7 | 3 | 4 | 0 |
 | `TAX_SERVER_PLAN.md` | 38 | 27 | 2 | 7 | 1 | 1 | 0 |
 | `TAX_SERVER_BUILD_PLAN.md` | 31 | 20 | 2 | 8 | 0 | 1 | 0 |
 | `FIRST_CHANGES_PLAN.md` | 12 | 10 | 0 | 0 | 1 | 1 | 0 |
 | `ATTENDANCE_PLAN.md` | 247 | 159 | 11 | 47 | 14 | 16 | 14 |
 | `CLIENTS_PLAN.md` | 159 | 132 | 0 | 2 | 19 | 6 | 8 |
-| `CLIENT_PORTAL_PLAN.md` | 112 | 83 | 2 | 10 | 13 | 4 | 0 |
+| `CLIENT_PORTAL_PLAN.md` | 112 | 84 | 1 | 10 | 13 | 4 | 0 |
 | `CLIENT_PORTAL_ROUND_2_PLAN.md` | 70 | 60 | 3 | 3 | 1 | 3 | 0 |
 | `CLIENT_PORTAL_ROUND_2_HANDOFF.md` | 8 | 2 | 0 | 1 | 0 | 5 | 0 |
 | `ROLES_PLAN.md` | 72 | 51 | 0 | 2 | 13 | 6 | 0 |
 | `REALTIME_PLAN.md` | 32 | 17 | 0 | 5 | 7 | 3 | 3 |
-| `UI_PLAN.md` | 420 | 386 | 1 | 3 | 10 | 20 | 7 |
+| `UI_PLAN.md` | 420 | 388 | 1 | 1 | 10 | 20 | 7 |
 | `mobile/RELEASE_PLAN.md` | 52 | 4 | 5 | 41 | 0 | 2 | 0 |
-| Everything else (§5.15) | 33 | 22 | 3 | 4 | 2 | 2 | 1 |
-| **All** | 1791 | 1373 | 36 | 178 | 120 | 84 | 70 |
+| Everything else (§5.15) | 34 | 25 | 2 | 3 | 2 | 2 | 1 |
+| **All** | 1797 | 1381 | 34 | 178 | 120 | 84 | 70 |
 
 ## 2. What's open now
 
@@ -117,10 +117,8 @@ is listed once. The first groups are in the owner's order.
 - **Not started** · THIRD_CHANGES_PLAN.md §1.6 · try-other-sign-in: Try on a preview: another sign-in, or signing out, leaves an installed copy working
 - **Not started** · THIRD_CHANGES_PLAN.md §1.6 · notification-icon: A notification's own icon on Android and computers becomes the company's. "Found, not in this work"; nobody asked for it yet
 
-### Planned on 31 December 2026, not started (4)
+### Planned on 31 December 2026, not started (2)
 
-- **Not started** · UI_PLAN.md §4.7: Full-height mobile layout: the background reaches both edges, the toolbar clear of the notch. Mockup approved. #652 already keeps the iPhone app's header clear of the status bar
-- **Not started** · UI_PLAN.md §4.8: Rounded floating side bar on computers; a rounded drawer with a reliable swipe on phones. Mockup waits for review. Decided 31 December: the swipe starts from a wider edge and the drawer follows the finger. #652 already opens the side bar with a swipe; this is to find why it sometimes fails
 - **Not started** · UI_PLAN.md §4.9: Archive on Obligations and Tasks: completed and rejected work out of the way. Mockup approved. Decided 31 December: work goes to the archive once everything is over, rating included, so what waits for a rating stays in the list
 - **Not started** · CLIENTS_PLAN.md §9.2: Which clients someone sees: those assigned to them, unless their role has View all clients. More than one employee can be assigned to a client. Decided 31 December: at first only the Admin role sees all, and the owner hands out the permission
 
@@ -139,10 +137,9 @@ is listed once. The first groups are in the owner's order.
 - **Not started** · LATER_CHANGES_PLAN.md §7.35 · moved-place-recheck: Moving a task's place re-checks only locations with proof
 - **Not started** · LATER_CHANGES_PLAN.md §7.35 · company-without-app: A company without the app: browser locations wait for their reviewer. Part of the same decision; waits for the review
 
-### Decided in a plan, and found missing or partial in the code (8)
+### Decided in a plan, and found missing or partial in the code (7)
 
 - **In progress** · ATTENDANCE_PLAN.md §13.1 · partial-overtime: Approve part of a day's overtime from the screen. Minutes can be typed only when approving ahead of the day
-- **In progress** · CLIENT_PORTAL_PLAN.md §5.5: The privacy policy's line on a client's people. The invitation is there; the update email isn't, and it still says they see 'that client's tax position only', untrue since documents, statements and the Tax Authority's tab
 - **Not started** · LATER_CHANGES_PLAN.md §7.12 · payroll-page-warning: The Payroll page warns of a month over the limit on all debts. Never listed as left out: found by reading the code
 - **Not started** · ATTENDANCE_PLAN.md §13.1 · mark-leave: Mark an absent day as leave from the Exceptions screen. In the plan's table, nowhere said to be dropped
 - **Not started** · ATTENDANCE_PLAN.md §13.4 · integrity-spike: Red notice when failed check-ins suddenly rise. The Check-ins page shows the numbers, but nobody is told
@@ -165,12 +162,12 @@ is listed once. The first groups are in the owner's order.
 - **Not started** · mobile/RELEASE_PLAN.md Face · store-forms: Update both stores' forms and both privacy texts for face data. Paused; outside the code, the owner's to confirm
 - **Not started** · mobile/RELEASE_PLAN.md Face · legal: Each company confirms it's legally ready, then the system switch goes on. Paused; outside the code, the owner's to confirm
 
-### The app in the stores (33)
+### The app in the stores (32)
 
 - **In progress** · mobile/RELEASE_PLAN.md Right after · reminder-scheduler: 1. An outside scheduler runs the check-in reminder every 5 minutes. Outside the code, the owner's to confirm; System health shows whether it's on time
 - **In progress** · mobile/RELEASE_PLAN.md §0 · privacy-page: A privacy page that covers what the app collects. The missing text is needed before either store
 - **In progress** · mobile/README.md How it was checked · first-iphone-run: Try the app's own parts on a real iPhone, and files and camera on both phones. No iPhone run is recorded; neither is opening a PDF or saving a file in the app (#631)
-- **Not started** · LATER_CHANGES_PLAN.md not in any plan #652 · iphone-build: Build and install a new iPhone app, so its header fix reaches phones (outside the code). The swipe needs no build: it comes with the website
+- **Not started** · LATER_CHANGES_PLAN.md not in any plan #652 · iphone-build: Build and install new iPhone and Android apps, so the phone's whole screen (#658) reaches them (outside the code). After #658 is live, not before: on an older site the new app's pages start under the clock. The swipe needs no build: it comes with the website
 - **Not started** · mobile/RELEASE_PLAN.md Right after · iphone-xcode: 4. The app on one's own iPhone with a free Apple ID. Outside the code, the owner's to confirm
 - **Not started** · mobile/RELEASE_PLAN.md §0 · app-id: The app's ID, fixed for ever at the first upload. Open question: keep it or change it; nothing records an answer
 - **Not started** · mobile/RELEASE_PLAN.md §0 · name: The app's name under its icon and in the stores. Open question for the stores; the name in use is Nizmo
@@ -199,7 +196,6 @@ is listed once. The first groups are in the owner's order.
 - **Not started** · mobile/RELEASE_PLAN.md §3 · 10-review: 10. Apple's review, with a demo account and notes. Outside the code, the owner's to confirm; Apple may refuse an app that is only a website
 - **Not started** · mobile/RELEASE_PLAN.md §4 · attestation-required: Refuse check-ins from an app that can't be verified. Outside the code, the owner's to confirm; only once real phones of both kinds pass
 - **Not started** · mobile/RELEASE_PLAN.md §4 · integrity-quota: Watch Google's limit of 10,000 checks a day. Outside the code, the owner's to confirm; matters only before a large rollout
-- **Not started** · mobile/README.md Building in GitHub · steady-test-key: One lasting key for test Android builds, so a new one installs over the old. Outside the code. The Android workflow takes a key kept as a GitHub secret and now checks how the app is signed (#651); that a new build installs over an older one hasn't been seen on a phone
 
 ### Fingerprint terminals (23)
 
@@ -227,11 +223,13 @@ is listed once. The first groups are in the owner's order.
 - **Not started** · ATTENDANCE_PLAN.md Phase 4 · later-plan-next: A plan PR for what comes next, from the first setup. Later item; fixes were made one by one (#355 to #366)
 - **Not started** · ATTENDANCE_PLAN.md Phase 4 · import-office-file: Check the import reads the file the office's PC software exports. Less needed now that the agent runs
 
-### Everything else that's open, or offered for later (46)
+### Everything else that's open, or offered for later (48)
 
+- **Not started** · LATER_CHANGES_PLAN.md §7.82 · tell-the-employee: Tell the employee when days are carried into their credit. Not asked for yet
+- **Not started** · LATER_CHANGES_PLAN.md §7.81 · next-year-guard: Leave for next year isn't held to what's left of this year's credit
+- **Not started** · LATER_CHANGES_PLAN.md §7.81 · rollback-renewed: Rolling back leave approved before the credit was renewed. Refused today; Reconsider to 0 days does the same meanwhile
 - **In progress** · CODEX_REVIEWS.md Waiting for Codex · catch-up: Bring the list of Codex reviews up to date after #535. Whether #547 and #550 were ever reviewed isn't recorded here
 - **In progress** · UI_PLAN.md log 2026-11-01 #145 · middle-dot: Follow-up: a middle dot between numbers reads as a zero in Arabic. Left for later in #145; most pages were moved off it since, one by one, but never all
-- **In progress** · Our records R10: Custody given by mistake to someone who stays below zero can be taken back. The fix started on the owner's word the same day, in a small PR of its own
 - **Not started** · LATER_CHANGES_PLAN.md §3.1 · rest-of-the-list: The other names of the planned 2,000 in Nizmo's list. Optional: "more can be added at any time"; learned spellings fill the gap
 - **Not started** · LATER_CHANGES_PLAN.md §3.1 · tax-update-email-names: The tax update email names everyone in the reader's language. Waits until the tax portal's work is over
 - **Not started** · LATER_CHANGES_PLAN.md §3.1 · tax-notices-names: The tax portal's own notices name the client and company in the reader's language. Waits until the tax portal's work is over
@@ -303,6 +301,10 @@ their own tries until they ask for this list, then to go through it one by one.
 - Lists that come back as they were left (§7.67, #589).
 - Suspended days: the question as a suspension is lifted, and the Payroll page's
   own (§7.69 and §7.71, #591, #593).
+- The annual leave reset's first run, on 1 January 2027: each person's 2026 on
+  their Day off credit tab, and what 2027 starts with (§7.81, #672).
+- Leave credit by year, carrying days into the new year for one person and for
+  several, and undoing it (§7.82, #673).
 - Leave deducted in its own month, and leave after a contract's end (§7.68 and
   §7.70, #590, #592).
 - Moving a task to other people, and a removed person's part (§7.63).
@@ -319,10 +321,18 @@ their own tries until they ask for this list, then to go through it one by one.
 - A PDF opened and a file saved inside the check-in app (§7.77, #631).
 - The camera button, a photo and a scanned PDF made smaller (§7.77, #620, #621).
 - The company's name as a notification's title (§7.76, #632).
-- The side bar's swipe, and the iPhone app's header in a new build (#652).
+- The side bar under the finger from the first third of the screen, in both
+  languages, over a wide table and a row of tabs, and at the very edge, where
+  Android's own back swipe is (UI_PLAN.md §4.8, #658).
+- One colour from edge to edge with the page passing behind the clock, light and
+  dark, in new iPhone and Android builds, and in Nizmo added to a phone's home
+  screen (UI_PLAN.md §4.7, #658). On its side too, and with the keyboard open.
 - The site installed under the company's name and icon: on an iPhone, in Chrome
   on Android and on a computer, and over an iPhone's old copy
   (THIRD_CHANGES_PLAN.md §1.4, #650).
+- An Android build installed over the one before it (mobile/README.md, #655).
+  GitHub's builds from before #655 each had a key of their own, so the first new
+  one needs the old app uninstalled once.
 
 **With somebody else, or by a real run:**
 
@@ -463,7 +473,7 @@ CLIENTS is `CLIENTS_PLAN.md`, THIRD is `THIRD_CHANGES_PLAN.md`.
 - **Password length.** CLIENT_PORTAL_PLAN line 2279 says 12 to 72, lines 612, 797 and 2343 say 8 to 72. **8 holds** (#341; PASSWORD_MIN).
 - **The invitation's email and the save.** CLIENT_PORTAL_PLAN lines 2184-2189 (sent inside the save, an unsent one saves nothing) and 2200-2201 (no audit entry) against 655-671. **The later ones hold** (#325's fix, #328).
 - **The update email's language.** Decided as both languages in one email, changed at CLIENT_PORTAL_PLAN line 465. **One language, the person's, holds.** But the office's and client's names in it are still English (taxEmailPlan passes company.name and client.name).
-- **What a client sees.** The privacy page says "that client's tax position only". CLIENT_PORTAL_ROUND_2_PLAN gives them statements and documents, and #627 the Tax Authority's lines. **The code holds; the privacy page is wrong today.** CLIENT_PORTAL_PLAN line 812 also asks it to mention the update email, which it doesn't.
+- **What a client sees.** The privacy page said "that client's tax position only". CLIENT_PORTAL_ROUND_2_PLAN gives them statements and documents, and #627 the Tax Authority's lines. **The code holds**, and the privacy page says so since #663, with the update email CLIENT_PORTAL_PLAN line 812 asks for.
 - **Phone notices.** CLIENT_PORTAL_ROUND_2_PLAN line 291 "No phone push" against LATER_CHANGES_PLAN.md §7.76, PR 4 (#612). **#612 holds.**
 - **Order of an item's claims.** CLIENT_PORTAL_PLAN line 865 (oldest due first, what the server gives) against line 956 (latest last day to pay first, what the page shows). Different layers. **Line 956 holds** for the reader.
 - **Issued statements' columns.** CLIENT_PORTAL_ROUND_2_PLAN lines 131-140 list eight columns, the client's table (165) has the type apart. #583 put issuer, approval date and type under their neighbours. **#583 holds.**
@@ -966,6 +976,11 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | §7.79 · first-real-client | Not started | No | Read the first real client and compare it with the portal, then every client | 8054-8056: still to be tried; unticked in TAX_SERVER_BUILD_PLAN.md Task 10. waits for the install |
 | §7.79 · other-program | Not started | No | The office's other program waits while the agent reads (outside the code) | the agent writes running.json for it (8124-8126); nothing records the other side done. someone else's program; until then nobody should start it while the agent runs |
 | §7.80 | Done | No | Whoever decides overtime hears that it waits | #637 merged 27 Dec; attendance-deciders.ts, attendance-exception.service.ts. heading says only "built". Sends nothing where a company doesn't pay overtime or pays it without approval |
+| §7.81 | Done | No | Each day of leave comes out of the credit of the year it falls in, and the annual reset follows it | #672; lib/services/day-off-credit.service.ts, lib/services/cron.service.ts. the first real run is on 1 January 2027 at 3:00 in Cairo |
+| §7.81 · next-year-guard | Not started | No | Leave for next year isn't held to what's left of this year's credit | today it's approved only while this year's balance covers it, as that balance holds it until the reset |
+| §7.81 · rollback-renewed | Not started | No | Rolling back leave approved before the credit was renewed | refused as before (CREDIT_RENEWED); Reconsider to 0 days gives each year its days back meanwhile |
+| §7.82 | Done | No | Everyone's leave credit by year, and carrying what's left into the new year by hand | #673; app/(dashboard)/dashboard/employees/day-off-years, lib/services/day-off-carry.service.ts, migration 20270426000000_day_off_carried. never by itself; waits for the owner's own yes to its database change |
+| §7.82 · tell-the-employee | Not started | No | Tell the employee when days are carried into their credit | nobody asked for it yet; their Day off credit tab says it meanwhile |
 | Not here | Info | - | The client portal's later ideas are kept in the client portal plan | 6370 points to CLIENT_PORTAL_PLAN.md section 13. its five ideas get their rows there |
 | Change log | Info | - | Change log of the later changes, 21 November to 28 December | 6374-8185, read in full; entries on numbered sections are covered by those sections' rows. last entry is #646 (28 Dec). #647 to #652 aren't in it |
 | log 2026-11-22 #368 | Done | No | The person filter on four lists asks for names only when the viewer may see employees | #368 merged 22 Nov; components/filters/useEmployeeOptions.ts, lib/person-filter.test.ts. also written in UI_PLAN.md 6857. Found by the builder's walk-through, not by a user |
@@ -983,10 +998,10 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | log 2026-12-22 #584 | Done | No | Client expenses in five columns; Cash accounts as a table, a page for each account | #584 merged 22 Dec; cash-advances/accounts/[accountId]/page.tsx, CashAccountPage.tsx, ClientExpensesTab.tsx. the owner approved the mockups, not a try of the built screens. The log calls Cash accounts 7.48; it's 7.51 |
 | log 2026-12-28 #639 | Done | No | The side menu shows in the account's language from the first page after sign-in | #639 merged 27 Dec (28 Dec in Cairo); lib/useWords.ts, lib/useModules.ts. the owner's try is still waiting (our records). Nothing left in it |
 | §7.51 · pr-649 | Done | No | Custody can be given to someone whose balance stays below zero | #649 merged 28 Dec; recordedBalanceAfter in lib/cash-advances.ts, cash_account_recipient_balance_after. the rule is in 7.51's text (4725) but the PR isn't named or logged, and What's new has no entry for it. no real use recorded |
-| not in any plan #651 | Done | No | Mobile builds split in two: one GitHub workflow for iPhone, one for Android | #651 merged 28 Dec; mobile-ios.yml and mobile-android.yml replace mobile.yml and mobile-check.yml; mobile/scripts/check-launch-url.mjs. no build by hand from the new workflows is recorded. Build numbers now start above 100. mobile/android/app/build.gradle:10 still names the old mobile.yml in a comment |
+| not in any plan #651 | Done | No | Mobile builds split in two: one GitHub workflow for iPhone, one for Android | #651 merged 28 Dec; mobile-ios.yml and mobile-android.yml replace mobile.yml and mobile-check.yml; mobile/scripts/check-launch-url.mjs. built by hand on 28 and 29 Dec (Android 104, iPhone 105 and 107); on `macos-15` the iPhone build from main never got a machine. #655 moved it to `macos-15-intel` (CAFM's `macos-26` had no machine either) and made the Android key required, as in CAFM. Build numbers now start above 100. mobile/android/app/build.gradle:10 still names the old mobile.yml in a comment |
 | not in any plan #652 | Done | No | iPhone app's header clear of the status bar; side bar opens with a swipe | #652 merged 28 Dec; NizmoViewController.swift (safe area), components/useSidebarSwipe.ts used in DashboardShell.tsx. two parts, see the items. No test, no DESIGN.md or What's new entry |
 | not in any plan #652 · side-bar-swipe | Done | No | Swipe from the page's edge opens the side bar on a phone, and an outward swipe closes it | components/useSidebarSwipe.ts: from 16 to 40 px of the edge, right side in Arabic, not over anything that scrolls sideways. on the website and in the app alike; no try on a phone recorded |
-| not in any plan #652 · iphone-build | Not started | No | Build and install a new iPhone app, so its header fix reaches phones (outside the code) | the fix is in the app's own Swift code, so it needs a build from mobile-ios.yml made after 28 Dec; none recorded. the swipe needs no build: it comes with the website |
+| not in any plan #652 · iphone-build | Not started | No | Build and install new iPhone and Android apps, so the phone's whole screen reaches them (outside the code) | #658 took #652's frame out of the app's own Swift code, and added to Android's, so each needs a build made after it's live, from mobile-ios.yml and mobile-android.yml; none recorded. the swipe needs no build: it comes with the website |
 
 ### 5.2 Third changes: the company's name and icon, from `THIRD_CHANGES_PLAN.md`
 
@@ -1577,7 +1592,7 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | §5.2 · unsent-keeps-entry | Done | No | An invitation that couldn't be sent keeps its audit entry, with a second after it | #328; RESEND_CLIENT_INVITATION_NOT_SENT in client-account.service.ts |
 | §5.3 | Done | No | Signing in as one of a client's people | #331 to #335; lib/client-sign-in.ts, proxy.ts, app/(portal). two-factor joined it in round 2 (#578) |
 | §5.3 · reset-code-language | Not started | No | The password reset code's email in the person's own language | sendVerificationCodeEmail in lib/email.ts takes no language: the email is in English for everyone. 'in English as theirs is for now' (line 760); the two-factor code emailed at sign-in uses the same English email; no later plan found takes it up |
-| §5.5 | In progress | No | The privacy policy's line on a client's people | #326; app/(legal)/privacy/page.tsx, A client's people. the invitation is there; the update email isn't, and it still says they see 'that client's tax position only', untrue since documents, statements and the Tax Authority's tab |
+| §5.5 | Done | No | The privacy policy's line on a client's people | #326, #663; app/(legal)/privacy/page.tsx, A client's people, and Services we rely on. it says all they see and which emails they get, and tells the company's own people what of theirs a client's people see |
 | §5.4 | Done | No | What a client account never sees | #331; every company route refuses it, app/api/portal reads the client from the session. round 2 lets them see approved statements and shared records, on purpose; the heading comes after 5.5 in the file |
 | §6 | Done | No | The client's tax position page | #336 to #339, #344, #352; components/portal/PortalHome.tsx, PortalClaims.tsx. now one tab of several; tidied in #583 |
 | §7 | Done | No | Contacting the accountant on WhatsApp | #340, #343 to #345; components/portal/ContactWhatsApp.tsx |
@@ -2283,8 +2298,8 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | log 2026-11-20 #341 · language-400 | Done | No | Saving a language with no body is refused as a bad request, not a server error | app/api/user/language/route.ts; #341. the owner's decision |
 | log 2026-11-20 #341 · password-8 | Done | No | A password is 8 to 72 characters wherever one is set | PASSWORD_MIN in lib/new-employee-form.ts, lib/password-rules.ts; #341. the owner's decision. #554 added a capital, a small letter, a number and a symbol to one people set for themselves |
 | log 2026-11-20 #342 | Done | No | The app's top bar, titles, cards and spacing as the owner's mock-up draws them | --text-card in app/globals.css and components/ui/ui.css; #342. the owner chose it from a mock-up; no try of the finished app is recorded |
-| §4.7 | Not started | No | Full-height mobile layout: the background reaches both edges, the toolbar clear of the notch | written by the owner with Codex on 31 December 2026 (branch codex/nizmo-ui-client-plan); no code. mockup approved. #652 already keeps the iPhone app's header clear of the status bar |
-| §4.8 | Not started | No | Rounded floating side bar on computers; a rounded drawer with a reliable swipe on phones | written by the owner with Codex on 31 December 2026 (branch codex/nizmo-ui-client-plan); no code. mockup waits for review. Decided 31 December: the swipe starts from a wider edge and the drawer follows the finger. #652 already opens the side bar with a swipe; this is to find why it sometimes fails |
+| §4.7 | Done | No | Full-height mobile layout: the background reaches both edges, the toolbar clear of the notch | #658; lib/phone-screen.ts, The phone's whole screen in components/ui/ui.css, NizmoScreenPlugin.java. written by the owner with Codex on 31 December 2026, their mockup approved the same day. takes the place of #652's frame in the iPhone app. no try on a phone recorded |
+| §4.8 | Done | No | Rounded floating side bar on computers; a rounded drawer with a reliable swipe on phones | #658; lib/drawer-swipe.ts, components/useSidebarSwipe.ts. written by the owner with Codex on 31 December 2026, their mockup approved the same day. why swipes failed is in the section. no try on a phone recorded |
 | §4.9 | Not started | No | Archive on Obligations and Tasks: completed and rejected work out of the way | written by the owner with Codex on 31 December 2026 (branch codex/nizmo-ui-client-plan); no code. mockup approved. Decided 31 December: work goes to the archive once everything is over, rating included, so what waits for a rating stays in the list |
 
 ### 5.14 The app in the stores, from `mobile/RELEASE_PLAN.md`
@@ -2349,7 +2364,7 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | Point | Status | Verified | What | How we know, and notes |
 |---|---|---|---|---|
 | How it was checked · first-iphone-run | In progress | No | Try the app's own parts on a real iPhone, and files and camera on both phones | lines 452-453 say neither app has run on a phone; production held 23 check-ins from the app on 12 November (ATTENDANCE_PLAN.md line 2583). no iPhone run is recorded; neither is opening a PDF or saving a file in the app (#631) |
-| Building in GitHub · steady-test-key | Not started | No | One lasting key for test Android builds, so a new one installs over the old | mobile-android.yml uses ANDROID_DEBUG_KEYSTORE if it's set; no record that it is. outside the code. The Android workflow takes a key kept as a GitHub secret and now checks how the app is signed (#651); that a new build installs over an older one hasn't been seen on a phone |
+| Building in GitHub · steady-test-key | Done | No | One lasting key for test Android builds, so a new one installs over the old | #655; the Signing key step in mobile-android.yml. ANDROID_DEBUG_KEYSTORE is registered (seen set in the runs), but builds up to 104 never used it: the build looks in ~/.config/.android on GitHub's machine. Now it's used, and a manual build stops without it. Android 108, a try from #655's branch, is signed with it. that a new build installs over an older one hasn't been seen on a phone |
 | Waiting for Codex · catch-up | In progress | No | Bring the list of Codex reviews up to date after #535 | last checked 3 December; nothing listed for the PRs after #535, and #547 and #550, merged on 17 December, are still under Waiting. whether #547 and #550 were ever reviewed isn't recorded here |
 | §10 · outfit-font | Not started | No | Take the Outfit font out once no page uses it | still used: app/globals.css line 140, app/fonts.ts. a small clean-up; UI_PLAN.md doesn't mention it |
 | R1 | Info | - | The owner's own tries are put off until they ask for the list | the owner's word, 28 December 2026. the list is §3 |
@@ -2361,7 +2376,8 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | R7 | Dropped | - | A run-now button for the tax agent, and an hour that moves by itself | the owner's word, 27 December 2026. 8:00 is fixed; one run by hand is the `check` command |
 | R8 | Not started | No | 46 stored files are exact copies of others, about 45 MB | found while measuring the stored files, 27 December 2026. a finding; nothing is decided |
 | R9 | Not started | No | On the Super Admin's Home, two numbers open the whole list of companies | expiring subscriptions and banned companies link to /dashboard/companies with no filter (app/(dashboard)/dashboard/page.tsx). a finding; nothing is decided |
-| R10 | In progress | No | Custody given by mistake to someone who stays below zero can be taken back | a gap found on 31 December 2026 while reviewing #649. the fix started on the owner's word the same day, in a small PR of its own |
+| R10 | Done | No | Custody given by mistake to someone who stays below zero can be taken back | #654; owedAsGiven and canTakeBack in lib/cash-advances.ts. found on 31 December 2026 while reviewing #649; the rule is in LATER_CHANGES_PLAN.md §7.51 and §7.66 |
+| R11 | Done | No | Give custody shows what it comes to under the amount, and says what the company owes with no minus | #662; givenBalances in lib/cash-advances.ts, CashAdvanceDialog.tsx. the owner approved the drawing on 31 December 2026; not tried on a real account |
 | PR #29 | Done | No | Mobile app workflow (APK + iPhone .ipa, by hand); sign-in lockout fixes | #29 merged 2026-10-03. from the PR's title; not compared again with today's code |
 | PR #30 | Done | No | Face check prototype: easier liveness, step retries, and feedback when a step counts | #30 merged 2026-10-04. from the PR's title; not compared again with today's code |
 | PR #32 | Done | No | Check-in reminder: say what actually calls it | #32 merged 2026-10-04. from the PR's title; not compared again with today's code |
@@ -7242,8 +7258,12 @@ role may hold custody are given it.
   running custody. A transfer from an account needs a note of what it's for.
   The form shows what's left after it; a source can go below zero, with a
   warning first. Giving custody credits the recipient even when their
-  running balance remains negative. The form shows the projected recipient
-  balance separately from the projected funding balance.
+  running balance remains negative. What it comes to is right under the
+  amount, as it's typed: the recipient's balance before it and after it, then
+  what's left at its source. A running balance below zero is said as what the
+  company owes them, before and after, with no minus. For a task or a client
+  it's named as what's held for that task or client, not as their balance
+  (#662).
 - **Hold custody** (a permission of its own, for one's own): only someone
   whose role has it can be given custody, and only a giver whose role has it
   can give from their own custody. Without it, a person never holds custody.
@@ -7251,7 +7271,10 @@ role may hold custody are given it.
   account and takes it from what the person holds, for a task or client
   first, then running custody. It's refused if they no longer hold all of it:
   a balance below zero means the company owes them (§7.42), which a reversal
-  must not invent.
+  must not invent. What the company owed them already as they were given it is
+  the exception: that part paid the debt and was never held, so taking it back
+  only has it owed again. Rolling custody back (§7.66) follows the same rule.
+  Not once they've left: their final settlement has paid what was owed.
 - **Kept from before:** the check that a giver may give custody to that
   person, §7.42's rules for custody below zero and settling it, and §7.42's
   switch for custody for a task or a client.
@@ -7952,7 +7975,7 @@ task cost's payment is its own record and goes with it.
 | An expense paid in cash or from custody, by someone or by itself | Approved and due again, with what custody paid put back on its balance | It was paid again, or it was from custody and they've left or custody is turned off |
 | A task's cost paid in cash or from custody | Due again, its share and its task unpaid, custody put back | The same, or the task was rated since, whose rating goes first |
 | Either added to a payslip | Off the payslip, and due again | The month's payroll is approved |
-| Custody given | Taken off them, and back to the cash account or the custody it came from | They no longer hold that much, it was reversed, or either has left |
+| Custody given | Taken off them, and back to the cash account or the custody it came from | They no longer hold that much, but for what the company owed them already as it was given (§7.51), it was reversed, or either has left |
 | Custody returned | Back on theirs: for the task or the client it was for while that's open, else their running balance | They've left |
 | A custody balance corrected | Corrected the other way | They no longer hold that much, or they've left |
 | Negative custody settled | Below zero again | They've left |
@@ -7965,7 +7988,8 @@ task cost's payment is its own record and goes with it.
   paid only while it's paid. Where a company pays by itself, a payment rolled
   back isn't made again by itself: it's paid from Employee costs.
 - **Never below zero:** custody is taken back only as far as they still hold
-  it, first from what it was given for. A cash account may go below zero, as
+  it, first from what it was given for. Someone already below zero as they were
+  given it goes back to what they were owed, and no further (§7.51). A cash account may go below zero, as
   it may when it's used.
 - **No button** on what a final settlement paid or settled, on custody moved
   because its task was decided or its client archived, on money passed on with
@@ -8943,6 +8967,77 @@ payroll is approved, so it went unpaid.
 - A company that doesn't pay overtime, or pays it without approval, gets none.
 
 No migration.
+
+### LATER_CHANGES_PLAN.md §7.81 Each day of leave out of its own year's credit (#672, built)
+
+> **Status: Done** · **Verified: No** · open inside it: next-year-guard, rollback-renewed
+
+Asked for by the owner on a call on 31 December 2026, hours before the annual
+reset's first run. Approving leave took all its days from the one balance there
+is. Leave approved in December for January came out of 2026's credit, and the
+reset would have handed 2027's back whole, as if it had never been taken. The
+closed year's record would have shown too little left, too.
+
+- **The rule:** a day comes out of the credit of the calendar year it falls in.
+  Leave over the new year is shared by its work days, as leave taken out of
+  salary is shared over its months (§7.68). 14 days from 31 December to 16
+  January are 1 of 2026's and 13 of 2027's.
+- **Nothing carries over.** What's left when a year ends stays on its record,
+  and the new year starts from the person's own allowance. The owner's word.
+  A button for it, and a page of everyone's closed years, are their own work.
+- **Until the reset,** leave approved for next year sits in this year's balance,
+  as before. The reset gives those days back to the year it closes and takes
+  them from the new one. Its audit entry says how many they were.
+- **After it,** a day in a closed year is that year's: approving a late request,
+  Reconsider, and rolling either back change that year's record and never go
+  below what it had left. The rest is the balance's.
+  Approving shows what's left in the year the leave is in.
+- **Saving someone's profile** works their balance out again. It now comes to
+  the same figure: it left out leave starting in another year whole, so a save
+  in January would have given back every January day of leave begun in December.
+- **An employee's history** lists leave over the new year under both years, each
+  with its own days, so a year adds up to what it says was left.
+- **The reset itself** holds each person as it renews them and reads them again,
+  so leave approved at the same moment is counted once, and a second run changes
+  nothing. It runs daily now: whoever it failed for is tried again the next day,
+  and System health shows it failing until then. It used to be said only in the
+  server's log, with the next try a year later.
+
+No migration, and nothing already saved is changed.
+
+### LATER_CHANGES_PLAN.md §7.82 Leave credit by year, and carrying it by hand (#673, built)
+
+> **Status: Done** · **Verified: No** · open inside it: tell-the-employee
+
+Asked for by the owner on the same call as §7.81: nothing carries over by
+itself, but there's a button for when it's needed, and each closed year's record
+matters a lot to them. The record was on each person's own history, one person
+at a time. The owner approved the mockup on 31 December 2026.
+
+- **Leave credit by year,** from the Employees page: everyone in a closed year,
+  with their allowance, the days taken from the credit and from salary, what was
+  left and what was carried. Seen with `dayoff.view`, for the company or the
+  viewer's team. Someone who left since stays in it.
+- **Carrying,** from there or from a person's Day off credit tab: some or all of
+  what was left, for one person or for those ticked (100 at once, all of them or
+  none). With `dayoff.adjust_credit`, which an Admin has, and never for oneself.
+- **Only from the last closed year into the one after,** once for each person.
+  Undo takes the days back while the balance still holds them, and they can be
+  carried again.
+- **The closed year's own figures never change.** How many days were carried is
+  kept beside them, `DayOffCreditSnapshot.carriedDays`.
+- **Changing the allowance, or saving a profile,** works the balance out again
+  with the days carried on top, holding the person as it's written.
+- **Reconsidering leave in the closed year** can take what that year still has,
+  less what was carried, so no day is taken twice. The same goes for approving a
+  late request, which shows what that year still has, and for rolling back. Days
+  given back are that year's; carrying them too is an undo and a new carry.
+- **The next reset** starts from the allowance alone, so days carried end with
+  the year they went into. What was left of them is in that year's record.
+- Both acts are in the audit log.
+
+Its migration, `20270426000000_day_off_carried`, only adds a column, zero for
+every year already closed, and waits for the owner's own yes.
 
 ## LATER_CHANGES_PLAN.md: Not here
 
@@ -10764,6 +10859,23 @@ No migration.
 - **2026-12-28:** Names, step 8t (#646), the last: the staff screens that still
   named people, clients or a company in English on an Arabic page. No
   migration. What's left in one language, and why, is in step 8t.
+- **2026-12-31:** A fix to §7.51 and §7.66 (#654), found reviewing #649:
+  custody given by mistake to someone who stayed below zero couldn't be taken
+  back, by reversing the transfer or from the audit log, as they held none of
+  it. Now what paid the company's debt to them comes back, and is owed again.
+  A correction or a return still never takes a balance below zero. No
+  migration.
+- **2026-12-31:** Give custody's form (§7.51, #662): what it comes to moved
+  from above the amount to right under it, and a balance below zero is said as
+  what the company owes, with no minus. Given for a task or a client, it says
+  the balance is what's held for that alone. How it's worked out is as it
+  was. No migration.
+- **2026-12-31:** §7.81 added, on the owner's word, and built (#672): each day of
+  leave comes out of the credit of the year it falls in, before the annual
+  reset's first run on 1 January. No migration.
+- **2026-12-31:** §7.82 added, on the owner's word, and built (#673): everyone's
+  leave credit by year on one page, and a button that carries what's left into
+  the new year. Its migration adds one column.
 <!-- END LATER_CHANGES_PLAN.md -->
 
 <!-- BEGIN THIRD_CHANGES_PLAN.md -->
@@ -19973,12 +20085,18 @@ page of the area's own:
 
 ### CLIENT_PORTAL_PLAN.md §5.5 The privacy policy (Decided, 2026-11-17)
 
-> **Status: In progress** · **Verified: No**
+> **Status: Done** · **Verified: No**
 
 The privacy policy (`app/(legal)/privacy`) gets a line saying Nizmo also
 keeps the name and email of each of a client's people the office invites
 to the portal, and emails them their invitation and, where the office
 turns it on, a note when their tax position is updated (§4.4).
+
+Since #663 it also says all they see once signed in, not the tax position
+alone; the other emails they get, which they can turn off, but for those on
+their account's security; and, to the company's own people, that a client's
+people see its responsible accountant's name and WhatsApp number, and in an
+invitation or an update email, the name and email address of whoever sent it.
 
 ### CLIENT_PORTAL_PLAN.md §5.4 What a client account never sees (Decided)
 
@@ -21651,6 +21769,10 @@ with a tax position is archived, and deleted for good from the archive
   client's tax position. With it, the client portal's plan is built.
 - **2026-11-26:** A client's obligations added to §13, to be decided with
   the client's other pages (`LATER_CHANGES_PLAN.md` §7.7).
+- **2026-12-31:** The privacy policy corrected (#663, §5.5): it said a
+  client's people see the tax position only, and none of the update emails.
+  What it holds about the company's own people now lists their mobile phone
+  number. Its words were approved by the owner. No migration.
 <!-- END CLIENT_PORTAL_PLAN.md -->
 
 <!-- BEGIN CLIENT_PORTAL_ROUND_2_PLAN.md -->
@@ -24754,21 +24876,46 @@ The colour in style A (§7.2) isn't fixed: it's a setting.
 
 ---
 
-### UI_PLAN.md §4.7 Full-height mobile layout (Not started, mockup approved)
+### UI_PLAN.md §4.7 Full-height mobile layout (Done, mockup approved)
 
-> **Status: Not started** · **Verified: No**
+> **Status: Done** · **Verified: No**
 
 - On iOS and Android, extend the app background behind the system bars to both display edges. The bottom should have no white strip and the footer should be fully reachable.
 - Position the Nizmo toolbar below the device-reported top safe area. On a phone with a notch or Dynamic Island, keep the toolbar clear of it. On a phone without a notch, such as iPhone 8, place the toolbar directly below the status bar without an added notch gap.
 - Use the bottom safe area to keep controls and footer content clear of system gestures while the app background reaches the display edge. Use the reported insets rather than matching phone models.
 
-### UI_PLAN.md §4.8 Rounded sidebar and mobile drawer (Not started, mockup pending review)
+**Decided by the owner on 31 December 2026, and built (#658):**
 
-> **Status: Not started** · **Verified: No**
+- In the iPhone and Android apps, the page passes behind the clock as it
+  scrolls, under a light blur in the page's colour.
+- Nizmo added to a phone's home screen has the same look and colour, but the
+  page stops below the clock: an iPhone writes it in white whenever a page
+  passes behind it there, which can't be read in the light theme.
+- A page in an ordinary browser tab stays as it is.
+- The website goes first, then new builds of both apps.
+
+### UI_PLAN.md §4.8 Rounded sidebar and mobile drawer (Done, mockup approved)
+
+> **Status: Done** · **Verified: No**
 
 - **Web:** Use an inset, floating sidebar with rounded corners and a subtle shadow.
 - **iOS and Android:** Keep the drawer flush with the opening edge, with rounded corners on the side facing the page. Open from the left in English and from the right in Arabic. Swipe back toward the same edge or tap outside to close.
 - Investigate why edge swipes sometimes fail to register or respond late. Test a more forgiving edge zone, direct tracking during a horizontal drag, and animation after release. Preserve vertical scrolling and verify both directions on iOS and Android.
+
+**Decided by the owner on 31 December 2026, and built (#658):**
+
+- The swipe starts anywhere in the first third of the screen, on the side bar's
+  side: right in Arabic, left in English. The side bar follows the finger, and
+  opens past 40% of its width or on a quick swipe.
+- What scrolls sideways itself there, such as a wide table or a row of tabs,
+  keeps the swipe.
+- Why it sometimes failed or came late, read in the code and not seen on a
+  phone: it had to start in a strip 24 pixels wide, nothing moved until the
+  finger let go, a swipe a little off level was dropped, and the browser could
+  take it for a scroll of its own first.
+- The phones' own back swipe: Android's gestures take both edges of the screen,
+  in the app too, so the outermost pixels stay the phone's. An iPhone has one in
+  Safari and on the home screen, and none in the app.
 
 For implementation, use focused PRs. Check CI, the Vercel preview, and Codex review on each PR. Merge only after the owner approves.
 

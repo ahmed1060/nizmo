@@ -20,7 +20,7 @@ export default function PrivacyPolicy() {
     return (
         <>
             <h1 className="ui-page-title">Privacy policy</h1>
-            <p className="ui-page-subtitle">Last updated 19 November 2026</p>
+            <p className="ui-page-subtitle">Last updated 31 December 2026</p>
 
             <p className="ui-legal-lede">
                 Nizmo is workplace software sold to employers. Most of the personal data in it is put
@@ -45,8 +45,8 @@ export default function PrivacyPolicy() {
             <dl>
                 <dt>Who you are</dt>
                 <dd>
-                    First and last name, email address, username, gender, and a profile picture if one
-                    is uploaded. Your role, and which company you belong to.
+                    First and last name, email address, mobile phone number, username, gender, and a
+                    profile picture if one is uploaded. Your role, and which company you belong to.
                 </dd>
 
                 <dt>How you sign in</dt>
@@ -79,11 +79,29 @@ export default function PrivacyPolicy() {
 
                 <dt>A client&rsquo;s people</dt>
                 <dd>
-                    Where a company invites people from one of its clients to sign in, each person&rsquo;s
-                    name and email address, the language their invitation is sent in, and when they last
-                    signed in. Their password is stored only as a hash. They are emailed an invitation
-                    with a link to set it, and once signed in they see that client&rsquo;s tax position
-                    only. The company removes them when they no longer need it.
+                    <p>
+                        Where a company invites people from one of its clients to sign in, each
+                        person&rsquo;s name and email address, the language their emails are sent in, and
+                        when they last signed in. Their password is stored only as a hash. They are
+                        emailed an invitation with a link to set it. The company removes them when they no
+                        longer need it.
+                    </p>
+                    <p>
+                        Once signed in, they see that client&rsquo;s tax position, the account statements
+                        the company has approved, with any receipts issued with them, the documents the
+                        company shares with them, and the details of the Tax Authority&rsquo;s letters,
+                        alerts and notifications that the company shows them. They also see the name of the
+                        client&rsquo;s responsible accountant, and that person&rsquo;s WhatsApp number if
+                        their profile has one.
+                    </p>
+                    <p>
+                        Where the company has turned these emails on, they are also emailed when that
+                        client&rsquo;s tax position is updated, when an account statement is approved, and
+                        when a document shared with them is about to expire. These emails show no amounts,
+                        and each person can turn them off in the portal. Emails about the security of their
+                        account, such as a sign-in from a new device or a changed password, are sent either
+                        way.
+                    </p>
                 </dd>
 
                 <dt>What was done, and by whom</dt>
@@ -209,7 +227,7 @@ export default function PrivacyPolicy() {
                 <dt>Gmail</dt>
                 <dd>
                     Sending sign-in codes, password resets and notifications to your email address,
-                    and invitations to a client&rsquo;s people.
+                    and invitations and updates to a client&rsquo;s people.
                 </dd>
 
                 <dt>Your browser&rsquo;s own notification service</dt>
@@ -222,7 +240,11 @@ export default function PrivacyPolicy() {
             </dl>
             <p>
                 We do not sell personal data, and we do not share it with anyone beyond the services
-                above and your own employer.
+                above and your own employer, with one exception: the people of your employer&rsquo;s
+                clients who are invited to sign in. While you are a client&rsquo;s responsible
+                accountant, they see your name, and your WhatsApp number if your profile has one. If
+                you invite them, or upload the client&rsquo;s tax position, any email Nizmo sends them
+                for it gives your name and email address.
             </p>
 
             <h2>How long it is kept</h2>

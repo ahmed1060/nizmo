@@ -28,7 +28,11 @@ env:
 jobs:
   ios:
     name: Build the .ipa
-    runs-on: ${{ github.event_name == 'workflow_dispatch' && (vars.IOS_RUNNER || 'macos-15') || 'macos-15-intel' }}
+    # GitHub's free Mac machines run short at times: in December 2026 manual runs waited
+    # 15 minutes on macos-15 and on macos-26 (CAFM's) with no machine, while the Intel one
+    # came at once. If a run stays queued, set the repository variable IOS_RUNNER to
+    # another label, such as macos-26, and run again.
+    runs-on: ${{ github.event_name == 'workflow_dispatch' && vars.IOS_RUNNER || 'macos-15-intel' }}
     timeout-minutes: 60
     defaults:
       run:

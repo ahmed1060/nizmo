@@ -46,6 +46,11 @@ export const KNOWN_REFUSALS: Record<string, { status: 400 | 403 | 404 | 409; mes
     // Owners have no attendance (LATER_CHANGES_PLAN.md §7.3, step 3b1).
     OWNER_NO_ATTENDANCE: { status: 409, message: "Owners have no attendance, so there's nothing to ask for on those days." },
     OVERLAPPING_REQUEST: { status: 409, message: "You already have a leave request for that day." },
+    // Carrying what's left of a closed year's leave credit (LATER_CHANGES_PLAN.md §7.82).
+    DAY_OFF_CARRY_INVALID: { status: 400, message: "Enter a number of days to carry over, in whole or half days." },
+    DAY_OFF_CARRY_CLOSED: { status: 409, message: "Leave credit can only be carried over from the last year that ended, for someone who still works here." },
+    DAY_OFF_CARRY_CHANGED: { status: 409, message: "A leave balance changed meanwhile, so nothing was saved. The page shows it as it is now." },
+    DAY_OFF_CARRY_USED: { status: 409, message: "Some of the days carried over were already taken, so this can't be undone." },
     ATTACHMENT_INVALID: { status: 400, message: "An attachment couldn't be saved. Attach the file again from your device." },
     ATTACHMENT_LIMIT_EXCEEDED: { status: 400, message: "A task or obligation can have at most 20 attachments." },
     COST_LIMIT_EXCEEDED: { status: 400, message: `Costs added at once can total at most ${TASK_COSTS_AT_ONCE_MAX.toLocaleString("en-US")}.` },
