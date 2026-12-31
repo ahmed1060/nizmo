@@ -37,9 +37,12 @@ export function punchesMayBeGone(month: string, keptFrom: string): boolean {
  * it: true for a locked day, false for an open one. A punch can belong to the
  * day before's night shift, or to one starting just after midnight, so an open
  * day beside it keeps it, as does having no locked day there at all: an
- * owner's punches count on no day.
+ * owner's punches count on no day. So does one of the three in a payroll month
+ * still open (`paidOn`), with no day worked out there yet: punches brought in
+ * long after wait for that month's approval to be read (Codex review on #667).
  */
-export function punchMayGo(date: string, lockedOn: ReadonlyMap<string, boolean>): boolean {
-    const around = [-1, 0, 1].map(n => lockedOn.get(addDays(date, n)))
-    return around.includes(true) && !around.includes(false)
+export function punchMayGo(date: string, lockedOn: ReadonlyMap<string, boolean>, paidOn: (date: string) => boolean): boolean {
+    const around = [-1, 0, 1].map(n => addDays(date, n))
+    const locked = around.map(d => lockedOn.get(d))
+    return around.every(paidOn) && locked.includes(true) && !locked.includes(false)
 }

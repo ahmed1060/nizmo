@@ -97,18 +97,21 @@ export class AttendancePunchRetentionService {
 
     /** One calendar month's, `most` of them at most, in batches, each under the locks every write to that month takes (§12.1). */
     private static async pruneMonth(companyId: string, month: string, old: Prisma.AttendancePunchWhereInput, most: number): Promise<number> {
-        const next = following(month), [year, number] = [Number(month.slice(0, 4)), Number(month.slice(5, 7))]
+        const last = lastDayOf(Number(month.slice(0, 4)), Number(month.slice(5, 7)))
+        // Beside its first day and its last, another month's: a night shift's punch may be theirs.
+        const before = addDays(`${month}-01`, -1), next = addDays(last, 1)
         let deleted = 0
-        let last: { id: string; punchAtLocal: Date } | null = null
+        let seen: { id: string; punchAtLocal: Date } | null = null
         while (deleted < most) {
             const take = Math.min(PUNCH_BATCH, most - deleted)
-            const after: Prisma.AttendancePunchWhereInput = last ? { OR: [{ punchAtLocal: { gt: last.punchAtLocal } }, { punchAtLocal: last.punchAtLocal, id: { gt: last.id } }] } : {}
+            const after: Prisma.AttendancePunchWhereInput = seen ? { OR: [{ punchAtLocal: { gt: seen.punchAtLocal } }, { punchAtLocal: seen.punchAtLocal, id: { gt: seen.id } }] } : {}
             const batch: { punches: { id: string; userId: string | null; punchAtLocal: Date }[]; gone: number } | null = await prisma.$transaction(async tx => {
-                await lockMonths(tx, companyId, [month, next])
+                await lockMonths(tx, companyId, [before, month, next].map(d => d.slice(0, 7)))
                 // Its days after its close are the next payroll month's (LATER_CHANGES_PLAN.md §7.10): both, or nothing.
-                const locked = await lockedMonths(tx, companyId, [month, next])
-                if (!locked.has(month)) return null
-                if (!locked.has(next) && (await PayrollPeriodService.closes(tx, companyId, [{ year, month: number }])).get(month) !== lastDayOf(year, number)) return null
+                const payrollMonth = await PayrollPeriodService.payrollMonthsOf(tx, companyId, [before, last, next])
+                const locked = await lockedMonths(tx, companyId, [month, ...payrollMonth.values()])
+                if (!locked.has(month) || !locked.has(payrollMonth.get(last)!)) return null
+                const paidOn = (date: string) => locked.has(payrollMonth.get(date) ?? month)
                 const punches = await tx.attendancePunch.findMany({
                     where: { AND: [old, after] }, orderBy: [{ punchAtLocal: "asc" }, { id: "asc" }], take,
                     select: { id: true, userId: true, punchAtLocal: true },
@@ -126,7 +129,7 @@ export class AttendancePunchRetentionService {
                     if (!lockedOn.has(d.userId)) lockedOn.set(d.userId, new Map())
                     lockedOn.get(d.userId)!.set(toDateString(d.date), !!(d.lockedByPayrollRunId || d.lockedBySettlementId))
                 }
-                const ids = punches.filter(p => punchMayGo(toDateString(p.punchAtLocal), lockedOn.get(p.userId!) ?? new Map())).map(p => p.id)
+                const ids = punches.filter(p => punchMayGo(toDateString(p.punchAtLocal), lockedOn.get(p.userId!) ?? new Map(), paidOn)).map(p => p.id)
                 if (ids.length === 0) return { punches, gone: 0 }
                 const { count } = await tx.attendancePunch.deleteMany({ where: { id: { in: ids } } })
                 // Said with the deletion, or neither: nothing else shows they were ever there.
@@ -136,7 +139,7 @@ export class AttendancePunchRetentionService {
             if (!batch) return deleted
             deleted += batch.gone
             if (batch.punches.length < take) return deleted
-            last = batch.punches.at(-1)!
+            seen = batch.punches.at(-1)!
         }
         return deleted
     }

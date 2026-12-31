@@ -28,26 +28,33 @@ describe("how long a punch is kept", () => {
 
 describe("whether one punch may go", () => {
     const days = (o: Record<string, boolean>) => new Map(Object.entries(o))
+    const paid = () => true
 
     it("goes with its locked day", () => {
-        expect(punchMayGo("2026-03-10", days({ "2026-03-09": true, "2026-03-10": true, "2026-03-11": true }))).toBe(true)
+        expect(punchMayGo("2026-03-10", days({ "2026-03-09": true, "2026-03-10": true, "2026-03-11": true }), paid)).toBe(true)
     })
 
     it("stays while its day is open", () => {
-        expect(punchMayGo("2026-03-10", days({ "2026-03-10": false }))).toBe(false)
+        expect(punchMayGo("2026-03-10", days({ "2026-03-10": false }), paid)).toBe(false)
     })
 
     it("stays while a day beside it is open: a night shift's, before or after", () => {
-        expect(punchMayGo("2026-04-01", days({ "2026-03-31": false, "2026-04-01": true, "2026-04-02": true }))).toBe(false)
-        expect(punchMayGo("2026-04-30", days({ "2026-04-29": true, "2026-04-30": true, "2026-05-01": false }))).toBe(false)
+        expect(punchMayGo("2026-04-01", days({ "2026-03-31": false, "2026-04-01": true, "2026-04-02": true }), paid)).toBe(false)
+        expect(punchMayGo("2026-04-30", days({ "2026-04-29": true, "2026-04-30": true, "2026-05-01": false }), paid)).toBe(false)
     })
 
     it("goes with the night before's, when it left after midnight on a day of no attendance", () => {
-        expect(punchMayGo("2026-03-11", days({ "2026-03-10": true }))).toBe(true)
+        expect(punchMayGo("2026-03-11", days({ "2026-03-10": true }), paid)).toBe(true)
+    })
+
+    it("stays beside a payroll month still open, with no day worked out there yet", () => {
+        const locked = days({ "2026-03-30": true, "2026-03-31": true })
+        expect(punchMayGo("2026-03-31", locked, date => date < "2026-04-01")).toBe(false)
+        expect(punchMayGo("2026-03-30", locked, date => date < "2026-04-01")).toBe(true)
     })
 
     it("stays where it belongs to no day", () => {
-        expect(punchMayGo("2026-03-10", days({}))).toBe(false)
-        expect(punchMayGo("2026-03-10", days({ "2026-03-07": true, "2026-03-13": true }))).toBe(false)
+        expect(punchMayGo("2026-03-10", days({}), paid)).toBe(false)
+        expect(punchMayGo("2026-03-10", days({ "2026-03-07": true, "2026-03-13": true }), paid)).toBe(false)
     })
 })

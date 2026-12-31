@@ -165,6 +165,21 @@ describe("what the nightly job deletes", () => {
         expect(kept()).toEqual(["first", evening, morning])
     })
 
+    it("leaves that edge too where the open month has no day worked out yet, until it's paid", async () => {
+        run("2026-03")
+        for (const d of ["2026-03-01", "2026-03-30", "2026-03-31"]) day(d, true)
+        const first = punch("2026-03-01T06:00")
+        punch("2026-03-30T09:00")
+        const evening = punch("2026-03-31T23:30")
+        expect(await Retention.prune(NOW)).toBe(1)
+        expect(kept()).toEqual(["first", first, evening])
+        run("2026-04")
+        expect(await Retention.prune(NOW)).toBe(1)
+        expect(kept()).toEqual(["first", first])
+        run("2026-02")
+        expect(await Retention.prune(NOW)).toBe(1)
+    })
+
     it("leaves one nobody is matched to, and one that counts on no day", async () => {
         run("2026-03")
         day("2026-03-10", true)
@@ -214,7 +229,7 @@ describe("what the nightly job deletes", () => {
         for (let i = 0; i < PUNCH_BATCH + 5; i++) punch("2026-03-10T09:00")
         expect(await Retention.prune(NOW)).toBe(PUNCH_BATCH + 5)
         expect(kept()).toHaveLength(PUNCH_BATCH + 1)
-        expect([...new Set(state.locks)]).toEqual(["attendance-month:c1:2026-03", "attendance-month:c1:2026-04"])
+        expect([...new Set(state.locks)]).toEqual(["attendance-month:c1:2026-02", "attendance-month:c1:2026-03", "attendance-month:c1:2026-04"])
         expect(db.auditLog.map(a => [a.action, a.companyId, a.details.month])).toEqual(db.auditLog.map(() => ["SYSTEM_PRUNE_PUNCHES", "c1", "2026-03"]))
         expect(db.auditLog.reduce((sum, a) => sum + a.details.deletedCount, 0)).toBe(PUNCH_BATCH + 5)
         // Again the next night: nothing left to do, and nothing said.
