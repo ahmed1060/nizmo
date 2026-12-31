@@ -70,7 +70,7 @@ describe("cash advances", () => {
     })
 
     it("given to someone the company owes, says what's owed after it with no minus", () => {
-        const shown = (before: number, after: number | null, running = true) => givenBalances(before, after, running).map(line => [line.label, line.amount])
+        const shown = (before: number, after: number | null, forKind: "any" | "task" | "client" = "any") => givenBalances(forKind, before, after).map(line => [line.label, line.amount])
         expect(shown(-1200, null)).toEqual([["advances_company_owes", 1200]])
         expect(shown(-1200, -500)).toEqual([["advances_company_owes", 1200], ["cash_account_owed_after", 500]])
         // Paid in full, and more than was owed: what they hold.
@@ -78,7 +78,8 @@ describe("cash advances", () => {
         expect(shown(-1200, 300)).toEqual([["advances_company_owes", 1200], ["cash_account_recipient_balance_after", 300]])
         expect(shown(200, 900)).toEqual([["cash_account_recipient_balance", 200], ["cash_account_recipient_balance_after", 900]])
         // For a task or a client, it's that part's own balance, not what's owed.
-        expect(shown(0, 700, false)).toEqual([["cash_account_recipient_balance", 0], ["cash_account_recipient_balance_after", 700]])
+        expect(shown(0, 700, "task")).toEqual([["advances_held_for_task", 0], ["advances_held_for_task_after", 700]])
+        expect(shown(50, 750, "client")).toEqual([["advances_held_for_client", 50], ["advances_held_for_client_after", 750]])
     })
 
     it("are for one task or one client, or neither (§7.9)", () => {

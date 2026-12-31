@@ -7245,7 +7245,9 @@ role may hold custody are given it.
   running balance remains negative. What it comes to is right under the
   amount, as it's typed: the recipient's balance before it and after it, then
   what's left at its source. A running balance below zero is said as what the
-  company owes them, before and after, with no minus (#PRNO).
+  company owes them, before and after, with no minus. For a task or a client
+  it's named as what's held for that task or client, not as their balance
+  (#PRNO).
 - **Hold custody** (a permission of its own, for one's own): only someone
   whose role has it can be given custody, and only a giver whose role has it
   can give from their own custody. Without it, a person never holds custody.
@@ -10778,8 +10780,9 @@ No migration.
   migration.
 - **2026-12-31:** Give custody's form (§7.51, #PRNO): what it comes to moved
   from above the amount to right under it, and a balance below zero is said as
-  what the company owes, with no minus. How it's worked out is as it was. No
-  migration.
+  what the company owes, with no minus. Given for a task or a client, it says
+  the balance is what's held for that alone. How it's worked out is as it
+  was. No migration.
 <!-- END LATER_CHANGES_PLAN.md -->
 
 <!-- BEGIN THIRD_CHANGES_PLAN.md -->

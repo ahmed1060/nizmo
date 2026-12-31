@@ -125,7 +125,7 @@ export default function CashAdvanceDialog({ person, kind, today: companyToday, o
     const balance = earmarking ? earmarked?.amount ?? 0 : picked?.amount ?? running
     const selectedPart = earmarked ?? picked
     const balanceLabel = selectedPart ? t('advances_for_name').replace('{name}', partName(selectedPart))
-        : earmarking || (!parts.length && kind !== 'SETTLED') ? t('advances_col_balance') : t('advances_running')
+        : !parts.length && kind !== 'SETTLED' ? t('advances_col_balance') : t('advances_running')
     const typed = direction === 'take' && kind === 'CORRECTION' ? `-${amount.trim()}` : amount
     const signed = amount.trim() === '' ? null : signedAmount(kind, typed)
     const after = signed === null ? null : recordedBalanceAfter(kind, balance, signed)
@@ -298,7 +298,7 @@ export default function CashAdvanceDialog({ person, kind, today: companyToday, o
                         <PageNote tone="waiting">{t(source?.value === OWN ? 'cash_account_own_negative' : 'cash_account_negative').replace('{amount}', money(fundingAfter))}</PageNote>
                     )}
                     <Details items={[
-                        ...givenBalances(balance, after, !earmarking).map(line => ({ label: t(line.label), value: <span className="ui-num">{money(line.amount)}</span> })),
+                        ...givenBalances(forKind, balance, after).map(line => ({ label: t(line.label), value: <span className="ui-num">{money(line.amount)}</span> })),
                         ...(fundingAfter !== null && fundingAfter >= 0 ? [{ label: t('cash_account_balance_after'), value: <span className="ui-num">{money(fundingAfter)}</span> }] : []),
                     ]} />
                 </>}

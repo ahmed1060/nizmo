@@ -165,16 +165,24 @@ export function settlementBalanceAfter(balance: number, amount: number): number 
     return balance < 0 && amount > 0 && amount <= -balance ? cents(balance + amount) : null
 }
 
+const GIVEN_LABELS = {
+    any: ["cash_account_recipient_balance", "cash_account_recipient_balance_after"],
+    task: ["advances_held_for_task", "advances_held_for_task_after"],
+    client: ["advances_held_for_client", "advances_held_for_client_after"],
+} as const
+
 /**
  * What Give custody shows of the person's balance, before it and after it
  * once there's an amount. A running balance below zero is what the company
- * owes them, said so and with no minus (LATER_CHANGES_PLAN.md §7.51).
+ * owes them, said so and with no minus; for a task or a client it's what's
+ * held for that alone, and says so (LATER_CHANGES_PLAN.md §7.51).
  */
-export function givenBalances(before: number, after: number | null, running: boolean) {
-    const owes = (balance: number) => running && balance < 0
+export function givenBalances(forKind: "any" | "task" | "client", before: number, after: number | null) {
+    const owes = (balance: number) => forKind === "any" && balance < 0
+    const [held, heldAfter] = GIVEN_LABELS[forKind]
     return [
-        { label: owes(before) ? "advances_company_owes" : "cash_account_recipient_balance", amount: owes(before) ? -before : before } as const,
-        ...(after === null ? [] : [{ label: owes(after) ? "cash_account_owed_after" : "cash_account_recipient_balance_after", amount: owes(after) ? -after : after } as const]),
+        { label: owes(before) ? "advances_company_owes" : held, amount: owes(before) ? -before : before } as const,
+        ...(after === null ? [] : [{ label: owes(after) ? "cash_account_owed_after" : heldAfter, amount: owes(after) ? -after : after } as const]),
     ]
 }
 
