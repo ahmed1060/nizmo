@@ -11,6 +11,7 @@ import { parseTheme, themeAttribute, THEME_COOKIE } from '@/lib/theme'
 import { brandStyleSheet } from '@/lib/brand-colour'
 import { defaultBrandColour } from '@/lib/page-brand-colour'
 import { NIZMO_ICONS } from '@/lib/tab-icon'
+import { PHONE_SCREEN_SCRIPT } from '@/lib/phone-screen'
 import NavigationProgress from '@/components/NavigationProgress'
 import { Suspense } from 'react'
 
@@ -69,11 +70,15 @@ export default async function RootLayout({
   const brand = await defaultBrandColour()
 
   return (
-    <html lang={initialLocale} dir={dir} data-theme={themeAttr} className={fontVariables}>
+    // The script below marks <html> before React takes it over (lib/phone-screen.ts).
+    <html lang={initialLocale} dir={dir} data-theme={themeAttr} className={fontVariables} suppressHydrationWarning>
       <head>
         {/* The default brand colour's shades (DESIGN.md §2.1), in the page
             before it's sent so it never opens in another colour first. */}
         <style id="brand-colour" dangerouslySetInnerHTML={{ __html: brandStyleSheet(brand) }} />
+        {/* In the app and on a phone's home screen, the page to the screen's
+            edges (DESIGN.md §5.1): settled before the first paint. */}
+        <script dangerouslySetInnerHTML={{ __html: PHONE_SCREEN_SCRIPT }} />
       </head>
       <body>
         <Providers initialLocale={initialLocale} initialDict={initialDict} initialTheme={theme} themeChosen={cookieStore.has(THEME_COOKIE)}>{children}</Providers>

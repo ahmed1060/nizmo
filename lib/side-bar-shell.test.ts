@@ -199,14 +199,14 @@ describe("the side bar on a computer and on a phone", () => {
 
     it("is out of reach on a phone while closed", async () => {
         const html = await sideBar({ drawer: true, open: false })
-        expect(html).toMatch(/^<div class="ui-side-bar" data-open="false">/)
+        // The dimmed page is there for a swipe to bring in, not drawn until then.
+        expect(html).toMatch(/^<div class="ui-side-scrim" data-open="false" aria-hidden="true"><\/div><div class="ui-side-bar" data-open="false">/)
         expect(html).not.toContain('role="dialog"')
-        expect(html).not.toContain("ui-side-scrim")
     })
 
     it("is a dialog over the dimmed page on a phone while open, named, with a button that closes it", async () => {
         const html = await sideBar({ drawer: true, open: true })
-        expect(html).toMatch(new RegExp(`^<div class="ui-side-scrim" aria-hidden="true"></div><div class="ui-side-bar" data-open="true" role="dialog" data-dialog="[^"]+" aria-modal="true" aria-label="${en.nav_main_menu}" tabindex="-1">`))
+        expect(html).toMatch(new RegExp(`^<div class="ui-side-scrim" data-open="true" aria-hidden="true"></div><div class="ui-side-bar" data-open="true" role="dialog" data-dialog="[^"]+" aria-modal="true" aria-label="${en.nav_main_menu}" tabindex="-1">`))
         expect(html).toContain(`<button type="button" class="ui-side-close" aria-label="${en.close_menu}">`)
     })
 
@@ -235,7 +235,27 @@ describe("the side bar's look (components/ui/ui.css)", () => {
         expect(bar).toContain("inline-size: 248px;")
         expect(bar).toContain("position: sticky;")
         expect(bar).toContain("background: var(--panel);")
-        expect(bar).toContain("border-inline-end: 1px solid var(--rule);")
+        expect(bar).toContain("border: 1px solid var(--rule);")
+    })
+
+    it("floats off the window's edges on a computer, round and with a light shadow (UI_PLAN.md §4.8)", () => {
+        const bar = rule(".ui-side-bar")
+        expect(bar).toContain("margin-block: var(--space-3);")
+        expect(bar).toContain("margin-inline: var(--space-3) 0;")
+        expect(bar).toContain("border-radius: var(--radius-side-bar);")
+        expect(bar).toContain("box-shadow: var(--side-bar-shadow);")
+        // Its room, so its foot is in view: the window's height less the gap above and below.
+        expect(bar).toContain("block-size: calc(100dvh - 2 * var(--space-3) - var(--connection-banner-height, 0px));")
+    })
+
+    it("is on its edge on a phone, round on the page's side alone", () => {
+        expect(phone).toMatch(/\.ui-side-bar \{[^}]*margin: 0;[^}]*border: 0;\s*border-radius: 0;\s*border-start-end-radius: var\(--radius-drawer\);\s*border-end-end-radius: var\(--radius-drawer\);/)
+    })
+
+    it("leaves a sideways swipe on the page to the side bar, but not while it's zoomed in", () => {
+        expect(phone).toMatch(/html:not\(\[data-zoomed\]\) :is\(\.ui-shell, \.ui-side-groups\) \{\s*touch-action: pan-y pinch-zoom;/)
+        expect(phone).toMatch(/\.ui-side-scrim \{[^}]*visibility: hidden;\s*pointer-events: none;/)
+        expect(phone).toMatch(/\.ui-side-bar\[data-held\],\s*\.ui-side-scrim\[data-held\] \{\s*visibility: visible;\s*transition: none;/)
     })
 
     it("draws its items 36px tall in --ink-2, the one you're on in --brand-text on --brand-tint", () => {
@@ -297,7 +317,7 @@ describe("the side bar's look (components/ui/ui.css)", () => {
         // As a phone's own sheets move (PR 224); lib/motion.test.ts has the rest of it.
         expect(phone).toContain("transition: transform 150ms var(--ease-drawer), visibility 0s linear 150ms;")
         expect(phone).toContain("transition: transform 200ms var(--ease-drawer);")
-        expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.ui-side-bar,\s*\.ui-side-bar\[data-open="true"\] \{\s*transition: none;/)
+        expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.ui-side-bar,\s*\.ui-side-bar\[data-open="true"\],\s*\.ui-side-scrim,\s*\.ui-side-scrim\[data-open="true"\] \{\s*transition: none;/)
     })
 
     it("uses logical properties only (DESIGN.md §7)", () => {
