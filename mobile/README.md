@@ -192,24 +192,26 @@ under **Artifacts** for 30 days:
   a build from Xcode, it stops opening after 7 days, and it has no push
   notifications or App Attest.
 
-Optional settings (Settings → Secrets and variables → Actions):
+Settings (Settings → Secrets and variables → Actions). Only
+`ANDROID_DEBUG_KEYSTORE` is required, and only by manual Android builds:
 
-- **`GOOGLE_SERVICES_JSON`** (secret): the whole text of the Firebase
+- **`GOOGLE_SERVICES_JSON`** (secret, optional): the whole text of the Firebase
   `google-services.json`, for push notifications on Android.
-- **`ANDROID_DEBUG_KEYSTORE`** (secret): the key the APK is signed with, as
-  base64. Without it each run uses a new key, and Android refuses to install
-  a build over one signed with a different key: the old one has to be
-  uninstalled first, which also forgets the phone's registration. Make one
-  once (Command Prompt, with Android Studio's or any Java's `keytool`):
+- **`ANDROID_DEBUG_KEYSTORE`** (secret, required): the key the APK is signed
+  with, as base64. Without it a manual build stops before it builds anything,
+  and a build whose APK comes out signed with another key fails. Android
+  refuses to install a build over one signed with a different key: the old one
+  has to be uninstalled first, which also forgets the phone's registration.
+  Make one once (Command Prompt, with Android Studio's or any Java's `keytool`):
   ```
   keytool -genkeypair -keystore nizmo-debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
   powershell -c "[Convert]::ToBase64String([IO.File]::ReadAllBytes('nizmo-debug.keystore')) | Set-Clipboard"
   ```
   The second line copies the base64 to the clipboard; paste it as the
   secret's value. Keep the `.keystore` file out of the repository.
-- **`NIZMO_ANDROID_CERT_SHA256`** (variable): optional signing certificate fingerprint. When set, a manual build fails unless the APK is signed by that certificate.
-- **`IOS_RUNNER`** (variable): optional runner label for manual iOS builds, for example `macos-latest`. The default is `macos-15`.
-- **`NIZMO_CLOUD_PROJECT_NUMBER`** (variable): see Attestation below.
+- **`NIZMO_ANDROID_CERT_SHA256`** (variable, optional): the fingerprint of that key. When set, a manual build stops if the secret ever holds another key. Each run's summary shows the fingerprint to copy.
+- **`IOS_RUNNER`** (variable, optional): the GitHub machine for manual iOS builds. The default is `macos-26`. If a run stays queued, set it to another label, such as `macos-15-intel`, and run again.
+- **`NIZMO_CLOUD_PROJECT_NUMBER`** (variable, optional): see Attestation below.
 
 ### If the iPhone opens the offline screen
 
