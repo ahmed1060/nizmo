@@ -27,6 +27,7 @@ import { permissionsOf } from '@/lib/useCan'
 import { useAdjustOnChange } from '@/lib/useAdjustOnChange'
 import { useLive } from '@/components/LiveUpdates'
 import PreviewNote from '@/components/PreviewNote'
+import { InstallBar } from '@/components/install/InstallOffer'
 
 interface DashboardShellProps {
     children: React.ReactNode
@@ -212,10 +213,13 @@ export default function DashboardShell({ children, user, showPoweredBy = true, p
                 <div id="main-content" tabIndex={-1} className="ui-page-area">
                     {/* Notes above the page (DESIGN.md §5.5), rather than in it,
                         so they're on every screen without each page having to
-                        remember. Neither can be closed: each goes when what it
-                        says stops being true, and draws nothing until then. */}
+                        remember. The first two can't be closed: each goes when what
+                        it says stops being true, and draws nothing until then.
+                        The offer to install is on the Dashboard alone, and goes
+                        with its own buttons. */}
                     <PreviewNote preview={user?.preview} />
                     <SubscriptionNote />
+                    <InstallBar page="/dashboard" />
                     {children}
                 </div>
                 {/* The "Powered by" signature, kept as it is (DESIGN.md §5.1;

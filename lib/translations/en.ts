@@ -29,6 +29,12 @@ export const en = {
         sign_in_title: "Sign in to Nizmo",
         sign_in_install_label: "Add this site to your device",
         sign_in_install_line: "To add this site to your device under your company's name, sign in first.",
+        // The offer to install the site, above the first page and in the bell (THIRD_CHANGES_PLAN.md §1.4).
+        install_offer: "{name} can be installed on this device and opened from its own icon.",
+        install_offer_steps: "To add {name} to your Home Screen:",
+        install_step_open: "Tap “Add”, then open it from its new icon",
+        install_app: "Install app",
+        install_done: "Installed",
         sign_in_identifier_needed: "Enter your email or username.",
         sign_in_password_needed: "Enter your password.",
         sign_in_forgot: "Forgot your password?",

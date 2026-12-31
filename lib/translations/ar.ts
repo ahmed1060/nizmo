@@ -24,6 +24,12 @@ export const ar = {
         sign_in_title: "تسجيل الدخول إلى Nizmo",
         sign_in_install_label: "إضافة الموقع إلى هذا الجهاز",
         sign_in_install_line: "لإضافة الموقع إلى شاشة هذا الجهاز باسم شركتك، يُرجى تسجيل الدخول أولًا.",
+        // The offer to install the site, above the first page and in the bell (THIRD_CHANGES_PLAN.md §1.4).
+        install_offer: "يمكن تثبيت «{name}» على هذا الجهاز، وفتحه من أيقونته مباشرةً.",
+        install_offer_steps: "لإضافة «{name}» إلى الشاشة الرئيسية:",
+        install_step_open: "الضغط على «إضافة»، ثم الفتح من الأيقونة الجديدة",
+        install_app: "ثبّت التطبيق",
+        install_done: "تم التثبيت",
         sign_in_identifier_needed: "يُرجى إدخال البريد الإلكتروني أو اسم المستخدم.",
         sign_in_password_needed: "يُرجى إدخال كلمة المرور.",
         sign_in_forgot: "هل نسيت كلمة المرور؟",
