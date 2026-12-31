@@ -53,8 +53,9 @@ export default function RecordsPage() {
             {clientId && !only && !onlyError
                 ? <div className="ui-panel" role="status"><EmptyState icon={HourglassIcon} title={t('records_loading')} /></div>
                 : <RecordsList linkedCompanyId={recordsFilter(expiry) ? params?.get('companyId') : undefined}
-                only={clientId ? { id: clientId, name: only?.data.client, archived: only?.data.client.archived, clear: () => setClientId('') } : undefined} sections={clientId ? only?.data.sections : undefined}
-                adding={adding && can('records.contribute')} onAddingChange={setAdding} />}
+                    only={clientId ? { id: clientId, name: only?.data.client, archived: only?.data.client.archived, clear: () => setClientId('') } : undefined}
+                    sections={clientId ? only?.data.sections : undefined}
+                    adding={adding && can('records.contribute')} onAddingChange={setAdding} />}
         </Page>
     )
 }

@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-31",
+        en: "A client's page now shows its latest 5 records, and each section opens on a page of its own, with search and a filter by expiry. A section holds either documents, each with at least one file, or text records, such as notes, with none. You choose which as you add the section, and can change it until its first record. The sections you have hold documents.",
+        ar: "أصبحت صفحة العميل تعرض آخر ٥ سجلات، ويُفتح كل قسم في صفحة خاصة به، مع بحث وتصفية حسب الانتهاء. والقسم إما للمستندات، ولكل سجل فيه ملف واحد على الأقل، أو للسجلات النصية، مثل الملاحظات، دون ملفات. ويُختار النوع عند إضافة القسم، ويمكن تغييره حتى إضافة أول سجل. والأقسام الموجودة الآن للمستندات.",
+    },
+    {
+        on: "2026-12-31",
         en: "The Dashboard, and the first page of the client's area, now offer to install the site on your device: with a button on Android and computers, and with the steps on an iPhone. Not now moves the offer to the bell, and Installed ends it on that browser.",
         ar: "أصبحت لوحة التحكم، والصفحة الأولى في بوابة العملاء، تعرضان تثبيت الموقع على جهازك: بزر على Android والكمبيوتر، وبالخطوات على iPhone. وينقل «ليس الآن» العرض إلى الجرس، وينهيه «تم التثبيت» في ذلك المتصفح.",
     },

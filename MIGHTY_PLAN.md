@@ -5,8 +5,8 @@ word, with a status for each point. New plans go in it too. It was put together
 on 31 December 2026, from `main` at `4b57c297`, and the 14 files it came from
 were then deleted.
 
-It holds 1791 points: 1372 done, and 163 pieces of work still open (§2).
-Of the ones done, 70 are verified and 1302 aren't yet.
+It holds 1791 points: 1373 done, and 162 pieces of work still open (§2).
+Of the ones done, 70 are verified and 1303 aren't yet.
 
 ## 1. How to read it
 
@@ -68,7 +68,7 @@ View raw, or in an editor.
 | `TAX_SERVER_BUILD_PLAN.md` | 31 | 20 | 2 | 8 | 0 | 1 | 0 |
 | `FIRST_CHANGES_PLAN.md` | 12 | 10 | 0 | 0 | 1 | 1 | 0 |
 | `ATTENDANCE_PLAN.md` | 247 | 159 | 11 | 47 | 14 | 16 | 14 |
-| `CLIENTS_PLAN.md` | 159 | 131 | 0 | 3 | 19 | 6 | 8 |
+| `CLIENTS_PLAN.md` | 159 | 132 | 0 | 2 | 19 | 6 | 8 |
 | `CLIENT_PORTAL_PLAN.md` | 112 | 83 | 2 | 10 | 13 | 4 | 0 |
 | `CLIENT_PORTAL_ROUND_2_PLAN.md` | 70 | 60 | 3 | 3 | 1 | 3 | 0 |
 | `CLIENT_PORTAL_ROUND_2_HANDOFF.md` | 8 | 2 | 0 | 1 | 0 | 5 | 0 |
@@ -77,7 +77,7 @@ View raw, or in an editor.
 | `UI_PLAN.md` | 420 | 386 | 1 | 3 | 10 | 20 | 7 |
 | `mobile/RELEASE_PLAN.md` | 52 | 4 | 5 | 41 | 0 | 2 | 0 |
 | Everything else (§5.15) | 33 | 22 | 3 | 4 | 2 | 2 | 1 |
-| **All** | 1791 | 1372 | 36 | 179 | 120 | 84 | 70 |
+| **All** | 1791 | 1373 | 36 | 178 | 120 | 84 | 70 |
 
 ## 2. What's open now
 
@@ -117,12 +117,11 @@ is listed once. The first groups are in the owner's order.
 - **Not started** · THIRD_CHANGES_PLAN.md §1.6 · try-other-sign-in: Try on a preview: another sign-in, or signing out, leaves an installed copy working
 - **Not started** · THIRD_CHANGES_PLAN.md §1.6 · notification-icon: A notification's own icon on Android and computers becomes the company's. "Found, not in this work"; nobody asked for it yet
 
-### Planned on 31 December 2026, not started (5)
+### Planned on 31 December 2026, not started (4)
 
 - **Not started** · UI_PLAN.md §4.7: Full-height mobile layout: the background reaches both edges, the toolbar clear of the notch. Mockup approved. #652 already keeps the iPhone app's header clear of the status bar
 - **Not started** · UI_PLAN.md §4.8: Rounded floating side bar on computers; a rounded drawer with a reliable swipe on phones. Mockup waits for review. Decided 31 December: the swipe starts from a wider edge and the drawer follows the finger. #652 already opens the side bar with a swipe; this is to find why it sometimes fails
 - **Not started** · UI_PLAN.md §4.9: Archive on Obligations and Tasks: completed and rejected work out of the way. Mockup approved. Decided 31 December: work goes to the archive once everything is over, rating included, so what waits for a rating stays in the list
-- **Not started** · CLIENTS_PLAN.md §9.1: Client records: the last five on a client's page, sections with a type and a page of their own. Needs a database change and a check for old records with no file
 - **Not started** · CLIENTS_PLAN.md §9.2: Which clients someone sees: those assigned to them, unless their role has View all clients. More than one employee can be assigned to a client. Decided 31 December: at first only the Admin role sees all, and the owner hands out the permission
 
 ### Fake locations (last in the owner's order, to review together before any code) (12)
@@ -298,6 +297,9 @@ their own tries until they ask for this list, then to go through it one by one.
   (§7.66, #588, #597 to #600). The owner put this off, with no rush. A day off
   was rolled back for real in the last days of December, and it worked.
 - A client's page with its lists 5 to a page (§7.66, #587).
+- Client records (CLIENTS_PLAN.md §9.1, #659): adding and renewing a document and
+  a text record, changing what an empty section holds, a section's own page on a
+  computer and a phone, and View all records from a client's page.
 - Lists that come back as they were left (§7.67, #589).
 - Suspended days: the question as a suspension is lifted, and the Payroll page's
   own (§7.69 and §7.71, #591, #593).
@@ -1538,7 +1540,7 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | log 2026-11-06 #212-#213 | Done | No | The bulk review keeps a file's unknown client in view, and reads rows once clients load | #212, #213; lib/bulk-tasks.ts, BulkTaskReviewModal.tsx |
 | log 2026-11-07 #215 | Done | No | A place picked from the search names the location and always drops the pin | #215; lib/place-search.ts |
 | log 2026-11-11 #254 | Done | No | The cash advance screens' Arabic is neutral as to who reads it | #254; lib/cash-advances-arabic.test.ts |
-| §9.1 | Not started | No | Client records: the last five on a client's page, sections with a type and a page of their own | written by the owner with Codex on 31 December 2026 (branch codex/nizmo-ui-client-plan); no code. needs a database change and a check for old records with no file |
+| §9.1 | Done | No | Client records: the last five on a client's page, sections with a type and a page of their own | #659; lib/record-sections.ts, components/records, app/(dashboard)/dashboard/clients/[id]/sections, migration 20270420000000. its database change goes in with it. One old record has no file |
 | §9.2 | Not started | No | Which clients someone sees: those assigned to them, unless their role has View all clients | written by the owner with Codex on 31 December 2026 (branch codex/nizmo-ui-client-plan); no code. more than one employee can be assigned to a client. Decided 31 December: at first only the Admin role sees all, and the owner hands out the permission |
 
 ### 5.8 Client portal, from `CLIENT_PORTAL_PLAN.md`
@@ -17786,15 +17788,28 @@ each question.
 An advance for a particular task or client was here, and moved to §7.9 on
 2026-11-09.
 
-### CLIENTS_PLAN.md §9.1 Client Records (Not started)
+### CLIENTS_PLAN.md §9.1 Client Records (Done, #659)
 
-> **Status: Not started** · **Verified: No**
+> **Status: Done** · **Verified: No**
 
 - Keep the sidebar Records page as the company-wide search view, within the user's access. On each client page, show the five most recently added, edited, or renewed records, one row per record, followed by clickable sections. **View all records** opens Records filtered to that client.
 - Give each section one type, **Documents** or **Text records**. Show its type badge and record count on the section row. Each section opens a dedicated page with search, expiry filters, and **Add record** where permitted. Individual records open in the existing details dialog.
 - New Documents require at least one attachment. Text records keep the other fields, including expiry and reminders, without an attachment field. For account records, use a password-vault reference.
 - Keep linked renewal task requests and **View request**. Show expiry alongside renewal progress. Renewing a Document requires a new expiry date and a replacement file. Keep the previous file in history. Renewing a Text record requires a new expiry date and allows editing the text without a file.
 - Classify existing records and sections as Documents while preserving attachments and renewal history. Check for legacy entries without files before migration. Keep any such entries in their current sections and require a replacement file at renewal.
+
+**Decided by the owner on 31 December 2026:**
+
+- The mockup is approved. A document is neither saved nor renewed without a file, and a text record has none.
+- A section's type changes only while the section is empty. It's fixed once the section has its first record.
+
+**As built (#659):**
+
+- Its migration, `20270420000000_record_section_kind`, only adds: `ClientSection.kind`, Documents for every section there. It goes in as the pull request is merged, on the owner's word for both.
+- The older records were checked on 31 December 2026: one has no file. It stays where it is and opens as before, and is asked for a file when it's renewed or edited.
+- A record with files, those a renewal replaced too, isn't moved to a section of text records, where they'd have nowhere to show.
+- A record's text is kept as it's written, and whoever has View records and sees the client reads it. So the form says not to write passwords in it, only where they're kept.
+- On a client's page the 5 are by when each was added, edited or renewed last. Renew and Complete renewal are on the section's page and on Records.
 
 ### CLIENTS_PLAN.md §9.2 Client visibility by assignment (Not started)
 

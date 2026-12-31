@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-31",
+        prs: [659],
+        en: "Sections of client records have a kind (ClientSection.kind), Documents or Text records. RecordService asks for a file, or refuses one, as a record is added, edited, moved or renewed, and the kind changes only while the section is empty. The migration only adds the column, with Documents for every section there. An older record with no file opens as before, and is asked for one when it's edited or renewed. No new permission.",
+        ar: "أصبح لأقسام سجلات العملاء نوع (ClientSection.kind): مستندات أو سجلات نصية. ويطلب RecordService ملفًا أو يرفضه عند إضافة السجل أو تعديله أو نقله أو تجديده، ولا يتغير النوع إلا والقسم فارغ. ويضيف الترحيل العمود فقط، وقيمته «مستندات» لكل الأقسام الموجودة. والسجل القديم الذي ليس له ملف يُفتح كما كان، ويُطلب له ملف عند تعديله أو تجديده. بلا صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-31",
         prs: [657],
         en: "The offer to install (components/install/InstallOffer.tsx): on the Dashboard and the client's area's first page, for companies' people, clients and the Super Admin, with nothing to turn on. Chrome and Edge are asked through beforeinstallprompt, and an iPhone gets steps. The choice is kept in the browser, in a cookie the server sets for 400 days (nizmo-install), so there is no migration.",
         ar: "عرض تثبيت الموقع (components/install/InstallOffer.tsx): في لوحة التحكم والصفحة الأولى في بوابة العملاء، لموظفي الشركات والعملاء والسوبر أدمن، دون إعداد يُشغَّل. يُطلب من Chrome وEdge عبر beforeinstallprompt، ويظهر على iPhone بالخطوات. ويُحفظ الاختيار في المتصفح، في ملف تعريف ارتباط يضعه الخادم لمدة ٤٠٠ يوم (nizmo-install)، فلا ترحيل لقاعدة البيانات.",
