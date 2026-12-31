@@ -538,7 +538,10 @@ These are built once, in the building-blocks PR, and every page uses them
     (LATER_CHANGES_PLAN.md §7.76), a strip offers them for the device in
     hand, Turn on and Not now, or an iPhone's three steps to its home
     screen; it goes once they're on, and for good in that browser on Not
-    now;
+    now. The offer to install the site is over it once Not now has moved it
+    there from above the page (§5.5), with Install app or an iPhone's steps,
+    and Installed, and the bell's count leaves it out. The steps are then
+    said once, not for notifications too;
   - **the account button:** the person's photo in a 32px circle, or their
     initials in an avatar's colours (§5.5), never a drawing that stands in
     for them, alone, in a round 44px button, on computers as on phones
@@ -1850,6 +1853,15 @@ These are built once, in the building-blocks PR, and every page uses them
       working and a toast says so: "Couldn't end the preview. Try
       again." The note stays, as the preview does, and Exit preview can
       be pressed again (`LATER_CHANGES_PLAN.md` §7.23).
+  - One note can be put away: the offer to install the site
+    (`THIRD_CHANGES_PLAN.md` §1.4), on the Dashboard and the client's
+    area's first page, in a browser that can install it, or an iPhone's.
+    It has the mark and the name it's installed with, and **Install app**, or an
+    iPhone's three steps, **Installed** and **Not now**. Not now draws it
+    into the bell in 350ms, where the offer stays (§5.1); with "reduce
+    motion" it just goes. Installed ends it in that browser, there or
+    here. On a phone the buttons go under the words, Install app over the
+    other two.
 - **Card:** a level-1 panel with 12px corners, for things that aren't
   lists, such as settings sections. As the owner's mockup of a client's
   tax position draws it, everywhere (decided by the owner on 2026-11-20):
@@ -5531,4 +5543,5 @@ changed:
 - **2026-12-28:** The last staff screens that named people in English on an Arabic page name them in the page's language, their pick lists in its order (§5.3, `LATER_CHANGES_PLAN.md` §3.1, step 8t).
 - **2026-12-28:** The browser's tab shows the page, then the company's name, with its mark as the icon, once someone signs in (§5.1, `THIRD_CHANGES_PLAN.md` §1.3).
 - **2026-12-31:** Installed from the browser, the site has the company's name and mark (§5.1), and the sign-in page has a line on a phone that says to sign in first (§5.5, Sign-in; `THIRD_CHANGES_PLAN.md` §1.4).
+- **2026-12-31:** The offer to install the site, a note above the first page that Not now moves to the bell (§5.1, §5.5, `THIRD_CHANGES_PLAN.md` §1.4).
 - **2026-12-31:** The phone's whole screen in one colour, in the app and on the home screen (§5.1, `UI_PLAN.md` §4.7), the side bar's drawer under the finger from the first third of the screen, round on the page's side, and the side bar floating on a computer (§4.2, §4.3, §5.1, §8, `UI_PLAN.md` §4.8), as the approved mockup draws them.

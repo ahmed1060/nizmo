@@ -4148,6 +4148,57 @@ tbody + tbody .ui-doc-group-row th {
   }
 }
 
+/* The offer to install the site (THIRD_CHANGES_PLAN.md §1.4): the mark it's
+   installed with, what it says, with an iPhone's steps, and its buttons. */
+.ui-install {
+  justify-content: flex-start;
+}
+.ui-install-main {
+  flex: 1;
+  min-inline-size: 0;
+}
+.ui-install-steps {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  color: var(--muted);
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
+  list-style: none;
+}
+.ui-install-steps li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.ui-install-steps .ui-icon {
+  flex: none;
+  color: var(--brand-text);
+}
+.ui-install-end {
+  display: flex;
+  flex-shrink: 0;
+  gap: var(--space-2);
+}
+@media (max-width: 767px) {
+  .ui-install {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: start;
+  }
+  .ui-install-end {
+    grid-column: 1 / -1;
+    flex-wrap: wrap;
+  }
+  .ui-install-end > .ui-btn {
+    flex: 1;
+  }
+  .ui-install-end > .ui-btn-primary {
+    flex: 1 0 100%;
+  }
+}
+
 /* What's wrong with what a section shows, over it (TAX_SERVER_PLAN.md): all
    of it in the problem's colours, as it's what to see first. */
 .ui-problem-note {

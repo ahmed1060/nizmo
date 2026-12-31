@@ -53,6 +53,7 @@ vi.mock("@/context/LanguageContext", () => ({
         isChangingLocale: false,
     }),
 }))
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }))
 vi.mock("next-auth/react", () => ({ signOut: async () => {}, useSession: () => ({ data: null }) }))
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, refresh: () => {} }), usePathname: () => "/portal", useSearchParams: () => new URLSearchParams() }))
 
@@ -117,7 +118,7 @@ describe("the area's layout", () => {
         const { brandStyleSheet } = await import("./brand-colour")
         expect(html).toContain(`<style id="company-brand-colour">${brandStyleSheet("#0d9488")}</style>`)
         expect(html.indexOf('<header class="ui-topbar ui-portal-topbar">')).toBeGreaterThan(-1)
-        expect(html.indexOf('<header class="ui-topbar ui-portal-topbar">')).toBeLessThan(html.indexOf('<main id="main-content" class="ui-portal-page"><p>the page</p></main>'))
+        expect(html.indexOf('<header class="ui-topbar ui-portal-topbar">')).toBeLessThan(html.indexOf('<main id="main-content" tabindex="-1" class="ui-portal-page"><p>the page</p></main>'))
         expect(html).toContain("<bdi>Nile Works</bdi>")
         expect(html).toContain('aria-label="Account menu, Maha Adel, Nile Trading"')
     })
@@ -136,7 +137,7 @@ describe("the area's layout", () => {
             const html = await draw()
             expect(html).not.toContain("ui-portal-topbar")
             expect(html).not.toContain("company-brand-colour")
-            expect(html).toContain('<main id="main-content" class="ui-portal-page"><p>the page</p></main>')
+            expect(html).toContain('<main id="main-content" tabindex="-1" class="ui-portal-page"><p>the page</p></main>')
         }
         expect(state.companyReads).toEqual([])
     })

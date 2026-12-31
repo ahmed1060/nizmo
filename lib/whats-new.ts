@@ -22,6 +22,11 @@ export const WHATS_NEW: WhatsNewItem[] = [
     },
     {
         on: "2026-12-31",
+        en: "The Dashboard, and the first page of the client's area, now offer to install the site on your device: with a button on Android and computers, and with the steps on an iPhone. Not now moves the offer to the bell, and Installed ends it on that browser.",
+        ar: "أصبحت لوحة التحكم، والصفحة الأولى في بوابة العملاء، تعرضان تثبيت الموقع على جهازك: بزر على Android والكمبيوتر، وبالخطوات على iPhone. وينقل «ليس الآن» العرض إلى الجرس، وينهيه «تم التثبيت» في ذلك المتصفح.",
+    },
+    {
+        on: "2026-12-31",
         en: "Added to a phone's home screen, or installed on a computer, after you sign in, the site now has the name and logo at the top of your side menu, or the office's in the client's area. On a phone, a line on the sign-in page says to sign in first. An iPhone keeps the icon it has until it's removed and added again.",
         ar: "عند إضافة الموقع إلى شاشة الهاتف أو تثبيته على الكمبيوتر بعد تسجيل الدخول، أصبح يحمل الاسم والشعار الظاهرين أعلى القائمة الجانبية، أو اسم المكتب وشعاره في بوابة العملاء. وعلى الهاتف، يوضح سطر في صفحة تسجيل الدخول أن الدخول يأتي أولًا. ويحتفظ iPhone بالأيقونة الموجودة عليه حتى إزالتها وإضافتها من جديد.",
     },
