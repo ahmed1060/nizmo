@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-31",
+        en: "In the client's area, the bell now says when the tax position was updated, and opens it. Several updates in one day are one notification.",
+        ar: "في بوابة العملاء، أصبح الجرس يعرض تنبيهًا عند تحديث الموقف الضريبي، ويفتح الموقف عند الضغط عليه. وإذا تكرر التحديث في اليوم نفسه، يبقى تنبيهًا واحدًا.",
+    },
+    {
+        on: "2026-12-31",
         en: "Give custody now shows what it comes to right under the amount, as you type it. A balance below zero is shown as the amount still owed to that person, in place of a number with a minus. Given for a task or a client, it says how much is held for that task or client alone.",
         ar: "أصبحت نافذة صرف العهدة تعرض النتيجة أسفل المبلغ مباشرةً أثناء كتابته. ويظهر الرصيد الأقل من الصفر على أنه المبلغ المستحق لصاحب العهدة، بدلًا من رقم بعلامة سالب. وعند صرفها لمهمة أو لعميل، يظهر المبلغ على أنه المخصّص لهذه المهمة أو لهذا العميل وحده.",
     },
