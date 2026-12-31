@@ -177,7 +177,9 @@ describe("the side bar", () => {
             "access: superAdmins, whoCan",
             "operations: checkIns, auditLogs, systemHealth, systemSettings",
         ])
-        // Nobody's employee: no payslips, and no Me.
+        // Attendance under People, as an Admin has it: the company's they've picked (UI_PLAN.md §2.2).
+        expect(groups).toContain("people: employees, attendance, requests, taskRequests")
+        // Nobody's employee: no payslips, no attendance of their own, and no Me.
         expect(groups.find(g => g.startsWith("me"))).toBeUndefined()
         expect(shape(viewer("ADMIN")).join()).not.toContain("companies")
     })

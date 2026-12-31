@@ -7,6 +7,7 @@ import { UserService } from "@/lib/services/user.service"
 import { ClientService } from "@/lib/services/client.service"
 import { CompanyService } from "@/lib/services/company.service"
 import { ProfileService } from "@/lib/services/profile.service"
+import { EVERYONE_ON_CLIENTS } from "@/lib/permissions/on-clients.harness"
 
 /**
  * English and Arabic names kept (LATER_CHANGES_PLAN.md §3, step 1, PR 398),
@@ -65,6 +66,7 @@ describe.skipIf(!ADMIN_URL)("English and Arabic names, in Postgres", () => {
             if (m === "20260920000000_team_leader") await db.query(BEFORE_ROLES)
         }
         await db.query(`INSERT INTO "SuperAdmin"(id, email, password, "firstName", "lastName", username, "isProtected", "updatedAt") VALUES ('sa1', 'sa@x', 'p', 'Sam', 'Admin', 'sa1', true, now())`)
+        await db.query(EVERYONE_ON_CLIENTS)
         process.env.POSTGRES_PRISMA_URL = url.toString()
     }, 180_000)
 

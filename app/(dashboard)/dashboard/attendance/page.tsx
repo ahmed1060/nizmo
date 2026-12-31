@@ -168,6 +168,8 @@ type Day = {
     lateMinutes: number; earlyLeaveMinutes: number; overtimeMinutes: number; excusedMinutes: number
     expectedStartMinutes: number | null; expectedEndMinutes: number | null
     deductionDays: number; deductionMinor: number | null; overtimeStatus: string; overtimeMinor: number | null
+    /** What a decision approved of the overtime (§13.1); null where none did, or the policy pays all of it. */
+    overtimeApprovedMinutes?: number | null
     /** What the date's mission pays (ATTENDANCE_PLAN.md §6.10, PR 287); null where the viewer doesn't see this person's pay. */
     missionAllowanceMinor: number | null
     breakdown: {
@@ -205,9 +207,11 @@ function DaysTab({ q, companyId, today, topics }: { q: string; companyId: string
     const seesOthers = p.can('attendance.view_team')
     const correctsCompany = p.companyWide('attendance.correct')
     const { year, monthNumber, month, monthName, setPeriod, months, years } = useMonthInAddress(today)
-    const [who, setWho] = useAddressState<string>('daysOf', '')
+    const [picked, setWho] = useAddressState<string>('daysOf', '')
     const { data: peopleBody } = useSWR(seesOthers ? `/api/attendance/people?${q}` : null, fetcher)
     const people: Person[] = useMemo(() => peopleBody?.data?.people ?? [], [peopleBody])
+    // Once the Super Admin picks another company, whoever was picked in the last one is everyone, as on Exceptions.
+    const who = companyId && !people.some(x => x.id === picked) ? '' : picked
     const url = `/api/attendance/days?${q}from=${month}-01&to=${lastDayOf(month)}${who ? `&userId=${encodeURIComponent(who)}` : ''}`
     const { data: body, error, isValidating, mutate } = useSWR(url, fetcher)
     const days: Day[] | null = body ? body.data?.days ?? [] : null
@@ -253,7 +257,9 @@ function DaysTab({ q, companyId, today, topics }: { q: string; companyId: string
         ruleNote('day_late', d.breakdown.lateness),
         ruleNote('day_early', d.breakdown.earlyLeave),
         d.breakdown.unpriced ? t(({ INCOMPLETE: 'day_unpriced_incomplete', TO_CONFIRM: 'day_unpriced_to_confirm', NO_POLICY: 'day_unpriced_no_policy', NO_SALARY: 'day_unpriced_no_salary' } as Record<string, TranslationKey>)[d.breakdown.unpriced] ?? 'day_unpriced_no_policy') : null,
-        d.overtimeStatus === 'PENDING' ? t('day_overtime_pending') : d.overtimeStatus === 'REJECTED' ? t('day_overtime_rejected') : d.overtimeStatus === 'NOT_COUNTED' ? t('day_overtime_short') : null,
+        d.overtimeStatus === 'PENDING' ? t('day_overtime_pending') : d.overtimeStatus === 'REJECTED' ? t('day_overtime_rejected') : d.overtimeStatus === 'NOT_COUNTED' ? t('day_overtime_short')
+            : d.overtimeStatus === 'APPROVED' && d.overtimeApprovedMinutes != null && d.overtimeApprovedMinutes < d.overtimeMinutes
+                ? t('day_overtime_part').replace('{n}', num(d.overtimeApprovedMinutes)).replace('{total}', num(d.overtimeMinutes)) : null,
         d.excusedMinutes > 0 ? t('day_excused').replace('{n}', num(d.excusedMinutes)) : null,
         d.breakdown.excusedAbsence ? t('day_absence_excused') : null,
         d.breakdown.settled === 'ABSENT' ? t('day_settled_absent') : d.breakdown.settled === 'AS_IT_IS' ? t('day_settled_as_is') : null,
@@ -460,7 +466,7 @@ function PunchesTab({ q, companyId, today, topics }: { q: string; companyId: str
     const period = useMonthInAddress(today)
     const { monthNumber, year, month, monthName, setPeriod, months, years } = period
     const { day, setDay, days, dayName } = useDayInAddress(period)
-    const [who, setWho] = useAddressState<string>('punchesOf', '')
+    const [picked, setWho] = useAddressState<string>('punchesOf', '')
     const [withdrawing, setWithdrawing] = useState<Punch | null>(null)
     const [reason, setReason] = useState('')
     const [reasonError, setReasonError] = useState<string | undefined>()
@@ -468,6 +474,8 @@ function PunchesTab({ q, companyId, today, topics }: { q: string; companyId: str
 
     const { data: peopleBody } = useSWR(seesOthers || p.can('attendance.correct') ? `/api/attendance/people?${q}` : null, fetcher)
     const people: Person[] = useMemo(() => peopleBody?.data?.people ?? [], [peopleBody])
+    // Once the Super Admin picks another company, whoever was picked in the last one is everyone, as on Exceptions.
+    const who = companyId && picked !== UNMATCHED && picked !== MY_TEAM && !people.some(x => x.id === picked) ? '' : picked
     const from = day ? `${month}-${pad(day)}` : `${month}-01`
     const to = day ? from : lastDayOf(month)
     const listUrl = `/api/attendance/punches?${q}from=${from}&to=${to}${who === UNMATCHED ? '&unmatched=1' : who === MY_TEAM ? '&team=1' : who ? `&userId=${encodeURIComponent(who)}` : ''}`

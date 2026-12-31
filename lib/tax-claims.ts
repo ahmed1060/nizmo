@@ -4,7 +4,6 @@
  * the portal's file had it.
  */
 
-import type { ClientAccountant } from "./client-accountant"
 import { CLIENT_PAGE_LIMIT } from "./client-list"
 
 /** How many claims to a page on a client's page, as its other lists have (§3.5; LATER_CHANGES_PLAN.md §7.66). */
@@ -51,8 +50,6 @@ export type TaxPosition = {
     claims: TaxClaimRow[]
     total: number
     totalPages: number
-    /** Its responsible accountant, and whether its people can write to them (CLIENT_PORTAL_PLAN.md §7, PR 343). */
-    accountant: ClientAccountant
 }
 
 const DAY_MS = 86_400_000

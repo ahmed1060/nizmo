@@ -25,8 +25,11 @@ type ItemType = typeof AUDIT_ENTITY_TYPES[number]
  * company's settings, which the Super Admin may keep from its people whatever
  * their permissions; or what the company itself has to have on as well:
  * setting up its own terminals or tax server, and appraisals.
+ *
+ * What's a client's takes seeing every client as well (client-visibility.ts):
+ * someone sees the clients they're on, and the log is of them all.
  */
-type Need = Permission | { tab: CompanySettingsTabKey } | { allowed: "terminals" | "taxServer" | "appraisals" }
+type Need = Permission | { ofEveryClient: Permission } | { tab: CompanySettingsTabKey } | { allowed: "terminals" | "taxServer" | "appraisals" }
 /** Any one of these. */
 type AnyOf = readonly [Need, ...Need[]]
 /** For whoever reads the log. */
@@ -48,6 +51,8 @@ export const PLATFORM_ITEMS = [
 export const PLATFORM_ACTIONS = [
     "SYSTEM_API_ERROR", "CREATE_COMPANY", "DELETE_COMPANY", "ASSIGN_COMPANY_PACKAGE", "EXTEND_COMPANY_TRIAL",
     "START_ROLE_PREVIEW", "END_ROLE_PREVIEW",
+    // Its refused check-ins suddenly rising: an alert for Super Admins alone.
+    "REVIEW_REFUSED_CHECK_INS",
 ] as const
 
 const TIME: AnyOf = ["attendance.view_team"]
@@ -57,6 +62,13 @@ const TERMINALS: AnyOf = [{ allowed: "terminals" }]
 const ATTENDANCE_TAB: AnyOf = [{ tab: "attendance" }]
 const PAYROLL_TAB: AnyOf = [{ tab: "payroll" }]
 const ROLES: AnyOf = ["employees.assign_role"]
+const CLIENTS: AnyOf = ["clients.view_all"]
+const RECORDS: AnyOf = [{ ofEveryClient: "records.view" }]
+const CHARGES: AnyOf = [{ ofEveryClient: "charges.view" }]
+const CLIENT_PEOPLE: AnyOf = [{ ofEveryClient: "client_accounts.view" }]
+const TAX: AnyOf = [{ ofEveryClient: "tax.view" }]
+const PORTAL_PREVIEW: AnyOf = [{ ofEveryClient: "client_portal.preview" }]
+const LEAVE: AnyOf = ["dayoff.view"]
 
 /**
  * What opens each kind of item: its name on the entry, and what the entry
@@ -70,7 +82,7 @@ export const ITEM_NEEDS: Record<Exclude<ItemType, typeof PLATFORM_ITEMS[number]>
     SALARY_ADVANCE: ["salary_advances.approve", "salary.view"],
     DEBT: ["debts.view"],
     PAYROLL: ["payroll.view"],
-    DAY_OFF_REQUEST: ["dayoff.view"],
+    DAY_OFF_REQUEST: LEAVE,
     REQUEST: ["requests.view"],
     TASK: ["tasks.view"],
     TASK_REQUEST: ["task_requests.approve"],
@@ -79,19 +91,20 @@ export const ITEM_NEEDS: Record<Exclude<ItemType, typeof PLATFORM_ITEMS[number]>
     OBLIGATION: ["obligations.view"],
     LIST_ENTRY: ["lists.add", "lists.rename", "lists.merge", "lists.archive"],
     // A client: VENDOR is its first name, kept in the log.
-    VENDOR: ["clients.view"],
-    CLIENT: ["clients.view"],
-    LOCATION: ["locations.view"],
-    SECTION: ["records.view"],
-    NOTE: ["records.view"],
+    VENDOR: CLIENTS,
+    CLIENT: CLIENTS,
+    // The company's own places and its clients': an entry doesn't always say whose.
+    LOCATION: [{ ofEveryClient: "locations.view" }],
+    SECTION: RECORDS,
+    NOTE: RECORDS,
     // An account opens to the roles given it; the log says what's in every one.
     CASH_ACCOUNT: ["cash_accounts.manage"],
     // One with no task: a task's, paid back, is with its costs (needsOf).
     EXPENSE: ["expenses.approve", "expenses.pay"],
     // Whoever only records them sees their own alone.
-    CLIENT_EXPENSE: ["client_expenses.approve"],
-    CLIENT_FEE: ["client_expenses.record", "client_fees.approve"],
-    CLIENT_STATEMENT: ["charges.view"],
+    CLIENT_EXPENSE: [{ ofEveryClient: "client_expenses.approve" }],
+    CLIENT_FEE: [{ ofEveryClient: "client_expenses.record" }, { ofEveryClient: "client_fees.approve" }],
+    CLIENT_STATEMENT: CHARGES,
     CLIENT_MESSAGE: ["client_messages.manage"],
     TAX_SERVER: [{ allowed: "taxServer" }],
     // Its settings, each with its own tab: see COMPANY_ACTS.
@@ -123,9 +136,6 @@ export const COMPANY_ITEMS = Object.keys(ITEM_NEEDS) as (keyof typeof ITEM_NEEDS
 
 const CASH: AnyOf = ["cash_advances.view"]
 const PAY: AnyOf = ["salary.view"]
-const CHARGES: AnyOf = ["charges.view"]
-const CLIENT_PEOPLE: AnyOf = ["client_accounts.view"]
-const TAX: AnyOf = ["tax.view"]
 const FACES: AnyOf = ["attendance.approve_face"]
 /** A person's points, as their appraisal shows them. Rating work isn't enough: someone on it who rates others' sees their own alone there. */
 const RATED: AnyOf = [{ allowed: "appraisals" }]
@@ -145,7 +155,7 @@ export const ACTION_NEEDS: Record<string, AnyOf> = {
     UPDATE_PERSON_DEDUCTIONS: PAY, DECIDE_SUSPENDED_DAYS: PAY, APPLY_MANUAL_PENALTY: PAY,
     RESEND_SETTLEMENT: ["settlements.view"],
     END_CONTRACT: EMPLOYMENT, REINSTATE_USER: EMPLOYMENT,
-    SYSTEM_DAY_OFF_RESET: ["dayoff.view"], CREATE_DAY_OFF: ["dayoff.view"],
+    SYSTEM_DAY_OFF_RESET: LEAVE, CREATE_DAY_OFF: LEAVE, CARRY_DAY_OFF_CREDIT: LEAVE, UNDO_CARRY_DAY_OFF_CREDIT: LEAVE,
     GIVE_CASH_ADVANCE: CASH, RETURN_CASH_ADVANCE: CASH, CORRECT_CASH_ADVANCE: CASH, CONFIRM_CASH_ADVANCE: CASH,
     MOVE_CASH_ADVANCE: CASH, TRANSFER_CASH_ADVANCE: CASH, SETTLE_CASH_ADVANCE: CASH,
     RESET_USER_POINTS: RATED, RESET_ALL_POINTS: RATED,
@@ -169,7 +179,7 @@ export const ACTION_NEEDS: Record<string, AnyOf> = {
     CLIENT_MFA_RESET: CLIENT_PEOPLE, CLIENT_MFA_ENABLED: CLIENT_PEOPLE, CLIENT_MFA_DISABLED: CLIENT_PEOPLE,
     CLIENT_TRUST_DEVICE: CLIENT_PEOPLE, CLIENT_REMOVE_TRUSTED_DEVICE: CLIENT_PEOPLE,
     UPDATE_TAX_POSITION: TAX, UPDATE_TAX_POSITION_NOT_EMAILED: TAX, SHOW_TAX_NOTICE: TAX, HIDE_TAX_NOTICE: TAX,
-    START_CLIENT_PORTAL_PREVIEW: ["client_portal.preview"], END_CLIENT_PORTAL_PREVIEW: ["client_portal.preview"],
+    START_CLIENT_PORTAL_PREVIEW: PORTAL_PREVIEW, END_CLIENT_PORTAL_PREVIEW: PORTAL_PREVIEW,
 }
 
 /**
@@ -225,6 +235,7 @@ function meets(reader: Reader, need: Need): boolean {
         const { module } = definitionOf(need)
         return (!module || reader.has(module)) && canCompanyWide(reader, need)
     }
+    if ("ofEveryClient" in need) return meets(reader, "clients.view_all") && meets(reader, need.ofEveryClient)
     return "tab" in need ? reader.settings.tabs.includes(need.tab) : reader.settings[need.allowed]
 }
 const holds = (reader: Reader, needs: Needs) => needs === EVERYONE || needs.some(need => meets(reader, need))
@@ -271,8 +282,8 @@ export type Named = { kind: NamedKind; name: string }
 /** Whose name an entry on something else says: people's always, a role's as theirs, and the rest to whoever may open it. */
 export const KIND_NEEDS: Record<NamedKind, Needs> = {
     person: EVERYONE, nizmo: EVERYONE, role: EVERYONE,
-    task: ["tasks.view"], obligation: ["obligations.view"], client: ["clients.view"], section: ["records.view"],
-    account: ["cash_accounts.manage"], location: ["locations.view"],
+    task: ["tasks.view"], obligation: ["obligations.view"], client: CLIENTS, section: RECORDS,
+    account: ["cash_accounts.manage"], location: [{ ofEveryClient: "locations.view" }],
 }
 
 /**
@@ -330,11 +341,19 @@ export function idsIn(value: unknown, into = new Set<string>()): Set<string> {
     return into
 }
 
-/** The same, on one kind of item alone: how much of a client's tax position and of its people went with it. */
-const FIELD_NEEDS_ON: Record<string, Record<string, Needs>> = { VENDOR: { claims: TAX, people: CLIENT_PEOPLE } }
+/**
+ * The same, of one act or on one kind of item alone: how much of a client's
+ * tax position and of its people went with it, and which leave an absence
+ * became and what it took, where everyone who sees the day sees it's leave.
+ */
+const GONE_WITH_IT = { claims: TAX, people: CLIENT_PEOPLE }
+const FIELD_NEEDS_ON: Record<string, Record<string, Needs>> = {
+    ARCHIVE_VENDOR: GONE_WITH_IT, DELETE_VENDOR: GONE_WITH_IT,
+    ATTENDANCE_DAY_DECISION: { type: LEAVE, daysToDeduct: LEAVE, deductionType: LEAVE, salaryDays: LEAVE },
+}
 
 /** How an entry's fields are read: whose name each ID is, what it's on, and what this reader may see. Without a reader, as if they saw it all. */
-type Reading = { nameOf: (id: string) => Named | null; on: string; reader: Reader | null }
+type Reading = { nameOf: (id: string) => Named | null; on: StoredEntry; reader: Reader | null }
 
 /** A value with the IDs in it named, or hidden where the name is of what this reader may not open; undefined where there's nothing left to say. */
 function named(value: unknown, reference: boolean, reading: Reading): unknown {
@@ -355,7 +374,8 @@ function shownFields(fields: Json, reading: Reading, { reference = false, withou
     const out: Json = {}
     for (const [key, value] of Object.entries(fields)) {
         if (LEFT_OUT.has(key) || SECRET.test(key) || isId(key) || without.includes(key) || value === undefined) continue
-        const needs = own(own(FIELD_NEEDS_ON, reading.on) ?? {}, key) ?? own(FIELD_NEEDS, key)
+        const on = own(FIELD_NEEDS_ON, actOf(reading.on)) ?? own(FIELD_NEEDS_ON, reading.on.entityType)
+        const needs = (on && own(on, key)) ?? own(FIELD_NEEDS, key)
         // Nothing there, nothing hidden.
         if (needs && value !== null && reading.reader && !holds(reading.reader, needs)) { out[key] = HIDDEN; continue }
         const as = own(NAMED_AS, key)
@@ -375,7 +395,7 @@ export function shownEntry(reader: Reader, entry: StoredEntry, nameOf: (id: stri
     const never = LEFT_OUT_OF[entry.action] ?? []
     const parts = [entry.details, entry.before, entry.after]
     // Nothing's hidden where nobody would be told anything, as of a sign-in.
-    const says = (without: (part: Json) => readonly string[]) => parts.some(part => isObject(part) && shownFields(part, { nameOf, on: entry.entityType, reader: null }, { without: [...never, ...without(part)] }))
+    const says = (without: (part: Json) => readonly string[]) => parts.some(part => isObject(part) && shownFields(part, { nameOf, on: entry, reader: null }, { without: [...never, ...without(part)] }))
     if (!seesDetails(reader, entry)) return says(() => []) ? { hidden: true } : { hidden: false, details: null, before: null, after: null }
 
     // A company's settings, each for whoever is shown its tab. One that isn't
@@ -399,7 +419,7 @@ export function shownEntry(reader: Reader, entry: StoredEntry, nameOf: (id: stri
             return !!it && itemNames.includes(it as string)
         }
         const again = once ? Object.keys(value).filter(said) : []
-        return shownFields(value, { nameOf, on: entry.entityType, reader }, { without: [...never, ...notTheirs(value), ...again] }) ?? null
+        return shownFields(value, { nameOf, on: entry, reader }, { without: [...never, ...notTheirs(value), ...again] }) ?? null
     }
     // A name that changed is the change: said again whole.
     const changed = isObject(entry.before) && isObject(entry.after)

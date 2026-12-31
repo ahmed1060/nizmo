@@ -198,10 +198,12 @@ describe("the client pickers", () => {
         const { default: TaskPlacePicker } = await import("@/components/locations/TaskPlacePicker")
         state.perms = new Set(["clients.view"])
         state.swr["/api/clients"] = { data: { data: [BETA, NOOR] } }
-        const props = { value: { clientId: "", locationId: "" }, onChange: () => {}, currentClient: { id: "k3", name: DELTA.name, nameAr: DELTA.nameAr } }
+        const props = { value: { clientId: "", locationId: "" }, onChange: () => {}, currentClient: { id: "k3", name: DELTA.name, nameAr: DELTA.nameAr, archived: true } }
         const html = render(h(TaskPlacePicker, props), "ar")
         inOrder(html, [">النور للتجارة</option>", ">Beta Supplies</option>", `>دلتا للأغذية · ${ar.clients_archived_mark}</option>`])
         inOrder(render(h(TaskPlacePicker, props), "en"), [">Beta Supplies</option>", ">Al Noor Trading</option>", `>Delta Foods · ${en.clients_archived_mark}</option>`])
+        // One in use that the editor isn't on is kept in the select, and not called archived (CLIENTS_PLAN.md §9.2).
+        inOrder(render(h(TaskPlacePicker, { ...props, currentClient: { ...props.currentClient, archived: false } }), "en"), [">Beta Supplies</option>", ">Al Noor Trading</option>", ">Delta Foods</option>"])
     })
 
     it("which names the client picked in the page's language, over its locations and to New location", async () => {
@@ -218,8 +220,8 @@ describe("the client pickers", () => {
     })
 
     it("which is given an edited task's client's Arabic", () => {
-        expect(read("components/TaskEditDetailsModal.tsx")).toContain("currentClient={task.client && task.clientId ? { id: task.clientId, name: task.client.name, nameAr: task.client.nameAr } : null}")
-        expect(read("app/(dashboard)/dashboard/tasks/[id]/page.tsx")).toContain("client: { select: { name: true, nameAr: true } },")
+        expect(read("components/TaskEditDetailsModal.tsx")).toContain("currentClient={task.client && task.clientId ? { id: task.clientId, name: task.client.name, nameAr: task.client.nameAr, archived: !!task.client.archivedAt } : null}")
+        expect(read("app/(dashboard)/dashboard/tasks/[id]/page.tsx")).toContain("client: { select: { name: true, nameAr: true, archivedAt: true } },")
     })
 
     it("of the places and charges: each client in the page's language, in the page's order", async () => {

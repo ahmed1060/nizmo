@@ -35,8 +35,8 @@ describe("the two decisions on a late arrival, an early leave or an absence", ()
     })
 
     it("are named in the tab's line as they are on the buttons", () => {
-        expect(en.exc_hint).toBe("Only what needs a decision: don't deduct it, saying why, or deduct it per policy. Either way it leaves the list, and every decision can be undone while the month's payroll is open.")
-        expect(ar.exc_hint).toBe("ما يحتاج إلى قرار فقط: الإعفاء من الخصم مع ذكر السبب، أو الخصم حسب السياسة. وفي الحالتين يخرج من القائمة، ويمكن التراجع عن أي قرار ما دام راتب الشهر لم يُعتمد.")
+        expect(en.exc_hint).toBe("Only what needs a decision: don't deduct it, saying why, deduct it per policy, or turn an absent day into leave. Whichever it is, it leaves the list, and every decision can be undone while the month's payroll is open.")
+        expect(ar.exc_hint).toBe("ما يحتاج إلى قرار فقط: الإعفاء من الخصم مع ذكر السبب، أو الخصم حسب السياسة، أو تحويل يوم الغياب إلى إجازة. وفي كل الحالات يخرج من القائمة، ويمكن التراجع عن أي قرار ما دام راتب الشهر لم يُعتمد.")
     })
 })
 

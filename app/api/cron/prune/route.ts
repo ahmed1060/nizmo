@@ -12,6 +12,7 @@ import { UserService } from "@/lib/services/user.service"
 import { sweepClientPortalPreviews } from "@/lib/services/client-portal-preview.service"
 import { TerminalFirstContactService } from "@/lib/services/terminal-first-contact.service"
 import { CompanyReportService } from "@/lib/services/company-report.service"
+import { AttendancePunchRetentionService } from "@/lib/services/attendance-punch-retention.service"
 
 // F-18: pruneOldLogs/pruneOldNotifications existed already (used by the
 // manual maintenance-page buttons) but nothing scheduled them, so audit
@@ -33,24 +34,29 @@ export async function GET(req: Request) {
             return ApiResponse.unauthorized("Unauthorized")
         }
 
-        const [logs, notifications, challenges, counts, tabs, contacts] = await JobHeartbeatService.run("prune", () => Promise.all([
-            MaintenanceService.pruneOldLogs(),
-            MaintenanceService.pruneOldNotifications(),
-            // The check-in app's one-time numbers, a day after they ran out (ATTENDANCE_PLAN.md §9.2).
-            AttendanceChallengeService.prune(),
-            // Sign-in counts whose fifteen minutes have passed: every email
-            // typed has one (lib/sign-in-lock.ts).
-            sweepExpiredCounts(),
-            // Open tabs that left unheard, past the window (lib/presence.ts).
-            UserService.pruneOpenTabs(),
-            // A terminal's first contacts, 7 days after each came (ATTENDANCE_PLAN.md §17.8).
-            TerminalFirstContactService.prune(),
-            sweepClientPortalPreviews(),
-            // Who was sent which company report, after 90 days (LATER_CHANGES_PLAN.md §7.73).
-            CompanyReportService.prune(),
-        ]))
+        const { swept: [logs, notifications, challenges, counts, tabs, contacts], punches } = await JobHeartbeatService.run("prune", async () => {
+            const swept = await Promise.all([
+                MaintenanceService.pruneOldLogs(),
+                MaintenanceService.pruneOldNotifications(),
+                // The check-in app's one-time numbers, a day after they ran out (ATTENDANCE_PLAN.md §9.2).
+                AttendanceChallengeService.prune(),
+                // Sign-in counts whose fifteen minutes have passed: every email
+                // typed has one (lib/sign-in-lock.ts).
+                sweepExpiredCounts(),
+                // Open tabs that left unheard, past the window (lib/presence.ts).
+                UserService.pruneOpenTabs(),
+                // A terminal's first contacts, 7 days after each came (ATTENDANCE_PLAN.md §17.8).
+                TerminalFirstContactService.prune(),
+                sweepClientPortalPreviews(),
+                // Who was sent which company report, after 90 days (LATER_CHANGES_PLAN.md §7.73).
+                CompanyReportService.prune(),
+            ])
+            // Raw punches past their own year and the next, on locked days (ATTENDANCE_PLAN.md §15). Last,
+            // so that one failing leaves the rest done.
+            return { swept, punches: await AttendancePunchRetentionService.prune() }
+        })
 
-        return ApiResponse.success({ logs, notifications, challenges: challenges.count, counts, tabs, contacts })
+        return ApiResponse.success({ logs, notifications, challenges: challenges.count, counts, tabs, contacts, punches })
     } catch (error: any) {
         if (isNextInternalError(error)) throw error
         console.error('Prune cron failed:', error)

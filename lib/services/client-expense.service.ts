@@ -10,6 +10,7 @@ import { assertStepUp } from "@/lib/step-up"
 import { mayDeleteWaitingCosts } from "@/lib/waiting-costs"
 import { changesOf, type AuditChanges } from "@/lib/audit-changes"
 import { AuditLogService } from "./audit-log.service"
+import { ofSeenClients, seenClients, seesClient } from "./client-visibility"
 import { checkReceipts, receiptTaken, removeReceipts } from "./cost-receipts"
 import { checkExpenseFields, type ExpenseDraft } from "./expense.service"
 
@@ -26,6 +27,11 @@ function ownsCompany(actor: Viewer, companyId: string) {
     return actor.role === "SUPER_ADMIN" || actor.companyId === companyId
 }
 
+/** One of their company's, for a client they see (client-visibility.ts); any other is as if it weren't there. */
+async function reaches(actor: Viewer, of: { companyId: string; clientId: string }) {
+    return ownsCompany(actor, of.companyId) && await seesClient(actor, of)
+}
+
 function feeOf(raw: unknown) {
     const parsed = amountOf(raw, { allowZero: true })
     if ("error" in parsed) throw new Error("CLIENT_EXPENSE_FEE_INVALID")
@@ -35,7 +41,7 @@ function feeOf(raw: unknown) {
 export async function recordClientExpense(actor: Viewer, clientId: string, draft: Draft) {
     if (!mayRecordClientExpenses(actor)) throw new Error("CLIENT_EXPENSE_FORBIDDEN")
     const company = await prisma.client.findUnique({ where: { id: clientId }, select: { companyId: true, archivedAt: true } })
-    if (!company || company.archivedAt || !ownsCompany(actor, company.companyId)) throw new Error("CLIENT_NOT_FOUND")
+    if (!company || company.archivedAt || !await reaches(actor, { companyId: company.companyId, clientId })) throw new Error("CLIENT_NOT_FOUND")
     const fee = feeOf(draft.fee)
     const fields = await checkExpenseFields(draft, company.companyId, prisma)
     if (fields.receiptUrl) await checkReceipts([fields.receiptUrl], company.companyId, actor.role === "SUPER_ADMIN")
@@ -59,13 +65,15 @@ export async function changeClientExpense(actor: Viewer, id: string, command: "e
     const lookup = await prisma.clientExpense.findUnique({
         where: { id }, select: { clientId: true, companyId: true, recordedById: true, receiptUrl: true, nameEntryId: true },
     })
-    if (!lookup || !ownsCompany(actor, lookup.companyId)) throw new Error("EXPENSE_NOT_FOUND")
+    if (!lookup || !await reaches(actor, lookup)) throw new Error("EXPENSE_NOT_FOUND")
     const canEdit = canReview || (mayRecordClientExpenses(actor) && lookup.recordedById === actor.id)
     if (command === "edit" ? !canEdit : !canReview) throw new Error("CLIENT_EXPENSE_FORBIDDEN")
 
     const fee = command === "approve" ? null : feeOf(draft.fee)
     const fields = command === "edit" ? await checkExpenseFields(draft, lookup.companyId, prisma, lookup.nameEntryId) : null
     const destinationId = command === "edit" && typeof draft.clientId === "string" && draft.clientId ? draft.clientId : lookup.clientId
+    // Moved to another client only where they see that one too.
+    if (destinationId !== lookup.clientId && !await seesClient(actor, { clientId: destinationId, companyId: lookup.companyId })) throw new Error("CLIENT_NOT_FOUND")
     const correctionReceipt = command === "correct" && !lookup.receiptUrl && typeof draft.receiptUrl === "string" ? draft.receiptUrl.trim() : null
     const newReceipt = correctionReceipt || (fields?.receiptUrl && fields.receiptUrl !== lookup.receiptUrl ? fields.receiptUrl : null)
     if (newReceipt) await checkReceipts([newReceipt], lookup.companyId, actor.role === "SUPER_ADMIN")
@@ -132,7 +140,7 @@ export async function changeClientExpense(actor: Viewer, id: string, command: "e
  */
 export async function deleteClientExpense(actor: Viewer, id: string, seenAt: unknown) {
     const lookup = await prisma.clientExpense.findUnique({ where: { id }, select: { clientId: true, companyId: true, recordedById: true } })
-    if (!lookup || !ownsCompany(actor, lookup.companyId)) throw new Error("EXPENSE_NOT_FOUND")
+    if (!lookup || !await reaches(actor, lookup)) throw new Error("EXPENSE_NOT_FOUND")
     if (lookup.recordedById !== actor.id && !mayDeleteWaitingCosts(actor)) throw new Error("CLIENT_EXPENSE_FORBIDDEN")
     const receipt = await prisma.$transaction(async tx => {
         const client = await lockExpenseClient(tx, lookup.clientId)
@@ -158,7 +166,7 @@ export function mayIssueClientStatement(actor: Actor) {
     return canCompanyWide(actor, "charges.view") && canCompanyWide(actor, "charges.set")
 }
 
-/** Which of a company's client expenses this person sees, by each way they may: the list's own, and a receipt's. Null for none. */
+/** Which of a company's client expenses this person sees, by each way they may, for the clients they see: the list's own, and a receipt's. Null for none. */
 function clientExpenseScope(actor: Viewer, companyId: string): Prisma.ClientExpenseWhereInput | null {
     if (!ownsCompany(actor, companyId)) return null
     const reached: Prisma.ClientExpenseWhereInput[] = [
@@ -167,8 +175,9 @@ function clientExpenseScope(actor: Viewer, companyId: string): Prisma.ClientExpe
         // Whoever may delete others' before approval sees what's pending, whoever recorded it (§7.66).
         ...(mayDeleteWaitingCosts(actor) ? [{ approvedAt: null }] : []),
     ]
-    if (mayApproveClientExpenses(actor)) return { companyId }
-    return reached.length ? { companyId, OR: reached } : null
+    const within = { companyId, ...ofSeenClients(actor) }
+    if (mayApproveClientExpenses(actor)) return within
+    return reached.length ? { ...within, OR: reached } : null
 }
 
 /** Whether this receipt is on a client's expense this person sees (LATER_CHANGES_PLAN.md §7.77). */
@@ -230,7 +239,7 @@ export async function listClientExpenses(actor: Viewer, input: { companyId: stri
         }),
         prisma.clientExpense.count({ where }),
         records ? prisma.client.findMany({
-            where: { companyId, archivedAt: null }, orderBy: [{ name: "asc" }, { id: "asc" }],
+            where: { AND: [{ companyId, archivedAt: null }, seenClients(actor)] }, orderBy: [{ name: "asc" }, { id: "asc" }],
             select: { id: true, name: true, nameAr: true },
         }) : [],
         total(statusWhere.pending),
@@ -285,7 +294,7 @@ export async function listClientExpenses(actor: Viewer, input: { companyId: stri
 export async function setClientExpenseCollection(session: { user: Viewer & { mfaEnabled?: boolean; stepUpAt?: number } }, id: string, collected: boolean, seenAt: unknown) {
     const actor = session.user
     const lookup = await prisma.clientExpense.findUnique({ where: { id }, select: { companyId: true, clientId: true } })
-    if (!lookup || !ownsCompany(actor, lookup.companyId)) throw new Error("EXPENSE_NOT_FOUND")
+    if (!lookup || !await reaches(actor, lookup)) throw new Error("EXPENSE_NOT_FOUND")
     if (!can(actor, "charges.collect", { companyId: lookup.companyId })) throw new Error("CLIENT_EXPENSE_FORBIDDEN")
     await assertStepUp(session, "charges.collect")
     await prisma.$transaction(async tx => {
@@ -305,8 +314,8 @@ export async function setClientExpenseCollection(session: { user: Viewer & { mfa
 
 export async function clientExpenseCorrections(actor: Viewer, id: string): Promise<ClientExpenseCorrection[]> {
     if (!mayApproveClientExpenses(actor)) throw new Error("CLIENT_EXPENSE_FORBIDDEN")
-    const row = await prisma.clientExpense.findUnique({ where: { id }, select: { companyId: true } })
-    if (!row || !ownsCompany(actor, row.companyId)) throw new Error("EXPENSE_NOT_FOUND")
+    const row = await prisma.clientExpense.findUnique({ where: { id }, select: { companyId: true, clientId: true } })
+    if (!row || !await reaches(actor, row)) throw new Error("EXPENSE_NOT_FOUND")
     const logs = await prisma.auditLog.findMany({
         where: { entityId: id, entityType: "CLIENT_EXPENSE", action: "CORRECT_CLIENT_EXPENSE" },
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],

@@ -1,4 +1,4 @@
-import { TaskStatus, TaskPaymentStatus } from "@prisma/client"
+import type { TaskStatus, TaskPaymentStatus } from "@prisma/client"
 
 // F-13: role/status-like fields are Postgres enums now, not free text — a
 // filter value that isn't a real enum member makes Postgres reject the

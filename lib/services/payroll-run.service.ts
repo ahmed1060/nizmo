@@ -6,7 +6,11 @@ import { tellOvertimeWaits, type OvertimeWaiting } from "./attendance-deciders"
 import { attendanceReaches, attendanceMoney, rejectPendingOvertime, reconcileEntries, stampDays, monthKey, daysToSettle, waitingOf } from "./attendance-payroll"
 import { buildRegister, variance, nextIssueBatch, issueProgress, ISSUE_BATCH_SIZE, ATTENDANCE_SOURCE, type PersonMonth, type AdjustmentInput } from "@/lib/register"
 import { DEBT_RECOVERY_SOURCE, type RecoverableDebt } from "@/lib/debt-recovery"
-import type { AdvanceInstallment } from "@/lib/salary-advance-repay"
+import { SALARY_ADVANCE_SOURCE, type AdvanceBalance, type AdvanceInstallment } from "@/lib/salary-advance-repay"
+import { netPayOf } from "@/lib/salary-advance"
+import { debtsOver, installmentToMove, type DebtsOver } from "@/lib/debts-limit"
+import { SalaryAdvanceService } from "./salary-advance.service"
+import { SalaryAdvancePolicyService } from "./salary-advance-policy.service"
 import { SalaryAdvanceRepayService } from "./salary-advance-repay.service"
 import { timelineForMonth } from "@/lib/employment"
 import { ratesForMonth } from "@/lib/salary-history"
@@ -256,6 +260,9 @@ export class PayrollRunService {
 
         return {
             register: buildRegister(entries, year, month), refused, timeZone, payrollDay, period,
+            // Each one's monthly salary at the month's end less their payroll deductions: what the limit on
+            // debts is a share of, as asking for a salary advance has it (LATER_CHANGES_PLAN.md §7.12, point 3).
+            monthlyNets: new Map(entries.map(e => [e.userId, netPayOf(Math.max(0, e.rates[e.rates.length - 1]?.monthlyMinor ?? 0), e.payrollDeductions ?? [])])),
             attendance: {
                 reachesPayroll: attendanceReachesPayroll,
                 from: attendancePayrollFrom ? attendancePayrollFrom.toISOString().slice(0, 7) : null,
@@ -291,8 +298,11 @@ export class PayrollRunService {
     /**
      * The register as a screen wants it: the figures, what changed, what is
      * still undecided, and what is outstanding.
+     *
+     * `mayManageAdvance` says whose salary advances whoever asks may manage,
+     * for the installment a warning of debts over the limit offers to move.
      */
-    static async view(companyId: string, year: number, month: number) {
+    static async view(companyId: string, year: number, month: number, mayManageAdvance: (userId: string) => boolean = () => false) {
         const run = await prisma.payrollRun.findUnique({
             where: { companyId_month_year: { companyId, month, year } },
             include: { payslips: { select: { id: true, userId: true, netAmount: true, emailedAt: true, excluded: true } } },
@@ -308,7 +318,7 @@ export class PayrollRunService {
         const installmentsApproved = run && run.status !== "DRAFT" ? await SalaryAdvanceRepayService.keptIn(run.id) : undefined
         // And the expenses it paid back (§7.25, 25b-2).
         const expensesApproved = run && run.status !== "DRAFT" ? await ExpensePayslipService.keptIn(run.id) : undefined
-        const [{ register, refused, payrollDay, attendance, timeZone, period }, discrepanciesOpen, previous, debts] = await Promise.all([
+        const [{ register, refused, payrollDay, attendance, timeZone, period, monthlyNets }, discrepanciesOpen, previous, debts] = await Promise.all([
             this.compute(companyId, year, month, prisma, recorded, deductionsApproved, peopleApproved, installmentsApproved, expensesApproved),
             // Owed whether or not attendance reaches payroll now: a run approved
             // with it keeps producing these after the switch is stopped.
@@ -328,6 +338,9 @@ export class PayrollRunService {
         const toSettle = (run?.status ?? "DRAFT") === "DRAFT" && attendance.reachesPayroll
             ? await daysToSettle(prisma, companyId, period, register.entries.filter(e => !e.excluded).map(e => e.userId))
             : null
+        // Whose debts take more than the company's limit (LATER_CHANGES_PLAN.md §7.12, point 3): a draft's
+        // alone, as past approval the figures are fixed and the limit may have changed since.
+        const overLimit = (run?.status ?? "DRAFT") === "DRAFT" ? await this.debtsOverLimit(companyId, { year, month }, register.entries, monthlyNets, mayManageAdvance) : null
         // The month's payday as a date, and from when it may be approved
         // (LATER_CHANGES_PLAN.md §7.10, PR 430).
         const payday = await PayrollPeriodService.paydayOf(prisma, companyId, year, month)
@@ -370,6 +383,7 @@ export class PayrollRunService {
             register,
             refused,
             toSettle,
+            debtsOver: overLimit,
             // What attendance costs this month: on the payslips once it reaches
             // payroll; before that, shown beside the register and deducted from
             // nobody — the dry run (ATTENDANCE_PLAN.md §20).
@@ -425,6 +439,32 @@ export class PayrollRunService {
                 dueDay: calendarDateStr(d.dueDate, timeZone),
                 source: d.source,
             })),
+        }
+    }
+
+    /**
+     * Who a draft takes more from for debts than the company's limit on all
+     * of them, or null where nobody is over it; with the salary advance whose
+     * next installment may be moved out of the month, for whoever may manage it.
+     */
+    private static async debtsOverLimit(
+        companyId: string, month: { year: number; month: number },
+        entries: Awaited<ReturnType<typeof PayrollRunService.compute>>["register"]["entries"],
+        monthlyNets: Map<string, number>, mayManageAdvance: (userId: string) => boolean,
+    ): Promise<{ percent: number; people: (DebtsOver & { move: AdvanceBalance | null })[] } | null> {
+        const policy = await SalaryAdvancePolicyService.view(companyId)
+        if (!policy) return null
+        const people = debtsOver(entries, monthlyNets, policy.debtsPercent)
+        if (people.length === 0) return null
+        const taking = new Set(entries.filter(e => e.lines.some(l => l.source === SALARY_ADVANCE_SOURCE)).map(e => e.userId))
+        return {
+            percent: policy.debtsPercent,
+            people: await Promise.all(people.map(async p => ({
+                ...p,
+                move: taking.has(p.userId) && mayManageAdvance(p.userId)
+                    ? installmentToMove((await SalaryAdvanceService.balance(p.userId)).advances, month)
+                    : null,
+            }))),
         }
     }
 

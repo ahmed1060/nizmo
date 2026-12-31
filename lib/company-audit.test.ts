@@ -102,9 +102,9 @@ describe("what an entry says, and to whom", () => {
         expect(seesDetails(people, on("GIVE_CASH_ADVANCE"))).toBe(false)
         expect(seesDetails(company("employees.view", "cash_advances.view"), on("GIVE_CASH_ADVANCE"))).toBe(true)
         expect(seesDetails(company("tasks.view"), on("APPLY_TASK_PENALTY", "TASK"))).toBe(false)
-        expect(seesDetails(company("clients.view"), on("UPDATE_TAX_POSITION", "VENDOR"))).toBe(false)
+        expect(seesDetails(company("clients.view_all"), on("UPDATE_TAX_POSITION", "VENDOR"))).toBe(false)
         // A client's person's password, and an employee's.
-        expect(seesDetails(company("clients.view"), on("PASSWORD_RESET", "VENDOR"))).toBe(false)
+        expect(seesDetails(company("clients.view_all"), on("PASSWORD_RESET", "VENDOR"))).toBe(false)
         expect(seesDetails(people, on("PASSWORD_RESET"))).toBe(true)
         // Rolled back, it says no more than it did.
         expect(seesDetails(people, { action: "ROLL_BACK", entityType: "USER", details: { rolledBack: "GIVE_CASH_ADVANCE", amount: "2000" } })).toBe(false)
@@ -116,8 +116,8 @@ describe("what an entry says, and to whom", () => {
     it("hides the name of what else it says where they may not open that, by its ID or as typed", () => {
         // Codex on PR 669: a record's renewal says the task it was done in.
         const renewed = { entityType: "NOTE", action: "RENEW_NOTE", details: { files: 1, taskId: id(1), clientId: id(3) } }
-        expect(says(company("records.view"), renewed)).toMatchObject({ details: { files: 1, taskTitle: "[REDACTED]", clientName: "[REDACTED]" } })
-        expect(says(company("records.view", "tasks.view"), renewed)).toMatchObject({ details: { taskTitle: "VAT return", clientName: "[REDACTED]" } })
+        expect(says(company("clients.view_all", "records.view"), renewed)).toMatchObject({ details: { files: 1, taskTitle: "[REDACTED]", clientName: "Horizon Trading" } })
+        expect(says(company("clients.view_all", "records.view", "tasks.view"), renewed)).toMatchObject({ details: { taskTitle: "VAT return" } })
         expect(says(company("tasks.view"), { details: { clientId: { old: null, new: id(3) }, assigneeIds: [id(2)] } })).toMatchObject({ details: { clientName: { old: null, new: "[REDACTED]" }, assignees: ["Laila Ahmed"] } })
         // Wherever an ID is, whatever its field is called.
         expect(says(company("employees.view"), { entityType: "USER", action: "REASSIGN_TEAM", details: { from: id(1), to: id(2) } })).toMatchObject({ details: { from: "[REDACTED]", to: "Laila Ahmed" } })
@@ -130,8 +130,8 @@ describe("what an entry says, and to whom", () => {
     it("asks for what opens every one of a kind, not some of them", () => {
         // Codex on PR 669: whoever only records client expenses sees their own alone (clientExpenseScope).
         const cost = { entityType: "CLIENT_EXPENSE", action: "CREATE_CLIENT_EXPENSE", details: { amount: "750.00", fee: "50.00" } }
-        expect(says(company("client_expenses.record"), cost)).toEqual({ hidden: true })
-        expect(says(company("client_expenses.approve"), cost)).toMatchObject({ details: { amount: "750.00" } })
+        expect(says(company("clients.view_all", "client_expenses.record"), cost)).toEqual({ hidden: true })
+        expect(says(company("clients.view_all", "client_expenses.approve"), cost)).toMatchObject({ details: { amount: "750.00" } })
         // A request's reason is for whoever decides it, as on the Requests page.
         for (const [entityType, needs] of [["PERMISSION_REQUEST", "attendance.approve_permissions"], ["MISSION_REQUEST", "attendance.approve_missions"], ["OVERTIME_APPROVAL", "attendance.approve_overtime"], ["MISSING_PUNCH_REQUEST", "attendance.correct"]] as const) {
             expect(seesItem(company("attendance.view_team"), { entityType, details: null }), entityType).toBe(false)
@@ -162,7 +162,7 @@ describe("what an entry says, and to whom", () => {
         expect(shown).toMatchObject({ details: { before: { name: "Auditor", grants: "[REDACTED]" }, after: { name: "Senior auditor", grants: "[REDACTED]" }, holders: 2, worksWithLess: "[REDACTED]" } })
         expect(JSON.stringify(shown)).not.toContain("salary.view")
         // How much of a client's tax position went with it, and a person's own number.
-        expect(says(company("clients.view"), { entityType: "VENDOR", action: "ARCHIVE_VENDOR", details: { records: 3, claims: 7, people: 2 } })).toMatchObject({ details: { records: 3, claims: "[REDACTED]", people: "[REDACTED]" } })
+        expect(says(company("clients.view_all"), { entityType: "VENDOR", action: "ARCHIVE_VENDOR", details: { records: 3, claims: 7, people: 2 } })).toMatchObject({ details: { records: 3, claims: "[REDACTED]", people: "[REDACTED]" } })
         expect(says(company("employees.view"), { entityType: "USER", action: "CREATE_USER", details: { email: "l@d.test", whatsappNumber: { old: null, new: "0100" } } })).toMatchObject({ details: { email: "l@d.test", whatsappNumber: "[REDACTED]" } })
         // The points of someone's appraisal, on a task they may open.
         expect(says(company("tasks.view"), { action: "REVIEW_TASK", details: { newStatus: "APPROVED", pointsChange: 5 } })).toMatchObject({ details: { newStatus: "APPROVED", pointsChange: "[REDACTED]" } })
@@ -195,6 +195,33 @@ describe("what an entry says, and to whom", () => {
         expect(says(ADMIN, { entityType: "COMPANY", action: "SOMETHING_NEW", details: { amount: 5 } })).toEqual({ hidden: true })
     })
 
+    it("says what's a client's only to whoever sees every client, as the log is of them all", () => {
+        // Seeing the clients they're on isn't seeing them all (client-visibility.ts, PR 661).
+        const theirOwn = company("clients.view", "records.view", "locations.view", "tax.view", "client_accounts.view", "charges.view", "client_expenses.approve", "client_fees.approve", "tasks.view", "client_portal.preview")
+        const everyOne = { ...theirOwn, grants: company("clients.view_all", "clients.view", "records.view", "locations.view", "tax.view", "client_accounts.view", "charges.view", "client_expenses.approve", "client_fees.approve", "tasks.view", "client_portal.preview").grants }
+        for (const entityType of ["VENDOR", "CLIENT", "SECTION", "NOTE", "LOCATION", "CLIENT_EXPENSE", "CLIENT_FEE", "CLIENT_STATEMENT"]) {
+            expect(seesItem(theirOwn, { entityType, details: null }), entityType).toBe(false)
+            expect(namesItem(theirOwn, { entityType, details: null }), entityType).toBe(false)
+            expect(seesItem(everyOne, { entityType, details: null }), entityType).toBe(true)
+        }
+        for (const action of ["SET_SERVICE_FEE", "COLLECT_CHARGES"]) {
+            expect(seesDetails(theirOwn, { action, entityType: "TASK", details: null }), action).toBe(false)
+            expect(seesDetails(everyOne, { action, entityType: "TASK", details: null }), action).toBe(true)
+        }
+        expect(says(theirOwn, { details: { clientId: id(3), days: 2 } })).toMatchObject({ details: { clientName: "[REDACTED]", days: 2 } })
+        // Who works on a client is on its page, beside its accountant.
+        expect(says(everyOne, { entityType: "VENDOR", action: "ADD_CLIENT_STAFF", details: { name: "Horizon Trading", people: ["Laila Ahmed"] } }, "Horizon Trading")).toMatchObject({ details: { people: ["Laila Ahmed"] } })
+    })
+
+    it("says which leave an absence became, and what was carried over, to whoever sees leave", () => {
+        const became = { entityType: "ATTENDANCE_DAY_DECISION", action: "DECIDE_ATTENDANCE_DAY", details: { subject: "ABSENCE", outcome: "LEAVE", type: "CASUAL", daysToDeduct: 1, deductionType: "BALANCE" } }
+        expect(says(company("attendance.view_team"), became)).toMatchObject({ details: { outcome: "LEAVE", type: "[REDACTED]", daysToDeduct: "[REDACTED]", deductionType: "[REDACTED]" } })
+        expect(says(company("attendance.view_team", "dayoff.view"), became)).toMatchObject({ details: { type: "CASUAL", daysToDeduct: 1 } })
+        const carried = { entityType: "USER", action: "CARRY_DAY_OFF_CREDIT", details: { oldYear: 2026, newYear: 2027, days: 4 } }
+        expect(says(company("employees.view"), carried)).toEqual({ hidden: true })
+        expect(says(company("employees.view", "dayoff.view"), carried)).toMatchObject({ details: { days: 4 } })
+    })
+
     it("says nothing of a module the company's package no longer has", () => {
         const noPayroll: Reader = { ...ADMIN, has: module => module !== "PAYROLL" }
         expect(seesItem(ADMIN, { entityType: "PAYROLL", details: null })).toBe(true)
@@ -204,7 +231,12 @@ describe("what an entry says, and to whom", () => {
 
     it("has a rule for every act the code writes on a company, but Nizmo's own", () => {
         const files = readdirSync("lib", { recursive: true, encoding: "utf8" }).filter(f => f.endsWith(".ts") && !f.endsWith(".test.ts")).map(f => readFileSync(`lib/${f}`, "utf8"))
-        const written = new Set(files.flatMap(text => [...text.matchAll(/AuditLogService\.log\(([^,;]*),\s*["']COMPANY["'],/g)].flatMap(m => [...m[1].matchAll(/["']([A-Z_]+)["']/g)].map(a => a[1]))))
+        const written = new Set(files.flatMap(text => [...text.matchAll(/AuditLogService\.log\(([^,;]*),\s*["']COMPANY["'],/g)].flatMap(m => {
+            // Named by a constant of its file, or as it is.
+            const said = /^\w+$/.test(m[1]) ? text.match(new RegExp(`const ${m[1]} = (["'][A-Z_]+["'])`))?.[1] ?? "" : m[1]
+            return [...said.matchAll(/["']([A-Z_]+)["']/g)].map(a => a[1])
+        })))
+        expect([...written]).toContain("REVIEW_REFUSED_CHECK_INS")
         expect(written.size).toBeGreaterThan(5)
         const known = [...Object.keys(COMPANY_ACTS), ...PLATFORM_ACTIONS, "ROLL_BACK"]
         expect([...written].filter(action => !known.includes(action))).toEqual([])

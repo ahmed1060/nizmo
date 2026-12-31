@@ -5,7 +5,7 @@ import { CLIENT_SESSION, clientPortalOpen } from "@/lib/client-sign-in"
 import { documentNotices } from "@/lib/portal-document"
 import type { PortalPreviewScope } from "./client-portal-preview.service"
 import { CLIENT_STATEMENT_APPROVED } from "@/lib/client-statement-notice"
-import { CLIENT_TAX_NOTICE } from "@/lib/tax-notices"
+import { CLIENT_TAX_NOTICE, CLIENT_TAX_POSITION } from "@/lib/tax-notices"
 import { noticeRow } from "@/lib/notice-row"
 import { noticeDate, noticeNumber, renderNotice, type NoticeText } from "@/lib/notice"
 import { ar } from "@/lib/translations/ar"
@@ -49,7 +49,7 @@ export async function clientNotifications(viewer: ClientNoticeViewer) {
  * Older copies share their message and the transaction's database timestamp.
  */
 export async function previewClientNotifications({ clientId, companyId }: PortalPreviewScope) {
-    const types = [CLIENT_STATEMENT_APPROVED, CLIENT_TAX_NOTICE, ...Object.values(documentNotices).map(event => event.type)]
+    const types = [CLIENT_STATEMENT_APPROVED, CLIENT_TAX_NOTICE, CLIENT_TAX_POSITION, ...Object.values(documentNotices).map(event => event.type)]
     const rows = await prisma.$queryRaw<{
         id: string; type: string; message: string; messageKey: string | null; messageParams: unknown;
         relatedId: string | null; createdAt: Date
@@ -99,9 +99,9 @@ export async function addStatementApprovalNotices(tx: Prisma.TransactionClient, 
     return addPortalNotices(tx, delivery, CLIENT_STATEMENT_APPROVED, delivery.statementId, delivery.text)
 }
 
-export async function addPortalNotices(tx: Prisma.TransactionClient, scope: { clientId: string; companyId: string }, type: string, relatedId: string | null, notice: NoticeText) {
+export async function addPortalNotices(tx: Prisma.TransactionClient, scope: { clientId: string; companyId: string }, type: string, relatedId: string | null, notice: NoticeText, only: Prisma.ClientAccountWhereInput = {}) {
     const people = await tx.clientAccount.findMany({
-        where: { clientId: scope.clientId, companyId: scope.companyId, activatedAt: { not: null } },
+        where: { ...only, clientId: scope.clientId, companyId: scope.companyId, activatedAt: { not: null } },
         select: { id: true },
     })
     if (people.length) {
@@ -109,6 +109,22 @@ export async function addPortalNotices(tx: Prisma.TransactionClient, scope: { cl
         await tx.notification.createMany({ data: people.map(({ id }) => ({ ...row, clientAccountId: id, type, relatedId })) })
     }
     return people.map(({ id }) => id)
+}
+
+/**
+ * Tells the client's people their tax position was updated
+ * (CLIENT_PORTAL_ROUND_2_PLAN.md: What is sent), in the save that updates it:
+ * whatever the company's switch for the email says, and whoever turned their
+ * own off. One line for each `day`, the company's, as the email is one a day.
+ * A later save that day that `changed` a claim puts it back on top, unread;
+ * what went to a phone isn't sent twice. The client is held by whoever calls it.
+ */
+export async function tellPositionUpdated(tx: Prisma.TransactionClient, scope: { clientId: string; companyId: string }, day: string, now: Date, changed: boolean) {
+    const sharedEventId = `tax-position:${scope.clientId}:${day}`
+    const todays = { type: CLIENT_TAX_POSITION, messageParams: { path: ["sharedEventId"], equals: sharedEventId } }
+    await addPortalNotices(tx, scope, CLIENT_TAX_POSITION, null, { key: "notice_portal_tax_position", params: { sharedEventId } }, { notifications: { none: todays } })
+    // At the one time for all of them, so staff's preview shows it once.
+    if (changed) await tx.notification.updateMany({ where: { ...todays, clientAccount: { clientId: scope.clientId } }, data: { createdAt: now, read: false } })
 }
 
 export async function removeStatementApprovalNotices(tx: Prisma.TransactionClient, statementId: string) {

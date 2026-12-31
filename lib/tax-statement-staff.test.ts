@@ -205,7 +205,6 @@ describe("Download the statement, on the client's Tax position", () => {
         totals: { original: 7700, paid: 200, remaining: 7500, open: 2, late: 1 },
         claims: [claim("1", 7200, 0, "2026-10-31"), claim("2", 500, 200, "2026-12-15")],
         total: 2, totalPages: 1,
-        accountant: { person: null, reach: "none" },
     }
     // The section's heading, up to its first part.
     const head = (html: string) => html.slice(html.indexOf(`<div class="ui-section-head">`), html.indexOf("</h2>") + 2000)

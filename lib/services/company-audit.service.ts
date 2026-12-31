@@ -14,6 +14,7 @@ import { sessionHasModule } from "@/lib/features/require"
 import { nameIn, personName, type PersonNames, type TwoLanguages } from "@/lib/names"
 import { canCompanyWide, type Actor } from "@/lib/permissions/can"
 import { AppraisalService } from "@/lib/services/appraisal.service"
+import { seesAllClients } from "@/lib/services/client-visibility"
 import { CompanyService } from "@/lib/services/company.service"
 import { mayTaxServer } from "@/lib/tax-server/access"
 import { DEFAULT_TIME_ZONE } from "@/lib/time"
@@ -235,7 +236,7 @@ export class CompanyAuditService {
         if (row.user?.companyId === actor.companyId) return { kind: "person", id: row.user.id, name: personName(row.user, locale), role: row.user.role }
         if (byClient(row)) {
             const person = isObject(row.details) && typeof row.details.person === "string" ? row.details.person : null
-            return { kind: "client", name: canCompanyWide(actor, "client_accounts.view") ? person : null }
+            return { kind: "client", name: seesAllClients(actor) && canCompanyWide(actor, "client_accounts.view") ? person : null }
         }
         return { kind: "system" }
     }

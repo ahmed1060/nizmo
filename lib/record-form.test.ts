@@ -13,7 +13,7 @@ import { renderToStaticMarkup } from "react-dom/server"
  */
 
 const sections = { failing: true }
-vi.mock("@/context/LanguageContext", () => ({ useLanguage: () => ({ locale: "en", t: (key: string) => key }) }))
+vi.mock("@/context/LanguageContext", () => ({ useLanguage: () => ({ locale: "en", t: (key: string) => key === "records_section_with_kind" ? "{section}, {kind}" : key }) }))
 vi.mock("@/context/ToastContext", () => ({ useToast: () => ({ showToast: () => {} }) }))
 vi.mock("@/context/CompanyContext", () => ({ useCompany: () => ({ selectedCompanyId: null }) }))
 // Drawn in place: the real one waits to be mounted in a browser.
@@ -26,7 +26,7 @@ vi.mock("swr", () => ({
         if (key?.startsWith("/api/records/sections?clientId=v1")) {
             return sections.failing
                 ? { data: undefined, error: new Error("Request failed"), isValidating: false, mutate: async () => {} }
-                : { data: { data: { sections: [{ id: "s1", title: "Licences", records: 1 }, { id: "s2", title: "Contracts", records: 0 }] } }, error: undefined, isValidating: false, mutate: async () => {} }
+                : { data: { data: { sections: [{ id: "s1", title: "Licences", kind: "DOCUMENTS", records: 1 }, { id: "s2", title: "Contracts", kind: "DOCUMENTS", records: 0 }, { id: "s3", title: "Notes", kind: "TEXT", records: 0 }] } }, error: undefined, isValidating: false, mutate: async () => {} }
         }
         return { data: undefined, error: undefined, isLoading: false, isValidating: false, mutate: async () => {} }
     },
@@ -37,7 +37,7 @@ const record = {
     createdAt: "2026-10-01T09:00:00Z", lastEditedAt: null, createdBy: null, lastEditedBy: null,
     createdBySuperAdmin: false, lastEditedBySuperAdmin: false,
     earlierFiles: [], renewal: null, renewalRequestId: null, clientArchived: false,
-    section: { id: "s1", title: "Licences" }, client: { id: "v1", name: "Acme" },
+    section: { id: "s1", title: "Licences", kind: "DOCUMENTS" as const }, client: { id: "v1", name: "Acme" },
 }
 
 async function editOnRecordsPage() {
@@ -59,15 +59,30 @@ describe("editing a record from the Records page", () => {
         sections.failing = false
         const html = await editOnRecordsPage()
         expect(html).not.toContain("records_sections_failed")
-        expect(html).toContain(">Contracts</option>")
+        expect(html).toContain(">Contracts, records_kind_DOCUMENTS</option>")
         expect(html).not.toMatch(/<button type="submit"[^>]*disabled=""/)
+    })
+
+    it("offers text records only to a record with no file, and asks for files only among documents (CLIENTS_PLAN.md §9.1)", async () => {
+        sections.failing = false
+        const { default: RecordForm } = await import("@/components/records/RecordForm")
+        const edit = (more: object) => renderToStaticMarkup(h(RecordForm, { open: true, onClose: () => {}, clientId: "v1", record: { ...record, ...more }, onSaved: () => {} }))
+        const document = edit({ files: [{ url: "https://x/a.pdf", name: "a.pdf", size: 1 }] })
+        expect(document).not.toContain("Notes, records_kind_TEXT")
+        expect(document).toContain("records_files_hint")
+        expect(document).not.toContain("records_text_no_passwords")
+        expect(edit({})).toContain("Notes, records_kind_TEXT")
+        const text = edit({ section: { id: "s3", title: "Notes", kind: "TEXT" } })
+        expect(text).not.toContain("records_files_hint")
+        expect(text).toContain("records_text_no_passwords")
     })
 
     it("closes, as do viewing and deleting one, when a Super Admin picks another company", () => {
         // Each holds a record of the company before, which Save or Delete would still act on.
         const LIST = readFileSync("components/records/RecordsList.tsx", "utf8")
         expect(LIST).toContain("const companyId = linkedCompanyId || selectedCompanyId")
-        expect(LIST).toContain("const scope = clientId ?? companyId")
+        // On one client's alone, the page lets go of it with the company, so the scope still changes (lib/lists-keep-their-place.test.ts).
+        expect(LIST).toContain("const scope = ofClient ?? companyId")
         expect(LIST).toContain("useAdjustOnChange([scope], () => { setViewing(null); setEditing(null); setDeleting(null) })")
     })
 

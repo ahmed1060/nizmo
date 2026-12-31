@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type ReactNode } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
 import useSWR from 'swr'
 import {
     BuildingsIcon, CheckCircleIcon, CheckIcon, ClockIcon, DeviceMobileIcon, HourglassIcon, MapPinIcon, ProhibitIcon,
@@ -9,12 +9,13 @@ import {
 import AccessDenied from '@/components/AccessDenied'
 import { FlaggedFaceDialog } from '@/components/FacePhoto'
 import {
-    Button, DataList, EmptyState, ItemTitle, ListCard, Page, PageHeader, RowMenu, Section, StatusBadge, type Column,
+    BarsByPart, Button, Card, DataList, Details, EmptyState, ItemTitle, ListCard, Page, PageHeader, RowMenu, Section, StatusBadge, type Column,
 } from '@/components/ui'
 import { useLanguage } from '@/context/LanguageContext'
 import { companyNameIn } from '@/lib/company-name'
 import { nameIn } from '@/lib/names'
 import { useToast } from '@/context/ToastContext'
+import { refusalOf } from '@/lib/api-error-text'
 import { googleMapsLink } from '@/lib/attendance/geo'
 import { fetcher, SWRError } from '@/lib/swr-fetcher'
 import type { TranslationKey } from '@/lib/translations'
@@ -29,7 +30,12 @@ import { RejectRequest, decideRequest, punchDay, punchTime } from '../requests/A
  * The Super Admin's check-in review (ATTENDANCE_PLAN.md §9.6, §13.7), on the
  * building blocks (UI_PLAN.md §5 step 5, Operations part 1).
  *
- * First, the check-ins waiting for them: those our app couldn't prove came
+ * First, a sudden rise in a company's refused check-ins that nobody has
+ * looked into yet (§13.4): how many and since when beside what's usual
+ * there, why, and whose. The red notice about it opens here, and goes for
+ * every Super Admin once one of them marks it reviewed.
+ *
+ * Next, the check-ins waiting for them: those our app couldn't prove came
  * from itself, while attestation is in testing. Each shows where it was
  * taken and how it compares to the place, to accept or reject. The
  * companies' own flagged check-ins are on the Requests page instead.
@@ -49,12 +55,17 @@ type Waiting = {
     workLocation: { name: string } | null; phone: { model: string | null; platform: string } | null
 }
 type Integrity = { companyId: string; name: string; nameAr?: string | null; checkIns: number; accepted: number; flagged: number; refused: number; refusedBy: Record<string, number>; flaggedBy: Record<string, number> }
-type Review = { queue: Waiting[]; integrity: Integrity[]; days: number }
+type Refused = { userId: string; name: string; nameAr?: string | null; phone: { model: string | null; platform: string } | null; refused: number; refusedBy: Record<string, number>; lastAt: string }
+type Rise = { companyId: string; name: string; nameAr?: string | null; since: string; refused: number; usual: number; people: number; refusedBy: Record<string, number>; byPerson: Refused[] }
+type Review = { rises?: Rise[]; queue: Waiting[]; integrity: Integrity[]; days: number }
+
+/** How many of a rise's people show before View all. */
+const RISE_PEOPLE = 5
 
 export default function CheckInReviewPage() {
     const { t, locale } = useLanguage()
     // Whose it is, in the page's language (LATER_CHANGES_PLAN.md §3.1, step 8t).
-    const personOf = (w: Waiting) => nameIn(locale, { en: w.name, ar: w.nameAr })
+    const personOf = (w: Pick<Waiting, 'name' | 'nameAr'>) => nameIn(locale, { en: w.name, ar: w.nameAr })
     const { showToast } = useToast()
     // Who is looking comes from the layout on the first paint, so a Super
     // Admin never sees "Access restricted" while the session loads.
@@ -76,12 +87,15 @@ export default function CheckInReviewPage() {
     const action = useBusyAction(arrivals.own)
     const [rejecting, setRejecting] = useState<Waiting | null>(null)
     const [faceOf, setFaceOf] = useState<Waiting | null>(null)
+    // The companies whose rise shows everyone it's of.
+    const [everyone, setEveryone] = useState<string[]>([])
 
     if (!isSuperAdmin) return <AccessDenied superAdmins />
 
     const num = (n: number) => n.toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-GB')
+    const sentence = (words: string) => words.charAt(0).toLocaleUpperCase(locale) + words.slice(1)
     const list = (parts: (string | null | undefined | false)[]) => parts.filter(Boolean).join(t('list_separator'))
-    const platform = (w: Waiting) => t(w.phone?.platform === 'IOS' ? 'audit_value_IOS' : 'audit_value_ANDROID')
+    const platform = (w: Pick<Waiting, 'phone'>) => t(w.phone?.platform === 'IOS' ? 'audit_value_IOS' : 'audit_value_ANDROID')
 
     const accept = (w: Waiting) => action.run(w.id, async () => {
         // A flagged check-in is accepted, as the Requests page accepts the companies' own.
@@ -92,10 +106,22 @@ export default function CheckInReviewPage() {
         await mutate()
     })
 
+    // Looked into: its alert goes, for every Super Admin.
+    const reviewRise = (r: Rise) => action.run(`rise:${r.companyId}`, async () => {
+        try {
+            const res = await fetch('/api/admin/check-ins/rises/review', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ companyId: r.companyId }) })
+            if (!res.ok) return showToast(await refusalOf(res, t('error_generic')), 'error')
+        } catch {
+            return showToast(t('error_generic'), 'error')
+        }
+        showToast(t('chk_rise_reviewed_toast'), 'success')
+        arrivals.saved()
+        await mutate()
+    })
+
     // Why it waits, in a sentence: the reasons' words, the first capitalised, as on the Requests page.
     const why = (w: Waiting) => {
-        const words = list(w.flagReasons.map(r => t(`att_flag_${r}` as TranslationKey)))
-        return words.charAt(0).toLocaleUpperCase(locale) + words.slice(1)
+        return sentence(list(w.flagReasons.map(r => t(`att_flag_${r}` as TranslationKey))))
     }
     // Where the phone said it was: how far and how exactly, the network it
     // was on, why the app wasn't verified (as the verifier said it, for
@@ -127,7 +153,7 @@ export default function CheckInReviewPage() {
         if (!direction && !w.workLocation) return undefined
         return <span>{direction}{direction && w.workLocation && t('list_separator')}{w.workLocation && <bdi>{w.workLocation.name}</bdi>}</span>
     }
-    const phone = (w: Waiting): ReactNode => w.phone ? (w.phone.model ? <bdi>{w.phone.model}</bdi> : platform(w)) : undefined
+    const phone = (w: Pick<Waiting, 'phone'>): ReactNode => w.phone ? (w.phone.model ? <bdi>{w.phone.model}</bdi> : platform(w)) : undefined
     const company = (name: string) => <bdi>{name}</bdi>
     // On one line in a table, where the reasons' long lines squeezed a name onto two (found in the browser).
     const oneLine = (name: ReactNode) => <span className="ui-nowrap">{name}</span>
@@ -174,6 +200,62 @@ export default function CheckInReviewPage() {
         { key: 'why', header: t('req_flagged_why'), cell: countsWhy },
     ]
 
+    // A rise nobody has looked into yet: the company, since when, how many beside what's usual, why, and whose.
+    const refusal = (reason: string) => sentence(t(`att_refusal_${reason}` as TranslationKey))
+    // One reason is its words alone; several, each with how many.
+    const whyRefused = (p: Refused) => { const all = Object.keys(p.refusedBy); return all.length === 1 ? refusal(all[0]) : reasons(p.refusedBy, 'att_refusal_') }
+    // Its time, with the day where that isn't the day it began.
+    const lastOf = (r: Rise, p: Refused) => <span className="ui-nowrap">{p.lastAt.slice(0, 10) !== r.since.slice(0, 10) && <>{punchDay(p.lastAt, locale)}{t('list_separator')}</>}{punchTime(p.lastAt, locale)}</span>
+    const refusedColumns = (r: Rise): Column<Refused>[] => [
+        { key: 'person', header: t('punch_person'), cell: p => <ItemTitle title={personOf(p)} detail={phone(p)} detailIcon={DeviceMobileIcon} /> },
+        { key: 'refused', header: t('chk_rise_attempts'), cell: p => count(p.refused) },
+        { key: 'why', header: t('req_flagged_why'), cell: whyRefused },
+        { key: 'last', header: t('chk_rise_last'), cell: p => lastOf(r, p) },
+    ]
+    const rise = (r: Rise) => {
+        const shownPeople = everyone.includes(r.companyId) ? r.byPerson : r.byPerson.slice(0, RISE_PEOPLE)
+        const name = companyNameIn(locale, r)
+        return (
+            <Fragment key={r.companyId}>
+                <Card title={company(name)} subtitle={t('chk_rise_since').replace('{time}', punchTime(r.since, locale)).replace('{date}', punchDay(r.since, locale))} tone="problem">
+                    <Details items={[
+                        { label: t('chk_rise_refused'), value: count(r.refused) },
+                        { label: t('chk_rise_usual'), value: count(r.usual) },
+                        { label: t('chk_rise_people'), value: count(r.people) },
+                    ]} />
+                    <BarsByPart label={t('req_flagged_why')} parts={Object.entries(r.refusedBy).map(([reason, n]) => ({ key: reason, name: refusal(reason), value: n, amount: num(n) }))} />
+                    <div className="ui-card-actions">
+                        <p className="ui-card-note">{t('chk_rise_note')}</p>
+                        <Button variant="primary" icon={CheckIcon} onClick={() => { void reviewRise(r) }} disabled={action.running} busy={action.is(`rise:${r.companyId}`)} aria-label={`${t('chk_rise_review')}: ${name}`}>{t('chk_rise_review')}</Button>
+                    </div>
+                </Card>
+                <DataList
+                    caption={`${t('chk_rise_by_person')}: ${name}`}
+                    columns={refusedColumns(r)}
+                    rows={shownPeople}
+                    rowKey={p => p.userId}
+                    card={p => (
+                        <ListCard
+                            title={personOf(p)}
+                            status={<StatusBadge tone="problem">{`${t('chk_rise_attempts')} ${num(p.refused)}`}</StatusBadge>}
+                            details={[
+                                { icon: WarningIcon, text: whyRefused(p) },
+                                ...(p.phone ? [{ icon: DeviceMobileIcon, text: phone(p) }] : []),
+                                { icon: ClockIcon, text: <span>{t('chk_rise_last')} {lastOf(r, p)}</span> },
+                            ]}
+                        />
+                    )}
+                    footer={shownPeople.length < r.byPerson.length && (
+                        <div className="ui-pager">
+                            <span>{t('chk_rise_shown').replace('{n}', num(shownPeople.length)).replace('{total}', num(r.byPerson.length))}</span>
+                            <Button variant="quiet" size="sm" onClick={() => setEveryone(all => [...all, r.companyId])}>{t('view_all')}</Button>
+                        </div>
+                    )}
+                />
+            </Fragment>
+        )
+    }
+
     let body: ReactNode
     if (!review) {
         body = error ? (
@@ -185,7 +267,9 @@ export default function CheckInReviewPage() {
             <div className="ui-panel" role="status"><EmptyState icon={HourglassIcon} title={t('loading')} /></div>
         )
     } else {
+        const rises = review.rises ?? []
         body = <>
+            {rises.length > 0 && <Section title={t('chk_rise')}>{rises.map(rise)}</Section>}
             <Section title={t('chk_queue')}>
                 <p className="ui-hint">{t('chk_queue_hint')}</p>
                 <DataList
@@ -218,6 +302,8 @@ export default function CheckInReviewPage() {
                     columns={countColumns}
                     rows={review.integrity}
                     rowKey={r => r.companyId}
+                    // As its card above, until it's looked into.
+                    tone={r => rises.some(x => x.companyId === r.companyId) ? 'problem' : undefined}
                     arrived={arrivals.arrived}
                     empty={<EmptyState icon={DeviceMobileIcon} title={t('chk_integrity_none')} />}
                     card={r => (

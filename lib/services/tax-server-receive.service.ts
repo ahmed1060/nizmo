@@ -10,11 +10,13 @@ import { changesOf } from "@/lib/audit-changes"
 import type { AuthenticatedTaxServer } from "@/lib/services/tax-server.service"
 import { dateOf, heldSource, replaceClaims } from "@/lib/services/tax-claim.service"
 import { sendTaxUpdateEmails, TAX_EMAILS_WITHIN_MS, taxEmailPlan, type TaxEmailPlan } from "@/lib/services/tax-update-email.service"
+import { tellPositionUpdated } from "@/lib/services/client-notifications.service"
 import { saveNotices, tellClient, type ShownNotice } from "@/lib/services/tax-notice.service"
 import { AUTOMATIC_COLUMNS, automaticOf } from "@/lib/tax-notice-settings"
 import type { NoticeKind } from "@/lib/tax-notices"
 import { TaxServerAlerts, toldInRun } from "@/lib/services/tax-server-alerts"
 import { AuditLogService } from "@/lib/services/audit-log.service"
+import { seesClient } from "@/lib/services/client-visibility"
 
 /**
  * What the office's tax server sends, saved (TAX_SERVER_BUILD_PLAN.md, Tasks
@@ -213,7 +215,8 @@ async function saveClaims(tx: Tx, server: Server, client: { id: string; name: st
     const before = await tx.taxServerClient.findUnique({ where: { companyId_taxNumberKey: { companyId: server.companyId, taxNumberKey: sent.key } }, select: { lastRunId: true } })
     if (!changed && was?.fromServer && before?.lastRunId === sent.runId && +was.asOf === +readOn) return { email: null }
 
-    const email = changed && !first ? await taxEmailPlan(tx, { ...of, name: client.name }, was?.emailedOn ?? null, today, sent.readOn) : null
+    const news = changed && !first
+    const email = news ? await taxEmailPlan(tx, { ...of, name: client.name }, was?.emailedOn ?? null, today, sent.readOn) : null
     const kept = {
         asOf: readOn, uploadedById: null, uploadedByName: null, uploadedAt: now, fromServer: true,
         // The day they were last emailed, the company's: one email a day however many times it's sent.
@@ -226,6 +229,7 @@ async function saveClaims(tx: Tx, server: Server, client: { id: string; name: st
         update: { ...kept, uploads: { increment: 1 } },
     })
     await tx.clientTaxSection.upsert({ where: section, create: { clientId: client.id, companyId: server.companyId, kind: "CLAIMS", readOn }, update: { readOn } })
+    if (news) await tellPositionUpdated(tx, { clientId: client.id, companyId: server.companyId }, today, now, changed)
     // Every day's run would be an entry for each client: only what changed is one.
     if (changed || first) {
         await AuditLogService.log("UPDATE_TAX_POSITION", "VENDOR", client.id, {
@@ -290,11 +294,11 @@ export async function matchClient(user: Actor, companyId: string, body: { taxNum
     return savingTaxNumber(() => prisma.$transaction(async tx => {
         await tx.$queryRaw`SELECT id FROM "Client" WHERE id = ${body.clientId} FOR NO KEY UPDATE`
         const was = await tx.client.findUnique({ where: { id: body.clientId } })
-        if (!was || was.companyId !== companyId) throw new Error("CLIENT_NOT_FOUND")
+        if (!was || was.companyId !== companyId || !await seesClient(user, { clientId: was.id, companyId: was.companyId }, tx)) throw new Error("CLIENT_NOT_FOUND")
         if (was.archivedAt) throw new Error("CLIENT_ARCHIVED")
         // Its own number is changed on the client, by whoever may edit it.
         if (was.taxNumberKey && was.taxNumberKey !== key) throw new Error("CLIENT_HAS_TAX_NUMBER")
-        await refuseTakenTaxNumber(tx, companyId, sent.taxNumber, was.id)
+        await refuseTakenTaxNumber(tx, user, companyId, sent.taxNumber, was.id)
         if (!was.taxNumberKey) {
             const saved = await tx.client.update({ where: { id: was.id }, data: { taxNumber: sent.taxNumber, taxNumberKey: key } })
             const superAdmin = user.role === "SUPER_ADMIN"
@@ -303,5 +307,5 @@ export async function matchClient(user: Actor, companyId: string, body: { taxNum
             })
         }
         return { client: { id: was.id, name: was.name } }
-    }), companyId, sent.taxNumber, body.clientId)
+    }), user, companyId, sent.taxNumber, body.clientId)
 }

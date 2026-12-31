@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma"
 import { Prisma } from "@prisma/client"
 import { calendarDateStr } from "@/lib/time"
 import { addDays, expectedDay, observedHolidays, scheduleIdOn, toDateString, versionOn, companyWeekOn, type ExpectedDay, type Schedule } from "@/lib/attendance/calendar"
-import { policyOn, type PolicyBody } from "@/lib/attendance/policy"
+import { paysOnlyApproved, policyOn, type PolicyBody } from "@/lib/attendance/policy"
 import { assignPunches, debounce, measureDay, priceMonth, paidMinutesOf, type DayMission, type DayStatus, type EnginePunch, type IncompleteSettled, type PricingInput } from "@/lib/attendance/engine"
 import { localToInstant } from "@/lib/attendance/punch-import"
 import { employmentSpans, suspensionSpans } from "@/lib/employment"
@@ -12,6 +12,7 @@ import { daysInMonth, toMinor } from "@/lib/payroll"
 import { SCHEDULE_INCLUDE, serializeSchedule } from "./attendance-calendar.service"
 import { AttendancePolicyService } from "./attendance-policy.service"
 import { lockMonths, lockedMonths } from "./attendance-lock"
+import { AttendancePunchRetentionService } from "./attendance-punch-retention.service"
 import { PayrollPeriodService } from "./payroll-period.service"
 import { monthKeyOf, nextMonth } from "@/lib/payroll-period"
 import { NotificationService } from "./notification.service"
@@ -361,6 +362,10 @@ async function deriveMonth(
  * was paid is owed its allowance, and a paid one cancelled owes it back.
  * The allowance is compared only for those the run paid: someone it left
  * out, or with no payslip in it, was paid none, and that is no change.
+ *
+ * Nor once the month's punches may have been deleted (§15): derived without
+ * them, everyone in it would read as absent, and as owing that back. What was
+ * recorded before stays as it is.
  */
 async function recordDiscrepancies(tx: Prisma.TransactionClient, companyId: string, month: string, tz: string, today: string, userIds?: readonly string[]): Promise<number> {
     // Whether this payroll month's payslips carried attendance, as approved —
@@ -376,6 +381,7 @@ async function recordDiscrepancies(tx: Prisma.TransactionClient, companyId: stri
     // the calendar months that holds, one after another.
     const from = run.periodStart ? toDateString(run.periodStart) : `${month}-01`
     const to = run.periodEnd ? toDateString(run.periodEnd) : monthEnd(month)
+    if (await AttendancePunchRetentionService.mayBeGone(tx, companyId, from.slice(0, 7), today)) return 0
     const range = { gte: wallClock(`${from}T00:00:00`), lte: wallClock(`${to}T00:00:00`) }
     const derived = { days: [] as DerivedDay[] }
     for (const m of [...new Set([from.slice(0, 7), to.slice(0, 7)])]) {
@@ -597,13 +603,15 @@ export class AttendanceEngineService {
      * in force and under the draft, which stands in for all of them — and
      * compared per person: days deducted, the deduction and the overtime pay.
      * Nothing is written, and no lock is taken: it reads, as the days screen
-     * does, and a locked month can be simulated like any other.
+     * does, and a locked month can be simulated like any other, until its
+     * punches may have been deleted (§15).
      */
     static async simulate(companyId: string, month: string, draft: PolicyBody) {
         if (!MONTH.test(month)) throw new Error("INVALID_MONTH")
         const company = await prisma.company.findUnique({ where: { id: companyId }, select: { timezone: true } })
         if (!company) throw new Error("COMPANY_NOT_FOUND")
         const today = calendarDateStr(new Date(), company.timezone)
+        if (await AttendancePunchRetentionService.mayBeGone(prisma, companyId, month, today) && (await lockedMonths(prisma, companyId, [month])).size > 0) throw new Error("PUNCHES_NOT_KEPT")
         const [current, proposed] = await Promise.all([
             deriveMonth(prisma, companyId, month, company.timezone, today),
             deriveMonth(prisma, companyId, month, company.timezone, today, undefined, draft),
@@ -793,9 +801,12 @@ export class AttendanceEngineService {
             omit: { inputsHash: true },
             include: { user: { select: { firstName: true, lastName: true, firstNameAr: true, lastNameAr: true, teamLeaderId: true } } },
         })
+        const approved = await approvedMinutesOf(companyId, rows)
         return rows.map(({ user, date, firstInAt, lastOutAt, deductionDays, ...r }) => ({
             ...r,
             date: toDateString(date),
+            // How much of the day's overtime a decision approved, where the policy pays only what's approved.
+            overtimeApprovedMinutes: approved.get(`${r.userId}:${toDateString(date)}`) ?? null,
             firstIn: firstInAt ? wallClockText(firstInAt) : null,
             lastOut: lastOutAt ? wallClockText(lastOutAt) : null,
             deductionDays: Number(deductionDays),
@@ -807,3 +818,27 @@ export class AttendanceEngineService {
     }
 }
 
+/**
+ * What decisions approved of these days' overtime, by person and date
+ * (ATTENDANCE_PLAN.md §13.1), so a day approved in part says so. Only on a
+ * date whose policy pays approved overtime alone: on any other, all of it is
+ * paid, whatever an older decision said.
+ */
+async function approvedMinutesOf(companyId: string, days: { userId: string; date: Date; overtimeStatus: string }[]): Promise<Map<string, number>> {
+    const approved = days.filter(d => d.overtimeStatus === "APPROVED")
+    if (approved.length === 0) return new Map()
+    const [decisions, versions] = await Promise.all([
+        prisma.overtimeApproval.findMany({
+            where: {
+                companyId, status: "APPROVED",
+                userId: { in: [...new Set(approved.map(d => d.userId))] },
+                date: { in: [...new Map(approved.map(d => [toDateString(d.date), d.date])).values()] },
+            },
+            select: { userId: true, date: true, approvedMinutes: true },
+        }),
+        AttendancePolicyService.versions(companyId),
+    ])
+    return new Map(decisions
+        .filter(d => paysOnlyApproved(versions, toDateString(d.date)))
+        .map(d => [`${d.userId}:${toDateString(d.date)}`, d.approvedMinutes]))
+}

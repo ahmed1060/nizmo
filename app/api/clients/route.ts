@@ -5,21 +5,40 @@ import { createClientSchema, updateClientSchema } from "@/lib/validations/client
 import { ClientService } from "@/lib/services/client.service"
 import { KNOWN_REFUSALS } from "@/lib/api-errors"
 import { can } from "@/lib/permissions/can"
+import { contractEnded } from "@/lib/client-accountant"
 import { sessionHasModule } from "@/lib/features/require"
 import { clientPortalPreviewAvailable } from "@/lib/services/client-portal-preview.service"
 import { taxFiguresOld } from "@/lib/services/tax-claim.service"
+import { seenClients, seesClient } from "@/lib/services/client-visibility"
 
 // Each client's HQ (CLIENTS_PLAN.md §2.2), for its details and its form.
 // Its name and pin: a client's form has no radius, which is the location's own form's (LATER_CHANGES_PLAN.md §7.22).
 const HQ = { where: { isHq: true }, select: { id: true, name: true, latitude: true, longitude: true } } as const
 
-/** Which client has the tax number already, for the form to name in the page's language. */
-const taxNumberTaken = (error: { client: { name: string; nameAr: string | null } }) =>
+/**
+ * Who's on each client, for the list's column (CLIENTS_PLAN.md §9.2): its
+ * responsible accountant and the others, in the order they were added. One
+ * whose contract has ended answers for no client, as its page says.
+ */
+async function teamsOf(ids: string[]) {
+    const person = { select: { id: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true, status: true } } as const
+    const rows = await prisma.client.findMany({
+        where: { id: { in: ids } },
+        select: { id: true, responsibleAccountant: person, staff: { select: { user: person }, orderBy: [{ createdAt: 'asc' }, { userId: 'asc' }] } },
+    })
+    const working = (people: ((typeof rows)[number]['responsibleAccountant'])[]) => people.flatMap(one => one && !contractEnded(one.status)
+        ? [{ id: one.id, firstName: one.firstName, lastName: one.lastName, firstNameAr: one.firstNameAr, lastNameAr: one.lastNameAr }] : [])
+    return new Map(rows.map(row => [row.id, { accountant: working([row.responsibleAccountant])[0] ?? null, staff: working(row.staff.map(one => one.user)) }]))
+}
+
+/** Which client has the tax number already, for the form to name in the page's language; null for one they don't see. */
+const taxNumberTaken = (error: { client: { name: string; nameAr: string | null } | null }) =>
     ApiResponse.refused(409, KNOWN_REFUSALS.CLIENT_TAX_NUMBER_TAKEN.message, "CLIENT_TAX_NUMBER_TAKEN", { client: error.client })
 
 // Read with clients.view — a Team Leader holds it (they pick a client when
 // creating a task) but none of adding, editing or deleting one; writes are
-// checked per-method below.
+// checked per-method below. Which clients: those they see
+// (client-visibility.ts); any other is as if it weren't there.
 export const GET = withStandardHandler(async (req, session) => {
     const userRole = session.user.role
     const userCompanyId = (session.user as any).companyId
@@ -35,6 +54,7 @@ export const GET = withStandardHandler(async (req, session) => {
         const client = await prisma.client.findUnique({ where: { id: clientId }, include: { locations: HQ } })
         if (!client) return ApiResponse.notFound("Client not found")
         if (!can(session.user, "clients.view", { companyId: client.companyId })) return ApiResponse.forbidden()
+        if (!await seesClient(session.user, { clientId: client.id, companyId: client.companyId })) return ApiResponse.notFound("Client not found")
         const previewAvailable = await clientPortalPreviewAvailable(session.user, client.id)
         return ApiResponse.success(previewAvailable ? { ...client, previewAvailable } : client)
     }
@@ -72,6 +92,7 @@ export const GET = withStandardHandler(async (req, session) => {
     const seesTaxDays = can(session.user, "tax.view") && sessionHasModule(session, "TAX_POSITION")
     const clients = await prisma.client.findMany({
         where: {
+            AND: [seenClients(session.user)],
             ...(companyId ? { companyId } : {}),
             ...(archived === 'all' ? {} : { archivedAt: archived === '1' ? { not: null } : null }),
         },
@@ -83,11 +104,6 @@ export const GET = withStandardHandler(async (req, session) => {
             _count: { select: { tasks: true, obligations: true, expenses: true, issuedStatements: true, taxClaims: true, accounts: true } },
             recordSections: { where: { records: { some: {} } }, select: { id: true }, take: 1 },
             taxPosition: { select: { clientId: true, asOf: true } },
-            // createdBy is null for a Super-Admin-created client (the FK
-            // only targets User) — the frontend shows a generic "Super
-            // Admin" label in that case rather than nothing.
-            // Each name in Arabic too, shown in the page's language (PR 407).
-            createdBy: { select: { firstName: true, lastName: true, firstNameAr: true, lastNameAr: true } },
             locations: HQ,
             // Company name is only needed to label rows in the Super
             // Admin's aggregate ("all companies") view — a non-Super-Admin
@@ -99,8 +115,12 @@ export const GET = withStandardHandler(async (req, session) => {
     // Counted to today where each client's own company is, and only where it's asked for.
     const old = seesTaxDays ? await taxFiguresOld(clients) : new Map<string, number>()
 
+    // Who's on each, for the Clients page's own list: a picker names none.
+    const teams = searchParams.get('team') === '1' ? await teamsOf(clients.map(client => client.id)) : null
+
     return ApiResponse.success(clients.map(({ _count, recordSections, taxPosition, ...client }) => ({
         ...client,
+        ...(teams ? teams.get(client.id) ?? { accountant: null, staff: [] } : {}),
         // Held by its tasks, obligations or records: it stays in the archive.
         inUse: _count.tasks > 0 || _count.obligations > 0 || _count.expenses > 0 || _count.issuedStatements > 0 || recordSections.length > 0,
         // A file uploaded for it, with claims open or none.

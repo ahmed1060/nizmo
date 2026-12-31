@@ -3,6 +3,7 @@ import { readFileSync, readdirSync } from "node:fs"
 import { Client } from "pg"
 import { withGrants } from "@/lib/permissions/test-actors"
 import { encodeGrants } from "@/lib/permissions/grants"
+import { EVERYONE_ON_CLIENTS } from "@/lib/permissions/on-clients.harness"
 
 /**
  * A location's check radius, only in its own form (LATER_CHANGES_PLAN.md
@@ -70,6 +71,7 @@ describe.skipIf(!ADMIN_URL)("a location's check radius, in Postgres", () => {
         }
         await db.query(PLACES)
         await db.query(`INSERT INTO "SuperAdmin"(id, email, password, "firstName", "lastName", username, "isProtected", "updatedAt") VALUES ('sa1', 'sa@x', 'p', 'Sam', 'Admin', 'sa1', true, now())`)
+        await db.query(EVERYONE_ON_CLIENTS)
         process.env.POSTGRES_PRISMA_URL = url.toString()
         Locations = (await import("@/lib/services/location.service")).LocationService
         Clients = (await import("@/lib/services/client.service")).ClientService

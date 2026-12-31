@@ -130,6 +130,8 @@ export default function PermissionMatrix({ grants, onChange, disabled: allDisabl
                                             : t(limit.held ? 'roles_home_closed_company' : 'roles_home_closed')
                                                 .replace('{scopes}', new Intl.ListFormat(locale === 'ar' ? 'ar' : 'en', { type: 'conjunction' }).format(limit.closed.map(s => t(scopeLabelKey(s)))))
                                                 .replace('{name}', label(limit.needs))] : []),
+                                        // Which clients: their own, or every one of the company's (CLIENTS_PLAN.md §9.2).
+                                        ...(p === 'clients.view' ? [t('roles_clients_view_hint')] : p === 'clients.view_all' ? [t('roles_clients_view_all_hint')] : []),
                                         ...(p === 'dashboard.top_performers' && limit ? [t('roles_home_top_everyone')] : []),
                                         ...(addedBy?.length ? [t(addedBy.length === 1 ? 'roles_added_because_one' : 'roles_added_because_many').replace('{names}', names(addedBy))] : []),
                                         ...(neededOnly?.length ? [t('roles_needed_by').replace('{name}', names(neededOnly))] : []),

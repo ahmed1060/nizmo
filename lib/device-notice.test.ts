@@ -108,12 +108,22 @@ describe("what a lock screen says", () => {
         }
     })
 
+    it("tells a client their tax position was updated, and no figure of it", () => {
+        expect(deviceText(["notice_portal_tax_position"], tEn, "en", { sharedEventId: "tax-position:k1:2026-12-31" })).toBe("The tax position was updated.")
+        expect(deviceText(["notice_portal_tax_position"], tAr, "ar")).toBe("تم تحديث الموقف الضريبي.")
+        expect(deviceRule("notice_portal_tax_position")?.kind).toBe("CLIENT")
+    })
+
     it("tells a tax server gone silent from a fingerprint terminal, to the company's own and to a Super Admin", () => {
         for (const key of ["notice_tax_server_silent", "notice_tax_server_in_company"]) {
             expect(deviceText([key], tEn, "en"), key).toBe("Nothing is arriving from the office's tax server.")
         }
         expect(deviceText(["notice_tax_password_in_company"], tEn, "en")).toBe("The tax portal refused a client's password.")
         expect(deviceText(["notice_att_in_company"], tEn, "en")).toBe("Attendance scans from a terminal aren't arriving.")
+    })
+
+    it("tells a Super Admin refused check-ins have risen, and names neither the company nor how many", () => {
+        expect(deviceText(["notice_att_refusals_rose"], tEn, "en", { company: "Delta", count: 24, usual: 2 })).toBe("Refused check-ins have suddenly risen at a company.")
     })
 
     it("says nothing for what a device doesn't get", () => {

@@ -187,10 +187,10 @@ describe("what the company's settings and its other items keep to themselves", (
 
     it("names a renewal's task only to whoever may open tasks", async () => {
         db.auditLog.findMany.mockResolvedValue([row({ action: "RENEW_NOTE", entityType: "NOTE", entityId: id(8), details: { files: 1, taskId: id(3) } })])
-        const { list } = await ask("", { session: holding("records.view") })
+        const { list } = await ask("", { session: holding("clients.view_all", "records.view") })
         expect(list.data[0].details).toEqual({ files: 1, taskTitle: "[REDACTED]" })
         expect(JSON.stringify(list)).not.toContain("VAT")
-        expect((await ask("", { session: holding("records.view", "tasks.view") })).list.data[0].details).toEqual({ files: 1, taskTitle: "VAT return" })
+        expect((await ask("", { session: holding("clients.view_all", "records.view", "tasks.view") })).list.data[0].details).toEqual({ files: 1, taskTitle: "VAT return" })
     })
 })
 

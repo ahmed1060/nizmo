@@ -2,6 +2,7 @@ import { withStandardHandler } from "@/lib/api-utils"
 import { ApiResponse } from "@/lib/api-response"
 import { PayrollRunService } from "@/lib/services/payroll-run.service"
 import { resolvePayrollScope, payrollScopeRefusal } from "@/lib/payroll-scope"
+import { can } from "@/lib/permissions/can"
 
 /**
  * The register for one company's month.
@@ -19,7 +20,10 @@ export const GET = withStandardHandler(async (req, session, _json, { params }) =
     )
     if (!scope.ok) return payrollScopeRefusal(scope)
 
-    const view = await PayrollRunService.view(scope.companyId, scope.year, scope.month)
+    // Whose installments the warning of debts over the limit offers to move: never one's own, nor the
+    // Super Admin, as the service refuses them (SalaryAdvanceManageService).
+    const mayManageAdvance = (userId: string) => session.user.role !== "SUPER_ADMIN" && session.user.id !== userId && can(session.user, "salary_advances.manage", { companyId: scope.companyId, userId })
+    const view = await PayrollRunService.view(scope.companyId, scope.year, scope.month, mayManageAdvance)
     return ApiResponse.success(view)
 })
 
