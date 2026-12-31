@@ -46,6 +46,16 @@ export function mayScopeBranding(role: string | null | undefined): boolean {
 }
 
 /**
+ * Whether the browser's tab, and the site once installed, stay Nizmo's: for a
+ * Super Admin, with a company in view or a role of one previewed too. A
+ * preview's session has that role and its company (ROLES_PLAN.md §6.6), and
+ * what's installed would keep them after it ends (THIRD_CHANGES_PLAN.md §1.3).
+ */
+export function keepsNizmoName(user: { role?: string | null; preview?: unknown } | null | undefined): boolean {
+    return user?.role === "SUPER_ADMIN" || !!user?.preview
+}
+
+/**
  * The company whose branding a request should render with, or null for "use the
  * session" — which covers a Super Admin on All Companies (rule 2: do not
  * customise a screen that is showing everybody) and every non-Super-Admin

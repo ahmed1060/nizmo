@@ -358,13 +358,13 @@ These are built once, in the building-blocks PR, and every page uses them
   - the browser's tab has the same mark as its icon, and is named the page,
     then the company: "Tasks — Nile Works" (`THIRD_CHANGES_PLAN.md` §1.3).
     The client's area's has the office's. The Super Admin's stays Nizmo's
-    with a company in view too, and so do the sign-in page, the privacy
-    policy and the terms;
+    with a company in view or a role previewed too, and so do the sign-in
+    page, the privacy policy and the terms;
   - installed from the browser, the site has the company's name and the same
     mark, as a square icon with room round it: the logo whole on its light
     plate, or the letter on the brand colour (`THIRD_CHANGES_PLAN.md` §1.4).
-    The Super Admin's is Nizmo's, and the pages before sign-in offer nothing
-    to install;
+    The Super Admin's is Nizmo's, previewing a role too, and the pages
+    before sign-in offer nothing to install;
   - groups as in `UI_PLAN.md` §2.1, each with a `--text-sm` group name in
     `--muted`;
   - a group is hidden when the person can't see anything in it;

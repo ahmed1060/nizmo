@@ -88,14 +88,15 @@ describe("the tab the dashboard sends", () => {
     })
 
     it("stays Nizmo's for the Super Admin, and with nobody signed in", async () => {
-        for (const user of [null, { id: "s1", role: "SUPER_ADMIN", companyId: null }]) {
+        // Previewing a role, the session has that role and its company (ROLES_PLAN.md §6.6).
+        for (const user of [null, { id: "s1", role: "SUPER_ADMIN", companyId: null }, { ...ADMIN, id: "s1", preview: { roleId: "r1", companyId: "co-1" } }]) {
             state.user = user
             expect(await tab()).toEqual({})
         }
     })
 
     it("names each page with the company the side bar shows, and Nizmo for the Super Admin", () => {
-        expect(readFileSync("components/DashboardShell.tsx", "utf8")).toContain("<PageTitle company={user?.role === 'SUPER_ADMIN' ? null : displayName} />")
+        expect(readFileSync("components/DashboardShell.tsx", "utf8")).toContain("<PageTitle company={keepsNizmoName(user) ? null : displayName} />")
     })
 })
 
@@ -123,8 +124,10 @@ describe("the tab of the client's area", () => {
         state.preview = { previewId: "p1", companyId: "co-1", clientId: "cl-1", clientName: "Nile Trading", clientNameAr: null, previewUntil: 1 }
         state.user = ADMIN
         expect(await tab()).toMatchObject({ title: "Nile Works" })
-        state.user = { id: "s1", role: "SUPER_ADMIN" }
-        expect(await tab()).toEqual({})
+        for (const user of [{ id: "s1", role: "SUPER_ADMIN" }, { ...ADMIN, id: "s1", preview: { roleId: "r1", companyId: "co-1" } }]) {
+            state.user = user
+            expect(await tab()).toEqual({})
+        }
     })
 })
 

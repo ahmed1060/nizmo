@@ -13,7 +13,7 @@ import DashboardShell from "@/components/DashboardShell"
 import { ViewerProvider } from "@/lib/useCan"
 import { pageSystemSettings } from "@/lib/services/system-settings.service"
 import { CompanyService } from "@/lib/services/company.service"
-import { SCOPED_COMPANY_COOKIE, scopedCompanyId } from "@/lib/company-scope"
+import { SCOPED_COMPANY_COOKIE, keepsNizmoName, scopedCompanyId } from "@/lib/company-scope"
 import { CompanyBrandingProvider } from "@/context/CompanyBrandingContext"
 import { visibleSettingsTabs } from "@/lib/company-settings-access"
 import { cookies } from "next/headers"
@@ -32,10 +32,10 @@ export const dynamic = 'force-dynamic'
 // Read once for the page and its tab.
 const settingsExposure = cache((companyId: string) => CompanyService.settingsExposure(companyId))
 
-/** The tab of a company's people: its name and icon. The Super Admin's stays Nizmo's, with a company in view too. */
+/** The tab of a company's people: its name and icon. The Super Admin's stays Nizmo's, with a company in view or a role previewed too. */
 export async function generateMetadata(): Promise<Metadata> {
     const user = (await pageSession())?.user
-    if (!user?.companyId || user.role === 'SUPER_ADMIN') return {}
+    if (!user?.companyId || keepsNizmoName(user)) return {}
     const exposure = await settingsExposure(user.companyId)
     return companyTab({ name: user.companyName ?? '', nameAr: user.companyNameAr, logoUrl: user.logoUrl ?? null }, ownColour(user, exposure?.brandColour))
 }

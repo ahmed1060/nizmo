@@ -66,8 +66,13 @@ describe("the manifest", () => {
     })
 
     it("is Nizmo's for the Super Admin, and nothing with nobody signed in", async () => {
-        state.user = { id: "s1", role: "SUPER_ADMIN", companyId: null }
-        expect((await manifest()).body.name).toBe("Nizmo")
+        // Previewing a role, the session has that role and its company, and what's installed would keep them (review on PR 650).
+        for (const user of [{ id: "s1", role: "SUPER_ADMIN", companyId: null }, { id: "s1", role: "ADMIN", companyId: "co-1", preview: { roleId: "r1", companyId: "co-1" } }]) {
+            state.user = user
+            const { body } = await manifest()
+            expect(body.name).toBe("Nizmo")
+            expect(body.icons[0].src).toBe("/icons/nizmo-192.png")
+        }
         // One whose session the server ended has nobody in it.
         for (const user of [null, { role: "ADMIN", companyId: "co-1" }]) {
             state.user = user

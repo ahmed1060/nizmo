@@ -8,6 +8,7 @@ import { prisma } from "@/lib/prisma"
 import { PortalTopBar } from "@/components/portal/PortalTopBar"
 import { PortalTitle } from "@/components/portal/PortalTitle"
 import { ManifestLink } from "@/components/ManifestLink"
+import { keepsNizmoName } from "@/lib/company-scope"
 import { companyTab } from "@/lib/company-tab"
 import { brandStyleSheet } from "@/lib/brand-colour"
 import { portalCompanyFrame, portalFrame } from "@/lib/client-portal-frame"
@@ -23,7 +24,7 @@ const readArea = cache(async () => {
     const preview = portalViewer?.previewId ? portalViewer : null
     const frame = preview ? await portalCompanyFrame(preview.companyId) : await portalFrame(viewer)
     // The Super Admin's own tab stays Nizmo's, in a preview too.
-    return { viewer, portalViewer, preview, frame, tab: viewer?.role === 'SUPER_ADMIN' ? null : frame?.company ?? null }
+    return { viewer, portalViewer, preview, frame, tab: keepsNizmoName(viewer) ? null : frame?.company ?? null }
 })
 
 /** The tab of a client's people: the name and icon of the office they deal with. */
