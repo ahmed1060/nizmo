@@ -132,6 +132,20 @@ export function canTakeBack(balance: number, amount: number, owedBefore = 0): bo
     return kept <= 0 || balance >= kept
 }
 
+/**
+ * What the company owed someone as they were given custody, from what its
+ * audit entry kept under the hold on their balance: their running balance
+ * before it, where that was below zero. An entry from before that was kept
+ * has only all they held after it, for tasks and clients too, which never
+ * says more was owed than was.
+ */
+export function owedAsGiven(details: Record<string, unknown>): number {
+    const { runningBefore, balance, amount } = details
+    const before = typeof runningBefore === "number" ? runningBefore
+        : typeof balance === "number" && typeof amount === "number" ? cents(balance - amount) : 0
+    return Math.max(0, -before)
+}
+
 /** A settlement can reduce a negative running balance as far as zero. */
 export function settlementBalanceAfter(balance: number, amount: number): number | null {
     return balance < 0 && amount > 0 && amount <= -balance ? cents(balance + amount) : null

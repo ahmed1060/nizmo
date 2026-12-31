@@ -13,9 +13,8 @@ const at = new Date("2026-12-20T10:00:00.000Z"), later = new Date("2026-12-21T10
 const state = { logs: [] as Row[], rows: {} as Record<string, Row[]>, written: [] as Row[], logged: [] as Row[], told: [] as Row[], locks: [] as string[] }
 
 const matches = (row: Row, where: Row = {}): boolean => Object.entries(where).every(([key, want]) =>
-    key === "OR" ? want.some((one: Row) => matches(row, one))
-    : want instanceof Date ? row[key]?.getTime() === want.getTime()
-    : want && typeof want === "object" ? ("in" in want ? want.in.includes(row[key]) : "lt" in want ? row[key] < want.lt : "lte" in want ? !!row[key] && row[key] <= want.lte : true)
+    want instanceof Date ? row[key]?.getTime() === want.getTime()
+    : want && typeof want === "object" ? ("in" in want ? want.in.includes(row[key]) : true)
     : (row[key] ?? null) === want)
 const rowsOf = (name: string, where?: Row) => (state.rows[name] ?? []).filter(row => matches(row, where))
 const table = (name: string) => ({
@@ -211,7 +210,7 @@ describe("an expense paid back", () => {
 
 describe("custody", () => {
     const entry = (id: string, kind: string, amount: number, more: Row = {}) => ({
-        id, companyId: "c1", userId: "e1", kind, amount: money(amount), date: new Date("2026-12-18"), createdAt: at, note: null, forTaskId: null, forClientId: null,
+        id, companyId: "c1", userId: "e1", kind, amount: money(amount), date: new Date("2026-12-18"), note: null, forTaskId: null, forClientId: null,
         recordedById: "a1", fundingSource: null, fundingReversedAt: null, company, user: person("e1"), ...more,
     })
     const correction = { companyId: "c1", kind: "CORRECTION", date: day, note: "By mistake", recordedById: "sa1", recordedByName: "Super Admin" }
@@ -258,51 +257,47 @@ describe("custody", () => {
     })
 
     describe("given to someone the company owes", () => {
-        const minute = (n: number) => ({ createdAt: new Date(at.getTime() + n * 60_000) })
-        const owed = entry("n0", "TRANSFERRED", -3545, minute(0))
+        const gave = (amount: number, details: Row, id = "n1") => log("l1", "GIVE_CASH_ADVANCE", "e1", { entryId: id, amount, ...details })
+        const debt = (amount: number) => entry("n0", "TRANSFERRED", -amount)
 
         it("is taken back while they're still below zero, whatever moved since", async () => {
-            state.rows = { cashAdvanceEntry: [owed, entry("n1", "GIVEN", 882, minute(1))] }
-            state.logs = [given()]
+            state.rows = { cashAdvanceEntry: [debt(3545), entry("n1", "GIVEN", 882)] }
+            state.logs = [gave(882, { runningBefore: -3545, balance: -2663 })]
             expect(await standing("l1")).toEqual({ state: "open" })
             expect(await rollBack("l1")).toBeNull()
             expect(added("cashAdvanceEntry")).toEqual([{ ...correction, userId: "e1", fundingSource: null, amount: -882 }])
             expect(state.logged[0]).toMatchObject({ before: { balance: "-2663.00" }, after: { balance: "-3545.00" } })
-            for (const since of [entry("n2", "SETTLED", 2663, minute(2)), entry("n2", "TRANSFERRED", -500, minute(2))]) {
+            for (const since of [entry("n2", "SETTLED", 2663), entry("n2", "TRANSFERRED", -500), entry("n2", "GIVEN", 100)]) {
                 state.written = []
-                state.rows.cashAdvanceEntry = [owed, entry("n1", "GIVEN", 882, minute(1)), since]
+                state.rows.cashAdvanceEntry = [debt(3545), entry("n1", "GIVEN", 882), since]
                 expect(await rollBack("l1")).toBeNull()
                 expect(added("cashAdvanceEntry").map(e => e.amount)).toEqual([-882])
             }
         })
 
+        it("before that was kept goes by all they held then", async () => {
+            state.rows = { cashAdvanceEntry: [debt(3545), entry("n1", "GIVEN", 882)] }
+            state.logs = [gave(882, { balance: -2663 })]
+            expect(await rollBack("l1")).toBeNull()
+            expect(added("cashAdvanceEntry").map(e => e.amount)).toEqual([-882])
+        })
+
         it("and more than they were owed is taken back only while they hold the rest", async () => {
-            state.rows = { cashAdvanceEntry: [entry("n0", "TRANSFERRED", -155, minute(0)), entry("n1", "GIVEN", 200, minute(1))] }
-            state.logs = [given()]
+            state.rows = { cashAdvanceEntry: [debt(155), entry("n1", "GIVEN", 200)] }
+            state.logs = [gave(200, { runningBefore: -155, balance: 45 })]
             expect(await rollBack("l1")).toBeNull()
             expect(added("cashAdvanceEntry").map(e => e.amount)).toEqual([-200])
             Object.assign(state, { written: [], logged: [] })
-            state.rows.cashAdvanceEntry.push(entry("n2", "SPENT", -5, minute(2)))
+            state.rows.cashAdvanceEntry.push(entry("n2", "SPENT", -5))
             await closedAs("l1", "SPENT")
         })
 
-        it("owing them only since doesn't count", async () => {
-            state.rows = { cashAdvanceEntry: [entry("n1", "GIVEN", 200, minute(1)), entry("n2", "TRANSFERRED", -300, minute(2))] }
-            state.logs = [given()]
+        it("only since, or for a correction, still needs them to hold it all", async () => {
+            state.rows = { cashAdvanceEntry: [entry("n1", "GIVEN", 200), entry("n2", "TRANSFERRED", -300)] }
+            state.logs = [gave(200, { balance: 200 })]
             await closedAs("l1", "SPENT")
-        })
-
-        it("two by mistake are taken back in either order", async () => {
-            const first = entry("n1", "GIVEN", 100, minute(1)), second = entry("n2", "GIVEN", 100, minute(2))
-            const debt = entry("n0", "TRANSFERRED", -100, minute(0))
-            // The first is taken back already: the second is what paid the debt.
-            state.rows = { cashAdvanceEntry: [debt, { ...first, fundingReversedAt: minute(3).createdAt }, second, entry("n3", "CORRECTION", -100, minute(3))] }
-            state.logs = [given("n2")]
-            expect(await rollBack("l1")).toBeNull()
-            expect(added("cashAdvanceEntry").map(e => e.amount)).toEqual([-100])
-            // Taken back before the second was given, it had paid nothing by then either.
-            Object.assign(state, { written: [], logged: [] })
-            state.rows = { cashAdvanceEntry: [entry("n0", "CORRECTION", 100, minute(0)), { ...first, fundingReversedAt: minute(1.5).createdAt }, entry("n3", "CORRECTION", -100, minute(1.5)), second, entry("n4", "RETURNED", -150, minute(3))] }
+            state.rows = { cashAdvanceEntry: [debt(100), entry("n1", "CORRECTION", 150)] }
+            state.logs = [log("l1", "CORRECT_CASH_ADVANCE", "e1", { entryId: "n1", amount: 150, balance: 50 })]
             await closedAs("l1", "SPENT")
         })
     })

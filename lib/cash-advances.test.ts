@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { CASH_ADVANCE_MAX, balanceAfter, canTakeBack, cashAdvancesInUse, dayOf, forOf, heldPartKey, partsToPick, paysFirst, recordedBalanceAfter, signedAmount, type HeldPart } from "./cash-advances"
+import { CASH_ADVANCE_MAX, balanceAfter, canTakeBack, cashAdvancesInUse, dayOf, forOf, heldPartKey, owedAsGiven, partsToPick, paysFirst, recordedBalanceAfter, signedAmount, type HeldPart } from "./cash-advances"
 
 /** Cash advances' rules as the screens and the server both take them (CLIENTS_PLAN.md §7). */
 describe("cash advances", () => {
@@ -53,6 +53,11 @@ describe("cash advances", () => {
         expect(canTakeBack(-2663, 882, 3545)).toBe(true)
         expect(canTakeBack(45, 200, 155)).toBe(true)
         expect(canTakeBack(44.99, 200, 155)).toBe(false)
+        expect(owedAsGiven({ runningBefore: -3545, balance: -2663, amount: 882 })).toBe(3545)
+        expect(owedAsGiven({ balance: -2663, amount: 882 })).toBe(3545)
+        expect(owedAsGiven({ balance: 45, amount: 200 })).toBe(155)
+        expect(owedAsGiven({ balance: 300, amount: 200 })).toBe(0)
+        expect(owedAsGiven({})).toBe(0)
     })
 
     it("are for one task or one client, or neither (§7.9)", () => {
