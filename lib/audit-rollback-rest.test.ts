@@ -23,7 +23,7 @@ const table = (name: string) => ({
     updateMany: async ({ where, data }: Row) => { state.written.push({ on: name, where, data }); return { count: rowsOf(name, where).length } },
 })
 const db: any = {
-    ...Object.fromEntries(["dayOffRequest", "salaryAdjustment", "finalSettlement", "missionRequest", "user", "salaryAdvance", "debt", "task", "salaryChange", "company", "listEntry"].map(name => [name, table(name)])),
+    ...Object.fromEntries(["dayOffRequest", "dayOffCreditSnapshot", "salaryAdjustment", "finalSettlement", "missionRequest", "user", "salaryAdvance", "debt", "task", "salaryChange", "company", "listEntry"].map(name => [name, table(name)])),
     payrollRun: { findMany: async () => state.rows.payrollRun ?? [] },
     cashAdvanceEntry: { groupBy: async () => state.rows.held ?? [] },
     auditLog: {
@@ -181,6 +181,22 @@ describe("leave from before the balance was renewed", () => {
         state.rows = { dayOffRequest: [leave()] }
         state.logs = [log("l1", "APPROVE_DAY_OFF_REQUEST", "r1"), renewed(new Date("2026-01-01T00:00:00Z"))]
         expect(await standing("l1")).toEqual({ state: "open" })
+    })
+
+    it("approved after it for a day before it goes back to that year, not to this one's balance (§7.81)", async () => {
+        state.rows = { dayOffRequest: [leave()], user: [person()], dayOffCreditSnapshot: [{ userId: "e1", year: 2026, remainingCredit: 4 }] }
+        state.logs = [log("l1", "APPROVE_DAY_OFF_REQUEST", "r1", {}, { createdAt: later }), renewed(at)]
+        expect(await rollBack("l1")).toBeNull()
+        expect(state.written.slice(1)).toEqual([{ on: "dayOffCreditSnapshot", where: { userId: "e1", year: 2026 }, data: { remainingCredit: { decrement: -1 } } }])
+    })
+
+    it("reconsidered after it goes by what that year has left, not this one's balance", async () => {
+        const five = leave({ endDate: new Date("2026-12-26T00:00:00Z"), daysDeducted: 2, user: person("e1", { dayOffCredit: 0 }) })
+        state.rows = { dayOffRequest: [five], user: [person()], dayOffCreditSnapshot: [{ userId: "e1", year: 2026, remainingCredit: 3 }] }
+        state.logs = [log("l2", "REEVALUATE_DAY_OFF_REQUEST", "r1", { oldDays: 5, newDays: 2 }, { createdAt: later }), renewed(at)]
+        expect(await standing("l2")).toEqual({ state: "open" })
+        state.rows.dayOffCreditSnapshot[0].remainingCredit = 2
+        await closedAs("l2", "NO_CREDIT")
     })
 })
 

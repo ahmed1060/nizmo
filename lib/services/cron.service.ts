@@ -9,10 +9,18 @@ export class CronService {
      * allowance.
      *
      * It writes a snapshot for every year it owes one, not just the most recent.
-     * See lib/leave-reset.ts for why — the short version is that this job gets
-     * one attempt a year, has no retry, and the snapshot table is unique on
-     * [userId, year], so a year skipped here is a year that can never be
-     * recorded at all.
+     * See lib/leave-reset.ts for why — the short version is that the snapshot
+     * table is unique on [userId, year], so a year skipped here is a year that
+     * can never be recorded at all.
+     *
+     * Leave approved before the new year for days in it came out of the only
+     * balance there was, the old year's. Those days are the new year's
+     * (LATER_CHANGES_PLAN.md §7.81): the snapshot gets them back, and the new
+     * allowance starts without them.
+     *
+     * Daily, though the year changes once: whoever has had this year's is
+     * skipped, so every other run costs a query, and somebody whose reset
+     * failed on the 1st gets it on the 2nd rather than the next January.
      */
     static async resetDayOffCredits() {
         const now = new Date()
@@ -27,6 +35,7 @@ export class CronService {
         let count = 0
         let snapshots = 0
         const refused: { userId: string; lastResetYear: number }[] = []
+        const failed: string[] = []
 
         for (const user of usersToReset) {
             const plan = planReset(user.lastDayOffResetYear, currentYear)
@@ -43,7 +52,17 @@ export class CronService {
             }
 
             try {
-                await prisma.$transaction(async (tx) => {
+                const reset = await prisma.$transaction(async (tx) => {
+                    // Read again holding them: leave approved as this runs is
+                    // in the balance read here or waits for the new one, and a
+                    // second run at the same time finds nothing left to do.
+                    const { holdCredit, takenFrom } = await import("./day-off-credit.service")
+                    await holdCredit(tx, user.id)
+                    const held = await tx.user.findUnique({ where: { id: user.id }, select: { dayOffCredit: true, baseDayOffCredit: true, lastDayOffResetYear: true } })
+                    if (held?.lastDayOffResetYear !== user.lastDayOffResetYear) return null
+                    const ahead = await takenFrom(tx, user.id, currentYear)
+                    const creditNow = held.baseDayOffCredit - ahead
+
                     // skipDuplicates, because a row that already exists must not
                     // abort the whole user. The old code let a unique-constraint
                     // collision fail the transaction, which left that account
@@ -53,18 +72,17 @@ export class CronService {
                         data: plan.years.map(({ year, reconstructed }) => ({
                             userId: user.id,
                             year,
-                            baseCredit: user.baseDayOffCredit,
-                            remainingCredit: user.dayOffCredit,
+                            baseCredit: held.baseDayOffCredit,
+                            remainingCredit: held.dayOffCredit + ahead,
                             note: reconstructed ? RECONSTRUCTED_NOTE : null,
                         })),
                         skipDuplicates: true,
                     })
-                    snapshots += written.count
 
                     await tx.user.update({
                         where: { id: user.id },
                         data: {
-                            dayOffCredit: user.baseDayOffCredit,
+                            dayOffCredit: creditNow,
                             lastDayOffResetYear: currentYear
                         }
                     })
@@ -78,15 +96,27 @@ export class CronService {
                             newYear: currentYear,
                             yearsSnapshotted: plan.years.map(y => y.year),
                             reconstructedYears: plan.years.filter(y => y.reconstructed).map(y => y.year),
-                            creditWas: user.dayOffCredit,
-                            creditNow: user.baseDayOffCredit
+                            creditWas: held.dayOffCredit,
+                            ...(ahead > 0 && { daysInNewYear: ahead }),
+                            creditNow
                         }
                     })
+                    return written.count
                 })
+                if (reset === null) continue
+                snapshots += reset
                 count++
             } catch (err) {
                 console.error(`Failed to reset user ${user.id}:`, err)
+                failed.push(user.id)
             }
+        }
+
+        // Said once everybody else has had theirs, so System health shows the
+        // job failing until the next day's run gets them too. Only logged, it
+        // read as a job that had worked.
+        if (failed.length > 0) {
+            throw new Error(`Leave reset: ${failed.length} of ${usersToReset.length} people failed and will be tried again tomorrow (${failed.join(", ")})`)
         }
 
         return { success: true, count, snapshots, refused, year: currentYear }
