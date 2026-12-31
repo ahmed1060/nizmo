@@ -122,14 +122,14 @@ describe("the Super Admin's review", () => {
     })
 
     it("marks a company's rise in refused check-ins reviewed, as whichever kind of Super Admin it is", async () => {
-        const onItsTable = prismaMock.superAdmin
+        const before = prismaMock.superAdmin.findUnique
         superAdmin()
-        prismaMock.superAdmin = { findUnique: async () => ({ id: "sa" }) }
+        prismaMock.superAdmin.findUnique = async () => ({ id: "sa" })
         expect((await reviewRise({ companyId: "c2" })).status).toBe(200)
-        prismaMock.superAdmin = { findUnique: async () => null }
+        prismaMock.superAdmin.findUnique = async () => null
         expect((await reviewRise({ companyId: "c2" })).status).toBe(200)
         expect((await reviewRise({})).status).toBe(400)
-        prismaMock.superAdmin = onItsTable
+        prismaMock.superAdmin.findUnique = before
         expect(reached).toEqual(["reviewed:c2:superAdminId=sa", "reviewed:c2:userId=sa"])
     })
 
