@@ -6,6 +6,7 @@ import LanguageToggleButton from '@/components/LanguageToggleButton'
 import ThemeToggleButton from '@/components/ThemeToggleButton'
 import { SignInSignature } from '@/components/PoweredBy'
 import VersionLabel from '@/components/VersionLabel'
+import { InstallLine } from './InstallLine'
 
 /**
  * The sign-in screen (DESIGN.md §5.5, Sign-in), the one screen with no app
@@ -22,8 +23,11 @@ import VersionLabel from '@/components/VersionLabel'
  * Then the "Powered by" signature, as the dashboard has it, as System
  * settings has it (decided 2026-11-08): in the corner on a computer, and at
  * the end of the page on a phone.
+ *
+ * `installLine` is the sign-in page's alone: that the site is added to a
+ * phone's screen once signed in.
  */
-export function SignInScreen({ title, subtitle, mark, localLanguage = false, children }: { title: string; subtitle?: ReactNode; mark?: ReactNode; localLanguage?: boolean; children: ReactNode }) {
+export function SignInScreen({ title, subtitle, mark, localLanguage = false, installLine = false, children }: { title: string; subtitle?: ReactNode; mark?: ReactNode; localLanguage?: boolean; installLine?: boolean; children: ReactNode }) {
     const { t } = useLanguage()
     return (
         <div className="ui-signin">
@@ -38,6 +42,7 @@ export function SignInScreen({ title, subtitle, mark, localLanguage = false, chi
                 </div>
             </main>
             <footer className="ui-signin-foot">
+                {installLine && <InstallLine />}
                 <div className="ui-signin-links">
                     <a href="/privacy">{t('privacy_policy')}</a>
                     <a href="/terms">{t('terms_of_service')}</a>

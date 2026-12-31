@@ -1,5 +1,6 @@
 import type { Metadata } from "next"
 import { firstLetter } from "@/components/ui/Avatar"
+import { appIconHref, type AppIcon } from "@/lib/app-icon"
 import { brandTokens } from "@/lib/brand-colour"
 import { readImageHeader } from "@/lib/image-header"
 
@@ -29,8 +30,8 @@ export const NIZMO_ICONS = {
 /** On a logo's own address (lib/stored-files.ts): asks for it as the tab draws it, on its plate. */
 export const TAB_ICON_QUERY = "tab-icon"
 
-/** A company's, from its name in the page's language, where the page opens its logo, and its brand colour. */
-export function companyIcons({ name, logoHref, brand }: { name: string; logoHref: string | null; brand: string }): Icons {
+/** A company's, from its name in the page's language, where the page opens its logo, its brand colour, and the icon it has on a home screen (lib/app-icon.ts). */
+export function companyIcons({ name, logoHref, brand, app }: { name: string; logoHref: string | null; brand: string; app: AppIcon | null }): Icons {
     return {
         icon: logoHref
             ? [
@@ -38,7 +39,7 @@ export function companyIcons({ name, logoHref, brand }: { name: string; logoHref
                 { url: `${logoHref}?${TAB_ICON_QUERY}`, sizes: "any", type: "image/svg+xml" },
             ]
             : [{ url: `data:image/svg+xml,${encodeURIComponent(letterIcon(name, brand))}`, sizes: "any", type: "image/svg+xml" }],
-        apple: NIZMO_ICONS.apple,
+        apple: app ? [{ url: appIconHref("apple-180", app), sizes: "180x180", type: "image/png" }] : NIZMO_ICONS.apple,
     }
 }
 
@@ -54,7 +55,7 @@ function letterIcon(name: string, brand: string): string {
 }
 
 /** --logo-plate (app/globals.css): the same in both themes. */
-const PLATE = "#f4f6fa"
+export const PLATE = "#f4f6fa"
 
 /**
  * A stored logo on its plate, whole whatever its shape, or null for what isn't

@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest"
 import { readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
-import { fileHref, portalLogoHref, storedPath, storedUrl } from "./stored-files"
+import { fileHref, logoPathOf, portalLogoHref, storedPath, storedUrl } from "./stored-files"
 
 /** Where a page opens an uploaded file (LATER_CHANGES_PLAN.md §7.77): Nizmo's own address, never the storage's. */
 
@@ -21,7 +21,11 @@ describe("where a page opens a file", () => {
 
     it("the client's area shows a logo from its own address, and nothing but a stored logo", () => {
         expect(portalLogoHref(`${STORED}c1/logos/1-a.png`)).toBe("/api/portal/logo/1-a.png")
-        for (const url of [null, undefined, "", `${STORED}c1/records/1-a.pdf`, `${STORED}c1/logos/x/1-a.png`, "https://files.test/logo.png"]) expect(portalLogoHref(url)).toBeNull()
+        for (const url of [null, undefined, "", `${STORED}c1/records/1-a.pdf`, `${STORED}c1/logos/x/1-a.png`, "https://files.test/logo.png"]) {
+            expect(portalLogoHref(url)).toBeNull()
+            expect(logoPathOf(url)).toBeNull()
+        }
+        expect(logoPathOf(`${STORED}c1/logos/1-a.png`)).toBe("c1/logos/1-a.png")
     })
 })
 
