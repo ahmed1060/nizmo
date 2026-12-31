@@ -5,8 +5,8 @@ word, with a status for each point. New plans go in it too. It was put together
 on 31 December 2026, from `main` at `4b57c297`, and the 14 files it came from
 were then deleted.
 
-It holds 1791 points: 1374 done, and 161 pieces of work still open (§2).
-Of the ones done, 70 are verified and 1304 aren't yet.
+It holds 1791 points: 1375 done, and 160 pieces of work still open (§2).
+Of the ones done, 70 are verified and 1305 aren't yet.
 
 ## 1. How to read it
 
@@ -67,7 +67,7 @@ View raw, or in an editor.
 | `TAX_SERVER_PLAN.md` | 38 | 27 | 2 | 7 | 1 | 1 | 0 |
 | `TAX_SERVER_BUILD_PLAN.md` | 31 | 20 | 2 | 8 | 0 | 1 | 0 |
 | `FIRST_CHANGES_PLAN.md` | 12 | 10 | 0 | 0 | 1 | 1 | 0 |
-| `ATTENDANCE_PLAN.md` | 247 | 159 | 11 | 47 | 14 | 16 | 14 |
+| `ATTENDANCE_PLAN.md` | 247 | 160 | 11 | 46 | 14 | 16 | 14 |
 | `CLIENTS_PLAN.md` | 159 | 131 | 0 | 3 | 19 | 6 | 8 |
 | `CLIENT_PORTAL_PLAN.md` | 112 | 83 | 2 | 10 | 13 | 4 | 0 |
 | `CLIENT_PORTAL_ROUND_2_PLAN.md` | 70 | 60 | 3 | 3 | 1 | 3 | 0 |
@@ -77,7 +77,7 @@ View raw, or in an editor.
 | `UI_PLAN.md` | 420 | 386 | 1 | 3 | 10 | 20 | 7 |
 | `mobile/RELEASE_PLAN.md` | 52 | 4 | 5 | 41 | 0 | 2 | 0 |
 | Everything else (§5.15) | 33 | 24 | 2 | 3 | 2 | 2 | 1 |
-| **All** | 1791 | 1374 | 35 | 178 | 120 | 84 | 70 |
+| **All** | 1791 | 1375 | 35 | 177 | 120 | 84 | 70 |
 
 ## 2. What's open now
 
@@ -140,13 +140,12 @@ is listed once. The first groups are in the owner's order.
 - **Not started** · LATER_CHANGES_PLAN.md §7.35 · moved-place-recheck: Moving a task's place re-checks only locations with proof
 - **Not started** · LATER_CHANGES_PLAN.md §7.35 · company-without-app: A company without the app: browser locations wait for their reviewer. Part of the same decision; waits for the review
 
-### Decided in a plan, and found missing or partial in the code (8)
+### Decided in a plan, and found missing or partial in the code (7)
 
 - **In progress** · ATTENDANCE_PLAN.md §13.1 · partial-overtime: Approve part of a day's overtime from the screen. Minutes can be typed only when approving ahead of the day
 - **In progress** · CLIENT_PORTAL_PLAN.md §5.5: The privacy policy's line on a client's people. The invitation is there; the update email isn't, and it still says they see 'that client's tax position only', untrue since documents, statements and the Tax Authority's tab
 - **Not started** · LATER_CHANGES_PLAN.md §7.12 · payroll-page-warning: The Payroll page warns of a month over the limit on all debts. Never listed as left out: found by reading the code
 - **Not started** · ATTENDANCE_PLAN.md §13.1 · mark-leave: Mark an absent day as leave from the Exceptions screen. In the plan's table, nowhere said to be dropped
-- **Not started** · ATTENDANCE_PLAN.md §13.4 · integrity-spike: Red notice when failed check-ins suddenly rise. The Check-ins page shows the numbers, but nobody is told
 - **Not started** · ATTENDANCE_PLAN.md §15 · prune-punches: Delete old raw scans of paid months. First due in January 2028 by its own rule
 - **Not started** · CLIENT_PORTAL_ROUND_2_PLAN.md §3, What is sent · tax-position-bell: Tax position updated: a line in the client's bell. Decided (lines 257 and 265) and never built, though every plan says round 2 is done; the email exists
 - **Not started** · ROLES_PLAN.md §3.2 · audit-view: A company's own people can read its audit log. The permission exists and nothing checks it; no other plan file takes it up
@@ -419,7 +418,7 @@ CLIENTS is `CLIENTS_PLAN.md`, THIRD is `THIRD_CHANGES_PLAN.md`.
 - How far back a mission may be asked for. Line 821: a year; line 834 reasons from that. LATER_CHANGES_PLAN.md 7.4 (line 1561 on): 7 days, set in the policy (#434). 7.20 (line 2869, #448): from the first day of the payroll month. **7.20 holds**: `missionDays(from, today)` in lib/attendance/missions.ts, and policy.ts drops the saved days back. A year ahead and 90 days long still hold.
 - Permission hours. Line 507 ("in advance only, or within N hours") against LATER_CHANGES_PLAN.md 7.4 and 7.20. **The later plan holds**: `PERMISSION_WHEN` has AROUND_THE_DAY and ANY_DAY.
 - Raw scans pruned by the nightly job (lines 104, 1937) against the code: app/api/cron/prune deletes no scans. **The code holds: not built.** Nothing in the plan says so.
-- Critical notice for "an integrity spike" (line 1829) against the code: only silent terminals and face reviews are critical (tax alerts aside). **Not built.**
+- Critical notice for "an integrity spike" (line 1829) against the code: only silent terminals and face reviews were critical (tax alerts aside). **Built since, in #664.**
 - Exceptions tabs. Lines 1793 to 1799 list Mark leave, approve partially, and Requests, Unmatched and Flagged tabs. **The code holds**: six tabs, no Mark leave, overtime approved whole or rejected. Requests and flagged check-ins moved to the Requests page (lines 1298, 1529); unmatched numbers to Employee numbers.
 - "Accept as it is" (lines 606, 611). The button now reads "Present, no deduction" (#430, LATER_CHANGES_PLAN.md 7.11).
 - Grace and rounding on a schedule (line 1067). ScheduleVersion has neither; grace is in the policy.
@@ -1248,7 +1247,7 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | §13.2 | Done | Yes | Terminal and agent health, on System health and the company's tab | at the setup on 21 November the agent read Connected, seen every minute, the terminal Working, and Clock off by 8 min (lines 3560, 3572). seen on the company's tab; the System health card isn't mentioned |
 | §13.3 | Done | No | Each employee sees their own days and why pay was deducted | #15; app/(dashboard)/dashboard/attendance |
 | §13.4 | Done | No | Notices in the bell and pushes to the app, never email | #15, #25, #633, #637; Notification.priority |
-| §13.4 · integrity-spike | Not started | No | Red notice when failed check-ins suddenly rise | no such alert in lib/services; only face reviews and silent terminals are critical. the Check-ins page shows the numbers, but nobody is told |
+| §13.4 · integrity-spike | Done | No | Red notice when failed check-ins suddenly rise | #664; lib/services/attendance-refusal-alerts.ts, lib/attendance/refusal-rise.ts. for the Super Admins only: 10 or more refused in 24 hours, of 3 or more employees, and 3 times the company's usual day |
 | §13.4 · reminder-scheduler | In progress | No | The 'you haven't checked in' reminder runs every few minutes | route app/api/cron/check-in-reminder built; not in vercel.json, needs an outside scheduler. a setting outside the code; the repo doesn't say if it was made (RELEASE_PLAN step 1 unticked) |
 | §13.4 · tell-deciders | Done | No | Whoever decides requests and overtime is told they wait | #633, #637; lib/services/attendance-deciders.ts |
 | §13.5 | Done | No | Who can do this? screen for the Super Admin | app/(dashboard)/dashboard/who-can/page.tsx |
@@ -14001,7 +14000,7 @@ day itself, and, with round 10, ask for a mission (§6.10).
 
 ### ATTENDANCE_PLAN.md §13.4 Notifications — in-app and push, never email
 
-> **Status: Done** · **Verified: No** · open inside it: integrity-spike, reminder-scheduler
+> **Status: Done** · **Verified: No** · open inside it: reminder-scheduler
 
 - **In-app** through the existing `Notification` model.
 - **Push** to the check-in app — adopted in round 4. Not email; reaches the
@@ -14012,6 +14011,14 @@ day itself, and, with round 10, ask for a mission (§6.10).
   approval, a terminal offline during working hours, an integrity spike. If
   ordinary events are critical too, people learn to ignore red, and the one that
   matters is missed.
+- **An integrity spike** (decided 31 December 2026, #664) is 10 or more check-ins
+  refused in a company in 24 hours, of at least 3 employees, and at least 3 times
+  what it usually has in a day over the 30 days before. Those refused because the
+  month's payroll is approved don't count, nor do flagged ones, which wait for
+  their reviewer. It is told as they're refused, to the Super Admins only, saying
+  which company, and opens on Check-in review (§13.7), with why they were refused
+  and whose they were. It stays red until one of them marks it reviewed there;
+  only those refused after that count towards another.
 - Sent when: a day becomes `INCOMPLETE` or `ABSENT`, or with round 10
   `TO_CONFIRM` (built in #274), though not on a mission day (§6.10, built in #281); a check-in is flagged; a
   request is approved or rejected; **no check-in has arrived N minutes after the

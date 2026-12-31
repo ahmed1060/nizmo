@@ -37,6 +37,13 @@ vi.mock("@/lib/services/attendance-flag.service", () => ({
     },
 }))
 
+vi.mock("@/lib/services/attendance-refusal-alerts", () => ({
+    RefusalAlerts: {
+        open: async () => { reached.push("rises"); return [] },
+        review: async (companyId: string, by: Record<string, string>) => { reached.push(`reviewed:${companyId}:${Object.entries(by).flat().join("=")}`); return true },
+    },
+}))
+
 type Pkg = { hasCompanyManagement: boolean; hasHR: boolean; hasAttendanceMobile?: boolean } | null
 const MOBILE: Pkg = { hasCompanyManagement: false, hasHR: true, hasAttendanceMobile: true }
 const companies: Record<string, { adminSettingsEnabled: boolean; adminSettingsTabs: string[]; package: Pkg }> = {}
@@ -65,6 +72,7 @@ const superAdmin = () => signIn({ id: "sa", role: "SUPER_ADMIN", companyId: null
 const params = (id: string) => ({ params: Promise.resolve({ id }) }) as any
 const list = async (query = "") => (await import("@/app/api/attendance/flagged/route")).GET(new Request(url(`/api/attendance/flagged${query}`)))
 const decide = async (id: string, body: unknown) => (await import("@/app/api/attendance/flagged/[id]/decide/route")).POST(withBody("POST", `/api/attendance/flagged/${id}/decide`, body), params(id))
+const reviewRise = async (body: unknown) => (await import("@/app/api/admin/check-ins/rises/review/route")).POST(withBody("POST", "/api/admin/check-ins/rises/review", body), params(""))
 const review = async () => (await import("@/app/api/admin/check-ins/route")).GET(new Request(url("/api/admin/check-ins")))
 
 describe("the company's flagged check-ins", () => {
@@ -103,7 +111,7 @@ describe("the Super Admin's review", () => {
         expect((await review()).status).toBe(200)
         expect((await decide("f-platform", { accept: false })).status).toBe(200)
         expect((await decide("f-c2", { accept: true })).status).toBe(200)
-        expect(reached).toEqual(["list:PLATFORM:ALL", "integrity", "decide:f-platform:false", "decide:f-c2:true"])
+        expect(reached).toEqual(["rises", "list:PLATFORM:ALL", "integrity", "decide:f-platform:false", "decide:f-c2:true"])
     })
 
     it("decides one waiting for them even after the company's package lost attendance", async () => {
@@ -113,9 +121,22 @@ describe("the Super Admin's review", () => {
         expect(reached).toEqual(["decide:f-c2:false"])
     })
 
+    it("marks a company's rise in refused check-ins reviewed, as whichever kind of Super Admin it is", async () => {
+        const onItsTable = prismaMock.superAdmin
+        superAdmin()
+        prismaMock.superAdmin = { findUnique: async () => ({ id: "sa" }) }
+        expect((await reviewRise({ companyId: "c2" })).status).toBe(200)
+        prismaMock.superAdmin = { findUnique: async () => null }
+        expect((await reviewRise({ companyId: "c2" })).status).toBe(200)
+        expect((await reviewRise({})).status).toBe(400)
+        prismaMock.superAdmin = onItsTable
+        expect(reached).toEqual(["reviewed:c2:superAdminId=sa", "reviewed:c2:userId=sa"])
+    })
+
     it("is the Super Admin's alone", async () => {
         admin()
         expect((await review()).status).toBe(403)
+        expect((await reviewRise({ companyId: "c1" })).status).toBe(403)
         expect(reached).toEqual([])
     })
 })

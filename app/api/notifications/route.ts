@@ -3,6 +3,7 @@ import { withStandardHandler } from "@/lib/api-utils"
 import { ApiResponse } from "@/lib/api-response"
 import { NotificationService } from "@/lib/services/notification.service"
 import { TerminalAlerts } from "@/lib/services/attendance-terminal-alerts"
+import { RefusalAlerts } from "@/lib/services/attendance-refusal-alerts"
 
 /**
  * When each scope's terminals were last checked by this server instance: a
@@ -26,6 +27,8 @@ export const GET = withStandardHandler(async (req, session) => {
         const scope = session.user.role === "SUPER_ADMIN" ? "ALL" : session.user.companyId ? { companyId: session.user.companyId } : null
         if (scope && due(scope === "ALL" ? "ALL" : scope.companyId, scope === "ALL" ? 300_000 : 60_000)) {
             after(() => TerminalAlerts.check(scope).catch(e => console.error("Terminal alerts check failed", e)))
+            // A rise in refused check-ins is told as they're refused; here, only one of a company deleted since goes.
+            if (scope === "ALL") after(() => RefusalAlerts.clearOrphans().catch(e => console.error("Refused check-ins alerts check failed", e)))
         }
         const result = await NotificationService.getByUser(session.user.id)
         return ApiResponse.success(result)

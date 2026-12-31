@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-31",
+        prs: [664],
+        en: "A red alert, in the bell and on your devices, when a company's refused check-ins suddenly rise: 10 or more in 24 hours, of at least 3 employees, and 3 times what's usual there. It's for Super Admins only, and opens on Check-in review, which now shows why they were refused and whose they were. It stays until one of you marks it reviewed, which is kept in the audit log. Only check-ins refused in the app count, not flagged ones or a fingerprint terminal's. No migration, no new permission.",
+        ar: "تنبيه أحمر في الجرس وعلى أجهزتك عند ارتفاع محاولات تسجيل الحضور المرفوضة فجأة في إحدى الشركات: ١٠ محاولات أو أكثر خلال ٢٤ ساعة، من ٣ موظفين على الأقل، وبما يبلغ ٣ أضعاف المعتاد فيها. يصل إلى السوبر أدمن فقط، ويفتح صفحة مراجعة تسجيلات الحضور التي تعرض الآن أسباب الرفض ومن رُفضت محاولاتهم. ويبقى ظاهرًا حتى يضغط أحدكم «تمت المراجعة»، ويُحفظ ذلك في سجل المراجعة. ولا تُحسب إلا المحاولات المرفوضة في التطبيق، دون ما ينتظر المراجعة أو بصمات الأجهزة. بلا ترحيل ولا صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-31",
         prs: [649, 654],
         en: "Custody given to someone whose balance stays below zero can be rolled back from its entry in the audit log, as well as reversed on its cash account. Only what they were left holding has to be there still: the part that paid what the company owed them as it was recorded comes back as owed. No migration, no new permission.",
         ar: "يمكن التراجع عن عهدة أُعطيت لمن بقي رصيده أقل من الصفر من إدخالها في سجل المراجعة، وكذلك عكسها في حسابها النقدي. ولا يُشترط أن يبقى معه إلا ما زاد على المستحق له: فالجزء الذي سدّد ما كان مستحقًا له على الشركة وقت التسجيل يعود مستحقًا كما كان. بلا ترحيل ولا صلاحية جديدة.",
