@@ -210,7 +210,7 @@ Settings (Settings → Secrets and variables → Actions). Only
   The second line copies the base64 to the clipboard; paste it as the
   secret's value. Keep the `.keystore` file out of the repository.
 - **`NIZMO_ANDROID_CERT_SHA256`** (variable, optional): the fingerprint of that key. When set, a manual build stops if the secret ever holds another key. Each run's summary shows the fingerprint to copy.
-- **`IOS_RUNNER`** (variable, optional): the GitHub machine for manual iOS builds. The default is `macos-26`. If a run stays queued, set it to another label, such as `macos-15-intel`, and run again.
+- **`IOS_RUNNER`** (variable, optional): the GitHub machine for manual iOS builds. The default is `macos-15-intel`, the one pull requests use. If a run stays queued, set it to another label, such as `macos-26`, and run again.
 - **`NIZMO_CLOUD_PROJECT_NUMBER`** (variable, optional): see Attestation below.
 
 ### If the iPhone opens the offline screen
