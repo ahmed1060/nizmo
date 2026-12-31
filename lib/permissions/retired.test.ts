@@ -7,6 +7,7 @@ import { grantsFromRows, normalizeGrants, rowsHeld } from "./grant-rules"
 import { holdersOf } from "./holders"
 import { BUILT_IN_GRANTS } from "./built-in"
 import { describeValue } from "@/lib/audit-details"
+import { planPart } from "@/lib/plan-part"
 import { en } from "@/lib/translations/en"
 import { ar } from "@/lib/translations/ar"
 
@@ -118,7 +119,7 @@ describe("what recorded one", () => {
 
 describe("the roles plan", () => {
     it("marks each retired, with what it was split into", () => {
-        const plan = readFileSync("ROLES_PLAN.md", "utf8")
+        const plan = planPart("ROLES_PLAN.md")
         for (const name of NAMES) {
             const row = plan.split("\n").find(l => l.startsWith("|") && l.includes(`\`${name}\` |`))
             expect(row, name).toContain("Retired (#386)")

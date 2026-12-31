@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from "vitest"
 import { createElement as h, Fragment } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { readFileSync } from "node:fs"
+import { planPart } from "./plan-part"
 import { ar } from "./translations/ar"
 import { en } from "./translations/en"
 import { setupGuide, inlineCode, PUSH_AGENT_VERSION, type GuideLine } from "./attendance/setup-guide"
@@ -124,7 +125,7 @@ describe("the steps, by the model's protocol", () => {
         const probe = steps[1].lines.find(l => l.text === "att_guide_hik_probe")!.code!
         expect(probe).toBe("nizmo-agent.exe probe hikvision TERMINAL-ADDRESS AGENT-USER")
         // As the plan has it for part 7's third PR, which builds it (§17.4).
-        expect(readFileSync("ATTENDANCE_PLAN.md", "utf8")).toContain(`\`${probe}\``)
+        expect(planPart("ATTENDANCE_PLAN.md")).toContain(`\`${probe}\``)
         // Its comm key is ZKTeco's alone.
         for (const zk of ["att_guide_password", "att_guide_probe_key", "att_guide_auth", "att_guide_office_address"]) expect(steps.flatMap(s => keysOf(s.lines)), zk).not.toContain(zk)
     })

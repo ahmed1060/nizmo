@@ -13,6 +13,9 @@ name, logo and brand colour; nothing of Stripe's brand is copied.
 
 The names used on screen are in `UI_PLAN.md` §3.
 
+The plans named here, such as `UI_PLAN.md` or `LATER_CHANGES_PLAN.md`, are
+parts of `MIGHTY_PLAN.md`. Search it for the name and the section.
+
 ---
 
 ## 1. What Nizmo is, and what the design is for
@@ -358,8 +361,13 @@ These are built once, in the building-blocks PR, and every page uses them
   - the browser's tab has the same mark as its icon, and is named the page,
     then the company: "Tasks — Nile Works" (`THIRD_CHANGES_PLAN.md` §1.3).
     The client's area's has the office's. The Super Admin's stays Nizmo's
-    with a company in view too, and so do the sign-in page, the privacy
-    policy and the terms;
+    with a company in view or a role previewed too, and so do the sign-in
+    page, the privacy policy and the terms;
+  - installed from the browser, the site has the company's name and the same
+    mark, as a square icon with room round it: the logo whole on its light
+    plate, or the letter on the brand colour (`THIRD_CHANGES_PLAN.md` §1.4).
+    The Super Admin's is Nizmo's, previewing a role too, and the pages
+    before sign-in offer nothing to install;
   - groups as in `UI_PLAN.md` §2.1, each with a `--text-sm` group name in
     `--muted`;
   - a group is hidden when the person can't see anything in it;
@@ -4093,6 +4101,14 @@ These are built once, in the building-blocks PR, and every page uses them
     policy, the terms, and the language and theme switches, in a row that
     wraps on phones. The switches are the top bar's language switch and
     the account menu's theme switch (§5.1).
+  - On a phone or a tablet, first in that row and on a line of its own: a
+    phone icon in a 44px `--brand-tint` circle, with a line beside it that
+    the site is added to the device under the company's name once signed in
+    (`THIRD_CHANGES_PLAN.md` §1.4). After 7 seconds the line goes into the
+    icon, in 450ms. Pressing the icon brings it out, where it stays, and
+    pressing it again puts it back; nothing around it moves. With "reduce
+    motion" it goes and comes at once. Not on Forgot your password, in the
+    installed site or in the check-in app.
   - The "Powered by" signature, as the dashboard has it (§5.1): in the
     bottom corner on the end side on a computer, and on a phone at the
     end of the page, under the row of links and switches.
@@ -5476,3 +5492,4 @@ changed:
 - **2026-12-28:** Who wrote a task's notes and check-ins, paid a charged cost, passed custody on or changed a client message is named in the page's language (§5.5, `LATER_CHANGES_PLAN.md` §3.1, step 8s).
 - **2026-12-28:** The last staff screens that named people in English on an Arabic page name them in the page's language, their pick lists in its order (§5.3, `LATER_CHANGES_PLAN.md` §3.1, step 8t).
 - **2026-12-28:** The browser's tab shows the page, then the company's name, with its mark as the icon, once someone signs in (§5.1, `THIRD_CHANGES_PLAN.md` §1.3).
+- **2026-12-31:** Installed from the browser, the site has the company's name and mark (§5.1), and the sign-in page has a line on a phone that says to sign in first (§5.5, Sign-in; `THIRD_CHANGES_PLAN.md` §1.4).

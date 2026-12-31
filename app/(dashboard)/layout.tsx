@@ -6,13 +6,14 @@ import UserHeartbeat from "@/components/UserHeartbeat"
 import { accountRefusal } from "@/lib/account-refusal"
 import { EMPLOYEE_MOBILE_PATH, employeeMobileSetupPending } from "@/lib/employee-mobile"
 import { pageSession } from "@/lib/page-session"
+import { ManifestLink } from "@/components/ManifestLink"
 import { companyTab } from "@/lib/company-tab"
 import { SESSION_ENDED_PATH } from "@/lib/session-ended"
 import DashboardShell from "@/components/DashboardShell"
 import { ViewerProvider } from "@/lib/useCan"
 import { pageSystemSettings } from "@/lib/services/system-settings.service"
 import { CompanyService } from "@/lib/services/company.service"
-import { SCOPED_COMPANY_COOKIE, scopedCompanyId } from "@/lib/company-scope"
+import { SCOPED_COMPANY_COOKIE, keepsNizmoName, scopedCompanyId } from "@/lib/company-scope"
 import { CompanyBrandingProvider } from "@/context/CompanyBrandingContext"
 import { visibleSettingsTabs } from "@/lib/company-settings-access"
 import { cookies } from "next/headers"
@@ -31,10 +32,10 @@ export const dynamic = 'force-dynamic'
 // Read once for the page and its tab.
 const settingsExposure = cache((companyId: string) => CompanyService.settingsExposure(companyId))
 
-/** The tab of a company's people: its name and icon. The Super Admin's stays Nizmo's, with a company in view too. */
+/** The tab of a company's people: its name and icon. The Super Admin's stays Nizmo's, with a company in view or a role previewed too. */
 export async function generateMetadata(): Promise<Metadata> {
     const user = (await pageSession())?.user
-    if (!user?.companyId || user.role === 'SUPER_ADMIN') return {}
+    if (!user?.companyId || keepsNizmoName(user)) return {}
     const exposure = await settingsExposure(user.companyId)
     return companyTab({ name: user.companyName ?? '', nameAr: user.companyNameAr, logoUrl: user.logoUrl ?? null }, ownColour(user, exposure?.brandColour))
 }
@@ -109,6 +110,7 @@ export default async function DashboardLayout({
         {/* After the root layout's default in the page, so it wins; and before
             the shell, so the shell opens in it. */}
         {ownBrand && <style id="company-brand-colour" dangerouslySetInnerHTML={{ __html: brandStyleSheet(ownBrand) }} />}
+        <ManifestLink />
         <CompanyBrandingProvider value={scopedBranding}>
         {/* Who is looking, grants included, for every screen's useCan() on
             its first paint — before the session hook has loaded. */}

@@ -42,6 +42,12 @@ export function portalLogoHref(logoUrl: string | null | undefined): string | nul
     return folder === "logos" && name && !more.length ? PORTAL_LOGO_ROUTE + name : null
 }
 
+/** A company's logo's own path in the storage, or null for none, and for one that isn't a stored logo. */
+export function logoPathOf(logoUrl: string | null | undefined): string | null {
+    const file = storedPath((logoUrl && afterBucket(logoUrl))?.split("/"))
+    return file?.folder === "logos" ? file.path : null
+}
+
 export type StoredPath = { owner: string; folder: string; name: string; path: string }
 
 /** One part of a stored file's path, as uploads write them: a company's id, a folder, a file's name. */

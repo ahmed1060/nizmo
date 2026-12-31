@@ -24,9 +24,12 @@ export const metadata = {
   icons: NIZMO_ICONS,
   description: 'Operations platform for companies — tasks, workforce, leave, payroll and clients in one system.',
   // The name under the icon on an iPhone's home screen. Without it, iOS offers
-  // the title of whichever page it was added from. Android's is in
-  // app/manifest.ts, and the icon itself is app/apple-icon.png.
+  // the title of whichever page it was added from.
   appleWebApp: { title: 'Nizmo' },
+  // The pages before sign-in have no manifest (components/ManifestLink.tsx),
+  // and Next.js writes only this one's newer name, which an older iPhone
+  // doesn't know: added from there, Nizmo would open in Safari.
+  other: { 'apple-mobile-web-app-capable': 'yes' },
 }
 
 export default async function RootLayout({

@@ -8,6 +8,7 @@ import { BUILT_IN_GRANTS } from "./permissions/built-in"
 import { isHighRisk } from "./step-up"
 import { knownRefusal } from "./api-errors"
 import { AUDIT_ACTIONS } from "./audit-codes"
+import { planPart } from "./plan-part"
 import { CLIENT_PERSON_NAME_MAX, MAX_CLIENT_PEOPLE, accountEmail, sentPerson } from "./client-accounts"
 import { en } from "./translations/en"
 import { ar } from "./translations/ar"
@@ -78,7 +79,7 @@ describe("client_accounts.manage (§9)", () => {
     })
 
     it("is in the roles plan: each part in its table with its routes, and inviting among the high-risk ones", () => {
-        const plan = readFileSync("ROLES_PLAN.md", "utf8")
+        const plan = planPart("ROLES_PLAN.md")
         const row = (p: string) => plan.split("\n").find(line => line.startsWith("|") && line.includes(`| \`${p}\` |`))
         expect(row("client_accounts.view")).toContain("`clients.view`")
         expect(row(INVITE)).toContain("/client-accounts")

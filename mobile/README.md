@@ -114,7 +114,8 @@ is what the check-in refuses.
 ### Testing before there are developer accounts
 
 Everything that needs a Google Play or Apple developer account is in
-[RELEASE_PLAN.md](RELEASE_PLAN.md), for later. Until then:
+[MIGHTY_PLAN.md](../MIGHTY_PLAN.md), Part 14 (`mobile/RELEASE_PLAN.md`), for
+later. Until then:
 
 - `NIZMO_URL` must be a site the phone can open without logging in to
   Vercel: the production domain, or a preview with Deployment Protection
