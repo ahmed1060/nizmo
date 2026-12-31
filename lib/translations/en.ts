@@ -4753,7 +4753,7 @@ export const en = {
         cash_account_given: "Custody transfer",
         cash_account_reverse: "Reverse transfer",
         cash_account_reversed: "Reversed",
-        cash_account_reverse_hint: "This puts the amount back in the cash account and takes it from what the person holds. It can't take more than they still hold.",
+        cash_account_reverse_hint: "This puts the amount back in the cash account and takes it from what the person holds. It can't take more than they still hold, except the part that paid what the company owed them: that's owed to them again.",
         cash_account_source: "Pay from",
         cash_account_pick: "Choose a cash account",
         cash_account_personal: "My own custody",

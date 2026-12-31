@@ -14,6 +14,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
+        on: "2026-12-31",
+        prs: [649, 654],
+        en: "Custody given to someone whose balance stays below zero can be rolled back from its entry in the audit log, as well as reversed on its cash account. Only what they were left holding has to be there still: the part that paid what the company owed them as it was recorded comes back as owed. No migration, no new permission.",
+        ar: "يمكن التراجع عن عهدة أُعطيت لمن بقي رصيده أقل من الصفر من إدخالها في سجل المراجعة، وكذلك عكسها في حسابها النقدي. ولا يُشترط أن يبقى معه إلا ما زاد على المستحق له: فالجزء الذي سدّد ما كان مستحقًا له على الشركة وقت التسجيل يعود مستحقًا كما كان. بلا ترحيل ولا صلاحية جديدة.",
+    },
+    {
         on: "2026-12-28",
         prs: [648],
         en: "The dashboard's and the client area's layouts send the company's name and icon with each page (lib/company-tab.ts), and useTabTitle keeps the page's name in the tab, which a page reached by a link used to lose. A company with no logo has its first letter on its colour, and the Super Admin's tab stays Nizmo's. The icon is the logo's own address with ?tab-icon, under the same check. No migration, no new permission.",

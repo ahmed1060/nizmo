@@ -120,6 +120,18 @@ export function balanceAfter(balance: number, amount: number): number | null {
     return next < 0 ? null : next
 }
 
+/**
+ * Whether money added to a balance can be taken back from it. Only what they
+ * were left holding has to be there still: the part that went to what the
+ * company already owed them, their balance being below zero as it was added,
+ * was never theirs to hold, and taking it back only has it owed again
+ * (LATER_CHANGES_PLAN.md §7.51).
+ */
+export function canTakeBack(balance: number, amount: number, owedBefore = 0): boolean {
+    const kept = cents(amount - owedBefore)
+    return kept <= 0 || balance >= kept
+}
+
 /** A settlement can reduce a negative running balance as far as zero. */
 export function settlementBalanceAfter(balance: number, amount: number): number | null {
     return balance < 0 && amount > 0 && amount <= -balance ? cents(balance + amount) : null

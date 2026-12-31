@@ -21,7 +21,7 @@ import { changesOf } from "@/lib/audit-changes"
 import { AuditLogService } from "./audit-log.service"
 import { CashAccountService, lockCashAccount, lockCashRequest, postCashMovement } from "./cash-account.service"
 import {
-    CASH_ADVANCE_NOTE_MAX, HANDOVER_FOLDER, RECORDED_KINDS, balanceAfter, cashAdvancesInUse, dayOf, forOf, recordedBalanceAfter, signedAmount, type AdvanceFor, type RecordedKind,
+    CASH_ADVANCE_NOTE_MAX, HANDOVER_FOLDER, RECORDED_KINDS, canTakeBack, cashAdvancesInUse, dayOf, forOf, recordedBalanceAfter, signedAmount, type AdvanceFor, type RecordedKind,
 } from "@/lib/cash-advances"
 
 /**
@@ -155,6 +155,23 @@ async function partOf(db: Db, companyId: string, userId: string, part: AdvanceFo
 }
 
 /**
+ * What the company owed a person as an entry was recorded: how far below zero
+ * their running balance was before it, or nothing. Custody given before it
+ * and taken back since doesn't count, or two given by mistake could only be
+ * taken back newest first.
+ */
+export async function owedAt(db: Db, companyId: string, userId: string, recordedAt: Date): Promise<number> {
+    const sum = await db.cashAdvanceEntry.aggregate({
+        where: {
+            companyId, userId, forTaskId: null, forClientId: null, createdAt: { lt: recordedAt },
+            OR: [{ fundingReversedAt: null }, { fundingReversedAt: { lte: recordedAt } }],
+        },
+        _sum: { amount: true },
+    })
+    return Math.max(0, -cents(Number(sum._sum.amount ?? 0)))
+}
+
+/**
  * What a person holds for each task and each client (§7.9), with its task's
  * title or its client's name: those holding anything, tasks before clients.
  */
@@ -282,13 +299,19 @@ export async function holdCustody(tx: Prisma.TransactionClient, { companyId, par
  * Takes custody back from someone, by corrections: what's still held for what
  * it was for, then the rest from their running balance. False, with nothing
  * written, where they hold less: a balance below zero means the company owes
- * them (§7.42), which taking back must not invent. Under the hold on it.
+ * them (§7.42), which taking back must not invent. What it owed them already
+ * as this was recorded, at `recordedAt`, isn't invented: that comes back.
+ * Under the hold on it.
  */
-export async function takeBack(tx: Prisma.TransactionClient, correction: Omit<Prisma.CashAdvanceEntryUncheckedCreateInput, "amount" | "forTaskId" | "forClientId">, part: AdvanceFor, amount: number): Promise<boolean> {
+export async function takeBack(tx: Prisma.TransactionClient, correction: Omit<Prisma.CashAdvanceEntryUncheckedCreateInput, "amount" | "forTaskId" | "forClientId">, part: AdvanceFor, amount: number, recordedAt: Date): Promise<boolean> {
     const { companyId, userId } = correction
     const held = part.taskId || part.clientId ? Math.max(0, await partOf(tx, companyId, userId, part)) : 0
     const earmarked = Math.min(amount, held), running = cents(amount - earmarked)
-    if (running > 0 && balanceAfter(await partOf(tx, companyId, userId, RUNNING), -running) === null) return false
+    if (running > 0) {
+        const balance = await partOf(tx, companyId, userId, RUNNING)
+        const owed = part.taskId || part.clientId ? 0 : await owedAt(tx, companyId, userId, recordedAt)
+        if (!canTakeBack(balance, running, owed)) return false
+    }
     if (earmarked > 0) await tx.cashAdvanceEntry.create({ data: { ...correction, amount: -earmarked, forTaskId: part.taskId, forClientId: part.clientId } })
     if (running > 0) await tx.cashAdvanceEntry.create({ data: { ...correction, amount: -running } })
     return true
@@ -880,7 +903,7 @@ export class CashAdvanceService {
             const date = new Date(`${await todayIn(companyId, tx)}T00:00:00Z`)
             const correction = { companyId, userId: credit.userId, kind: "CORRECTION" as const, date, note: title,
                 recordedById: user.id, recordedByName: user.name, fundingSource: account.name, transferTitle: title }
-            if (!await takeBack(tx, correction, part, amount)) throw new Error("CASH_ACCOUNT_REVERSAL_SPENT")
+            if (!await takeBack(tx, correction, part, amount, credit.createdAt)) throw new Error("CASH_ACCOUNT_REVERSAL_SPENT")
             await tx.cashAdvanceEntry.update({ where: { id: credit.id }, data: { fundingReversedAt: new Date() } })
             const changed = await postCashMovement(tx, account, user, { kind: "REVERSAL", title, amount, reversesId: initial.id,
                 recipientId: initial.recipientId, recipientName: initial.recipientName })

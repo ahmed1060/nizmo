@@ -4732,7 +4732,9 @@ role may hold custody are given it.
   account and takes it from what the person holds, for a task or client
   first, then running custody. It's refused if they no longer hold all of it:
   a balance below zero means the company owes them (§7.42), which a reversal
-  must not invent.
+  must not invent. What the company owed them already as they were given it is
+  the exception: that part paid the debt and was never held, so taking it back
+  only has it owed again. Rolling custody back (§7.66) follows the same rule.
 - **Kept from before:** the check that a giver may give custody to that
   person, §7.42's rules for custody below zero and settling it, and §7.42's
   switch for custody for a task or a client.
@@ -5403,7 +5405,7 @@ task cost's payment is its own record and goes with it.
 | An expense paid in cash or from custody, by someone or by itself | Approved and due again, with what custody paid put back on its balance | It was paid again, or it was from custody and they've left or custody is turned off |
 | A task's cost paid in cash or from custody | Due again, its share and its task unpaid, custody put back | The same, or the task was rated since, whose rating goes first |
 | Either added to a payslip | Off the payslip, and due again | The month's payroll is approved |
-| Custody given | Taken off them, and back to the cash account or the custody it came from | They no longer hold that much, it was reversed, or either has left |
+| Custody given | Taken off them, and back to the cash account or the custody it came from | They no longer hold that much, but for what the company owed them already as it was given (§7.51), it was reversed, or either has left |
 | Custody returned | Back on theirs: for the task or the client it was for while that's open, else their running balance | They've left |
 | A custody balance corrected | Corrected the other way | They no longer hold that much, or they've left |
 | Negative custody settled | Below zero again | They've left |
@@ -5416,7 +5418,8 @@ task cost's payment is its own record and goes with it.
   paid only while it's paid. Where a company pays by itself, a payment rolled
   back isn't made again by itself: it's paid from Employee costs.
 - **Never below zero:** custody is taken back only as far as they still hold
-  it, first from what it was given for. A cash account may go below zero, as
+  it, first from what it was given for. Someone already below zero as it was
+  added goes back to what they were owed, and no further (§7.51). A cash account may go below zero, as
   it may when it's used.
 - **No button** on what a final settlement paid or settled, on custody moved
   because its task was decided or its client archived, on money passed on with
@@ -8183,3 +8186,9 @@ No migration.
 - **2026-12-28:** Names, step 8t (#646), the last: the staff screens that still
   named people, clients or a company in English on an Arabic page. No
   migration. What's left in one language, and why, is in step 8t.
+- **2026-12-31:** A fix to §7.51 and §7.66 (#654), found reviewing #649:
+  custody given by mistake to someone who stayed below zero couldn't be taken
+  back, by reversing the transfer or from the audit log, as they held none of
+  it. Now what paid the company's debt to them comes back, and is owed again.
+  A correction or a return still never takes a balance below zero. No
+  migration.

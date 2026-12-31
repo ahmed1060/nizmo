@@ -4729,7 +4729,7 @@ export const ar = {
         cash_account_given: "تحويل عهدة",
         cash_account_reverse: "عكس التحويل",
         cash_account_reversed: "تم العكس",
-        cash_account_reverse_hint: "تُعاد القيمة إلى الحساب النقدي وتُخصم مما يحمله الشخص، ولا يُخصم أكثر مما يحمله.",
+        cash_account_reverse_hint: "تُعاد القيمة إلى الحساب النقدي وتُخصم مما يحمله الشخص، ولا يُخصم أكثر مما يحمله، إلا الجزء الذي سدّد مبلغًا مستحقًا له على الشركة، فيعود مستحقًا له.",
         cash_account_source: "الدفع من",
         cash_account_pick: "اختيار حساب نقدي",
         cash_account_personal: "من عهدتي",

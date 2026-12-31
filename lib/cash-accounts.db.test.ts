@@ -155,6 +155,13 @@ describe.skipIf(!maintenance)("cash accounts and custody in PostgreSQL", () => {
         })
         expect(accountTransfer).toMatchObject({ balance: -2508, entry: { kind: "GIVEN", amount: 155 } })
         expect(Number((await prisma.cashAccount.findUniqueOrThrow({ where: { id: account.id } })).balance)).toBe(-310)
+
+        // Given by mistake, it's taken back though they're still below zero:
+        // the company owes them what it did before, and no more.
+        const movement = await prisma.cashAccountMovement.findFirstOrThrow({ where: { accountId: account.id, kind: "CUSTODY" } })
+        await custody.reverseAccountFunding(manager, "one", account.id, movement.id, "Entered in error")
+        expect(await custody.heldBy("one", receiver)).toBe(-2663)
+        expect(Number((await prisma.cashAccount.findUniqueOrThrow({ where: { id: account.id } })).balance)).toBe(-155)
     })
 
     it("gives custody only to someone whose role has Hold custody, and lets only such a giver give from their own (§7.51)", async () => {

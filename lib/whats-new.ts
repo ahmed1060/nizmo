@@ -11,6 +11,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 
 export const WHATS_NEW: WhatsNewItem[] = [
     {
+        on: "2026-12-31",
+        en: "Custody can be given to someone whose balance is below zero, even if it stays below zero after it. Given from a cash account by mistake, it can now be reversed too, and their balance goes back to what it was.",
+        ar: "يمكن إعطاء العهدة لمن رصيده أقل من الصفر، حتى إن بقي أقل من الصفر بعدها. وإذا أُعطيت بالخطأ من حساب نقدي، أصبح من الممكن عكس التحويل أيضًا، ويعود الرصيد كما كان.",
+    },
+    {
         on: "2026-12-28",
         en: "Once you sign in, the browser tab shows the page you're on, then the name and logo at the top of your side menu, in place of Nizmo's. In the client's area, it's the office's. The sign-in page is as it was.",
         ar: "بعد تسجيل الدخول، يعرض تبويب المتصفح اسم الصفحة ثم الاسم والشعار الظاهرين أعلى القائمة الجانبية بدلًا من Nizmo، ويعرض في بوابة العملاء اسم المكتب وشعاره. وتبقى صفحة تسجيل الدخول كما هي.",
