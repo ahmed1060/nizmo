@@ -1455,7 +1455,8 @@ These are built once, in the building-blocks PR, and every page uses them
   permissions, never told from its name, and shows no more than they let the
   person see:
   - **Your punch today** («بصمتك اليوم»), first of all, a line card opening
-    that day's punches, for whoever has attendance of their own, so not an owner: the
+    that day's punches, or Days for a night shift left the next morning, for
+    whoever has attendance of their own, so not an owner: the
     time they came, the time they left once they have, with "—" until then,
     and the day in a word. Late says by how long, only past the policy's
     grace, less any permission hours or mission. Before the first punch it

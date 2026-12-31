@@ -339,24 +339,27 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
         )
     }
 
-    // Attendance's punches on a day.
-    const punchesOn = (date: string) => {
+    // Attendance's Punches on a day, or its Days in that day's month.
+    const attendanceOn = (date: string, tab: 'punches' | 'days' = 'punches') => {
         const [year, month, dayOfMonth] = date.split('-').map(Number)
-        return new URLSearchParams({ tab: 'punches', year: String(year), month: String(month), day: String(dayOfMonth) })
+        return new URLSearchParams({ tab, year: String(year), month: String(month), ...(tab === 'punches' ? { day: String(dayOfMonth) } : {}) })
     }
 
     // One's own punch today (the owner, 24 December): when they came, when
     // they left once they have, and how the day reads. All of it opens the
     // punches it's read from, theirs picked out for whoever's list has other
     // people's too: Days has no today until it's over. A night shift's are the
-    // evening before's.
+    // evening before's; once they've left in the morning, no one day's punches
+    // has both, and Days has the shift, whole.
     const punchCard = (own: OwnToday, timeZone: string) => {
         // The wall clock's time where it was made, whatever the server's zone.
         const clock = (at: string) => new Date(`${at}Z`).toLocaleTimeString(numLocale, { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'UTC' })
         const [tone, word] = OWN_STATES[own.state]
-        const punches = punchesOn(own.arrived?.slice(0, 10) ?? calendarDateStr(new Date(), timeZone))
-        if (can(viewer, 'attendance.view_team')) punches.set('punchesOf', userId)
-        return <LineCard title={t('home_punch')} icon={ClockIcon} href={`/dashboard/attendance?${punches}`} items={[
+        const date = own.arrived?.slice(0, 10) ?? calendarDateStr(new Date(), timeZone)
+        const overnight = !!own.arrived && !!own.left && own.left.slice(0, 10) !== date
+        const theirs = attendanceOn(date, overnight ? 'days' : 'punches')
+        if (can(viewer, 'attendance.view_team')) theirs.set(overnight ? 'daysOf' : 'punchesOf', userId)
+        return <LineCard title={t('home_punch')} icon={ClockIcon} href={`/dashboard/attendance?${theirs}`} items={[
             ...(own.arrived || own.left ? [
                 { key: 'arrived', content: <>{t('home_punch_arrived')}: <strong>{own.arrived ? clock(own.arrived) : '—'}</strong></> },
                 { key: 'left', content: <>{t('home_punch_left')}: <strong>{own.left ? clock(own.left) : '—'}</strong></> },
@@ -369,7 +372,7 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
     // opening the names behind it.
     const attendanceLine = (team: TeamToday, timeZone: string) => {
         if (team.came + team.onLeave + team.onMission + team.notYet === 0) return <LineCard title={t('home_attendance_today')} items={[{ key: 'none', content: t('home_attendance_nobody') }]} />
-        const punches = punchesOn(calendarDateStr(new Date(), timeZone))
+        const punches = attendanceOn(calendarDateStr(new Date(), timeZone))
         if (superAdmin && recordCompanyId) punches.set('companyId', recordCompanyId)
         // A team's count, for whoever sees everyone's, opens the team's (review on PR 615).
         if (shows.attendance === 'TEAM' && !scopesToTeam(viewer, 'attendance.view_team')) punches.set('punchesOf', 'team')

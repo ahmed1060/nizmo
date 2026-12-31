@@ -324,6 +324,10 @@ describe("today's attendance (the owner, 24 December)", () => {
         expect(html.indexOf(en.home_punch)).toBeLessThan(html.indexOf(en.home_overdue_work))
         // Whoever sees others' has everyone's punches there, so theirs are picked out.
         expect(await home(at("ADMIN"))).toContain('href="/dashboard/attendance?tab=punches&amp;year=2026&amp;month=12&amp;day=24&amp;punchesOf=a1">')
+        // A night shift left in the morning is on two days' punches, and whole on Days (Codex on PR 674).
+        state.attendance.own = { state: "ON_TIME", arrived: "2026-12-31T22:00:00", left: "2027-01-01T06:00:00", lateMinutes: 0 }
+        expect(await home(at("EMPLOYEE"))).toContain('href="/dashboard/attendance?tab=days&amp;year=2026&amp;month=12">')
+        expect(await home(at("ADMIN"))).toContain('href="/dashboard/attendance?tab=days&amp;year=2026&amp;month=12&amp;daysOf=a1">')
     })
 
     it("has no times before the first punch, and isn't there for someone with no attendance, as an owner", async () => {
