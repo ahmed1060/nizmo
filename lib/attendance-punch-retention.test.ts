@@ -223,6 +223,16 @@ describe("what the nightly job deletes", () => {
         expect(db.auditLog).toHaveLength(said)
     })
 
+    it("stops at the night's most, inside a month too, and goes on from there the next night", async () => {
+        run("2026-03")
+        day("2026-03-10", true)
+        for (let i = 0; i < PUNCH_BATCH + 700; i++) punch("2026-03-10T09:00")
+        expect(await Retention.prune(NOW, PUNCH_BATCH + 200)).toBe(PUNCH_BATCH + 200)
+        expect(kept()).toHaveLength(501)
+        expect(await Retention.prune(NOW, PUNCH_BATCH + 200)).toBe(500)
+        expect(kept()).toEqual(["first"])
+    })
+
     it("goes on past a company that fails, and still fails the job", async () => {
         db.company.unshift({ ...db.company[0], id: "c0", timezone: "Not/AZone" })
         punch("2026-03-10T09:00", { companyId: "c0" })
