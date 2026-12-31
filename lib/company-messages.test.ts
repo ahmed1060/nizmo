@@ -8,6 +8,7 @@ import { BUILT_IN_GRANTS } from "./permissions/built-in"
 import { isHighRisk } from "./step-up"
 import { KNOWN_REFUSALS } from "./api-errors"
 import { AUDIT_ACTIONS } from "./audit-codes"
+import { planPart } from "./plan-part"
 import { messagesCompanyId } from "./client-message-template"
 import { nizmoMessageAgainSchema, nizmoMessagesAgainSchema, taxUpdateEmailsSchema } from "./validations/client-message.schema"
 import { en } from "./translations/en"
@@ -58,7 +59,7 @@ describe("client_messages.manage (§9)", () => {
     })
 
     it("is in the roles plan's table with its routes, and not among the high-risk ones", () => {
-        const plan = source("ROLES_PLAN.md")
+        const plan = planPart("ROLES_PLAN.md")
         const row = plan.split("\n").find(line => line.startsWith("|") && line.includes(`\`${PERMISSION}\``))
         expect(row).toContain("GET /company-messages")
         expect(row).toContain("/company-messages/[kind]/[language]")

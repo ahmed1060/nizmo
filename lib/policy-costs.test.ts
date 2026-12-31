@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from "vitest"
 import { createElement as h } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { readFileSync } from "node:fs"
+import { planPart } from "./plan-part"
 import { ar } from "./translations/ar"
 import { en } from "./translations/en"
 import { STANDARD_OFFICE, ABSENCE_MULTIPLIERS, BAND_COSTS, absenceSchema, bandSchema, dayFractionFor, policyBodySchema, type DeductionRule, type PolicyBody } from "./attendance/policy"
@@ -176,7 +177,7 @@ describe("its words and its one list", () => {
     })
 
     it("says so in the attendance plan", () => {
-        const plan = readFileSync("ATTENDANCE_PLAN.md", "utf8")
+        const plan = planPart("ATTENDANCE_PLAN.md")
         const absence = plan.slice(plan.indexOf("### 6.5 Absence"), plan.indexOf("### 6.6"))
         expect(absence).toContain("(1, 1.5, 2, 3)")
         expect(plan).toContain("A band costs ¼, ½, ¾ or 1 day, or 1½ or 2 days (#358)")

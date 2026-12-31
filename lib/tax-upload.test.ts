@@ -7,6 +7,7 @@ import { normalizeGrants } from "./permissions/grant-rules"
 import { BUILT_IN_GRANTS } from "./permissions/built-in"
 import { knownRefusal } from "./api-errors"
 import { AUDIT_ACTIONS } from "./audit-codes"
+import { planPart } from "./plan-part"
 import { en } from "./translations/en"
 import { ar } from "./translations/ar"
 
@@ -48,7 +49,7 @@ describe("tax.manage (§9)", () => {
     })
 
     it("is in the roles plan's table, with its route", () => {
-        const row = readFileSync("ROLES_PLAN.md", "utf8").split("\n").find(line => line.startsWith("|") && line.includes("`tax.manage`"))
+        const row = planPart("ROLES_PLAN.md").split("\n").find(line => line.startsWith("|") && line.includes("`tax.manage`"))
         expect(row).toContain("`tax.view`")
         expect(row).toContain("/tax-claims/upload")
     })
