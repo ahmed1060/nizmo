@@ -6783,6 +6783,7 @@ export const en = {
         audit_field_dayOffCredit: "Day-off credit",
         audit_field_days: "Days",
         audit_field_daysDeducted: "Days deducted",
+        audit_field_daysInNewYear: "Approved leave in the new year",
         audit_field_daysToDeduct: "Days to deduct",
         audit_field_extendedTo: "Extended deadline",
         audit_field_deadline: "Deadline",

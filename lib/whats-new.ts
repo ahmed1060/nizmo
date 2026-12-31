@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-31",
+        en: "Each day off now comes out of the credit of the year it falls in. Days in January approved before the new year are taken from the new year's credit, and the year that ended keeps its own. Time off over the new year is listed under both years, with each year's days.",
+        ar: "أصبح كل يوم إجازة يُخصم من رصيد السنة التي يقع فيها. فأيام يناير المعتمدة قبل بداية السنة الجديدة تُخصم من رصيدها، وتحتفظ السنة المنتهية برصيدها كما هو. وتظهر الإجازة الممتدة بين سنتين تحت السنتين، ومع كل سنة أيامها.",
+    },
+    {
+        on: "2026-12-31",
         en: "Give custody now shows what it comes to right under the amount, as you type it. A balance below zero is shown as the amount still owed to that person, in place of a number with a minus. Given for a task or a client, it says how much is held for that task or client alone.",
         ar: "أصبحت نافذة صرف العهدة تعرض النتيجة أسفل المبلغ مباشرةً أثناء كتابته. ويظهر الرصيد الأقل من الصفر على أنه المبلغ المستحق لصاحب العهدة، بدلًا من رقم بعلامة سالب. وعند صرفها لمهمة أو لعميل، يظهر المبلغ على أنه المخصّص لهذه المهمة أو لهذا العميل وحده.",
     },

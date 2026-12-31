@@ -135,9 +135,9 @@ export const LEAVES: RollbackKind<Leave> = {
         if (row.status === "APPROVED" && next.daysDeducted !== days) {
             if (row.deductionType === "SALARY") await deductFromSalary(tx, row, next.daysDeducted)
             else {
-                const more = next.daysDeducted - days
-                const credited = await tx.user.updateMany({ where: { id: row.userId, ...(more > 0 && { dayOffCredit: { gte: more } }) }, data: { dayOffCredit: { decrement: more } } })
-                if (credited.count === 0) throw new Error("ROLLBACK_NO_CREDIT")
+                // Each day back to the year it's in, or out of it again (LATER_CHANGES_PLAN.md §7.81).
+                const { moveCredit } = await import("./day-off-credit.service")
+                if (!await moveCredit(tx, row, days, next.daysDeducted)) throw new Error("ROLLBACK_NO_CREDIT")
             }
         }
         await AuditLogService.log("ROLL_BACK", "DAY_OFF_REQUEST", row.id, {

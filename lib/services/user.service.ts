@@ -14,6 +14,7 @@ import { generateTempPassword } from "@/lib/generate-password"
 
 import { CreateUserInput, UpdateUserInput } from "../validations/user.schema"
 import { arabicBeside, hasArabic } from "@/lib/names"
+import { creditByYear } from "@/lib/day-off-credit"
 import { calendarDateStr, calendarMonth, calendarYear, DEFAULT_TIME_ZONE } from "@/lib/time"
 import { inContractStartRange, startOfDate } from "@/lib/contract-start"
 import { LOCK_WAIT, lockMonths, lockedMonths } from "./attendance-lock"
@@ -564,12 +565,12 @@ export class UserService {
                 if (dayOffCredit !== undefined) updateData.dayOffCredit = dayOffCredit
                 if (baseDayOffCredit !== undefined) {
                     updateData.baseDayOffCredit = baseDayOffCredit
-                    const currentYear = calendarYear(new Date())
-                    const deductions = await prisma.dayOffRequest.aggregate({
-                        where: { userId: id, status: 'APPROVED', deductionType: 'CREDIT', date: { gte: new Date(currentYear, 0, 1), lt: new Date(currentYear + 1, 0, 1) } },
-                        _sum: { daysDeducted: true }
-                    })
-                    updateData.dayOffCredit = baseDayOffCredit - (deductions._sum.daysDeducted || 0)
+                    // Sent with every save of the profile, changed or not, so
+                    // it has to come to what approving their leave left: a day
+                    // in a closed year isn't this balance's, and one approved
+                    // early for next year is (LATER_CHANGES_PLAN.md §7.81).
+                    const { takenFromBalance } = await import("./day-off-credit.service")
+                    updateData.dayOffCredit = baseDayOffCredit - await takenFromBalance(prisma, id)
                 }
             }
 
@@ -1094,16 +1095,24 @@ export class UserService {
         // snapshot — a leave day appearing in a year whose balance never
         // counted it.
         const yearOf = (r: { date: Date }) => calendarYear(new Date(r.date))
+        // Leave taken from the credit over the new year is in both years, with
+        // the days each year's credit gave (`yearDays`), so a year's list adds
+        // up to what its balance says (LATER_CHANGES_PLAN.md §7.81).
+        const listed = requests.flatMap(r => {
+            const shares = r.deductionType === 'CREDIT' ? creditByYear(r, r.daysDeducted ?? 0) : []
+            if (shares.length > 1) return shares.map(share => ({ year: share.year, request: { ...r, yearDays: share.days } }))
+            return [{ year: shares[0]?.year ?? yearOf(r), request: r }]
+        })
 
         const years = Array.from(new Set([
-            ...requests.map(yearOf),
+            ...listed.map(l => l.year),
             ...snapshots.map(s => s.year)
         ])).sort((a, b) => b - a)
 
         const historyByYear = years.map(year => ({
             year,
             snapshot: snapshots.find(s => s.year === year) || null,
-            requests: requests.filter(r => yearOf(r) === year)
+            requests: listed.filter(l => l.year === year).map(l => l.request)
         }))
 
         return {

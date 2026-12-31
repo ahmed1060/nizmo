@@ -6754,6 +6754,7 @@ export const ar = {
         audit_field_dayOffCredit: "رصيد الإجازات",
         audit_field_days: "الأيام",
         audit_field_daysDeducted: "الأيام المخصومة",
+        audit_field_daysInNewYear: "أيام الإجازات المعتمدة في السنة الجديدة",
         audit_field_daysToDeduct: "الأيام المطلوب خصمها",
         audit_field_extendedTo: "الموعد النهائي الممدد",
         audit_field_deadline: "الموعد النهائي",

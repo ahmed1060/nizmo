@@ -24,6 +24,8 @@ export type DayOffRequest = {
     /** The last day of a day off of several days. */
     endDate?: string | null
     daysDeducted: number
+    /** Its days in the year it's listed under, where it runs over the new year. */
+    yearDays?: number
     /** CREDIT or SALARY: what the days came out of. */
     deductionType: string
     reason?: string | null
@@ -96,7 +98,7 @@ export function DayOffTab({ history, loading, error, retrying, retry, canReconsi
     const columns: Column<DayOffRequest>[] = [
         { key: 'date', header: t('hist_dayoff_col_date'), cell: r => <span className="ui-item-title">{date(r)}</span> },
         { key: 'type', header: t('hist_dayoff_col_type'), cell: type },
-        { key: 'days', header: t('hist_dayoff_col_days'), cell: r => days(r.daysDeducted), align: 'end' },
+        { key: 'days', header: t('hist_dayoff_col_days'), cell: r => days(r.yearDays ?? r.daysDeducted), align: 'end' },
         { key: 'from', header: t('hist_dayoff_col_from'), cell: from },
         { key: 'reason', header: t('hist_dayoff_col_reason'), cell: reason },
         ...(canReconsider ? [{ key: 'actions', header: t('actions_label'), hideHeader: true, align: 'end' as const, cell: reconsider }] : []),
@@ -144,7 +146,7 @@ export function DayOffTab({ history, loading, error, retrying, retry, canReconsi
                                 title={date(r)}
                                 details={[
                                     { icon: TagIcon, text: type(r) },
-                                    { icon: CalendarBlankIcon, text: days(r.daysDeducted) },
+                                    { icon: CalendarBlankIcon, text: days(r.yearDays ?? r.daysDeducted) },
                                     { icon: WalletIcon, text: <span>{t('hist_dayoff_col_from')}: {from(r)}</span> },
                                 ]}
                                 foot={reason(r) || reconsider(r)
