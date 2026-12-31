@@ -840,6 +840,7 @@ export const ar = {
         audit_action_SYSTEM_CLEANUP: "النظام: تنظيف الأصول",
         audit_action_SYSTEM_PRUNE_LOGS: "النظام: تنظيف السجلات",
         audit_action_SYSTEM_PRUNE_NOTIFICATIONS: "النظام: تنظيف التنبيهات",
+        audit_action_SYSTEM_PRUNE_PUNCHES: "النظام: حذف البصمات القديمة",
         audit_action_SYSTEM_DAY_OFF_RESET: "النظام: إعادة ضبط الإجازات السنوية",
         audit_action_SYSTEM_DAILY_CHECK: "النظام: فحص يومي للمهام",
         audit_action_CREATE_DAY_OFF_REQUEST: "تم إنشاء طلب إجازة",
