@@ -21,6 +21,12 @@ export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     },
     {
         on: "2026-12-31",
+        prs: [657],
+        en: "The offer to install (components/install/InstallOffer.tsx): on the Dashboard and the client's area's first page, for companies' people, clients and the Super Admin, with nothing to turn on. Chrome and Edge are asked through beforeinstallprompt, and an iPhone gets steps. The choice is kept in the browser, in a cookie the server sets for 400 days (nizmo-install), so there is no migration.",
+        ar: "عرض تثبيت الموقع (components/install/InstallOffer.tsx): في لوحة التحكم والصفحة الأولى في بوابة العملاء، لموظفي الشركات والعملاء والسوبر أدمن، دون إعداد يُشغَّل. يُطلب من Chrome وEdge عبر beforeinstallprompt، ويظهر على iPhone بالخطوات. ويُحفظ الاختيار في المتصفح، في ملف تعريف ارتباط يضعه الخادم لمدة ٤٠٠ يوم (nizmo-install)، فلا ترحيل لقاعدة البيانات.",
+    },
+    {
+        on: "2026-12-31",
         prs: [650],
         en: "The web app manifest is now by session (app/manifest.webmanifest): a company's name and icon for its people and clients, Nizmo's for the Super Admin, and none before sign-in, so a browser doesn't offer to install there. The icons are drawn as square PNGs from the logo, or the first letter on the brand colour, at a signed address that opens with no session (app/api/app-icon), as a phone may ask for one without it. sharp, which Next.js already brought, is now named in package.json. Its id is unchanged, so installed copies keep their notifications. No migration, no new permission.",
         ar: "أصبح ملف تعريف تطبيق الويب حسب الجلسة (app/manifest.webmanifest): اسم الشركة وأيقونتها لموظفيها وعملائها، وNizmo للسوبر أدمن، ولا شيء قبل تسجيل الدخول، فلا يعرض المتصفح التثبيت هناك. وتُرسم الأيقونات مربعة بصيغة PNG من الشعار، أو من أول حرف على لون الشركة، على عنوان موقّع يُفتح بلا جلسة (app/api/app-icon)، لأن الهاتف قد يطلبها بدونها. وأصبحت مكتبة sharp، التي يأتي بها Next.js أصلًا، مذكورة في package.json. ولم يتغير المعرّف id، فتحتفظ النسخ المثبّتة بتنبيهاتها. بلا ترحيل ولا صلاحية جديدة.",
