@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
 import { readFileSync } from "node:fs"
 import { stripComments } from "./strip-comments"
+import { planPart } from "./plan-part"
 import { matchesUserWhere, withGrants } from "./permissions/test-actors"
 import { encodeGrants } from "./permissions/grants"
 import { serializeAccess, type Bundle } from "./features/bundles"
@@ -189,7 +190,7 @@ describe("transferring a task", () => {
 
 describe("the route, in ROLES_PLAN.md", () => {
     it("is with each of the four permissions", () => {
-        const plan = readFileSync("ROLES_PLAN.md", "utf8")
+        const plan = planPart("ROLES_PLAN.md")
         for (const permission of FOUR) {
             const row = plan.split("\n").find(line => line.includes(`| \`${permission}\` |`))
             expect(row, permission).toContain("`GET /assignees`")

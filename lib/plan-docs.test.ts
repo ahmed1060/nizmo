@@ -1,16 +1,38 @@
 import { describe, it, expect } from "vitest"
-import { readFileSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
 import { PERMISSIONS, RETIRED } from "./permissions/catalogue"
+import { MIGHTY_PLAN, planPart } from "./plan-part"
+
+/** The plans that were files of their own until 31 December 2026, by the names the code still cites them by. */
+const PLANS = [
+    "LATER_CHANGES_PLAN.md", "THIRD_CHANGES_PLAN.md", "TAX_SERVER_PLAN.md", "TAX_SERVER_BUILD_PLAN.md", "FIRST_CHANGES_PLAN.md",
+    "ATTENDANCE_PLAN.md", "CLIENTS_PLAN.md", "CLIENT_PORTAL_PLAN.md", "CLIENT_PORTAL_ROUND_2_PLAN.md", "CLIENT_PORTAL_ROUND_2_HANDOFF.md",
+    "ROLES_PLAN.md", "REALTIME_PLAN.md", "UI_PLAN.md", "mobile/RELEASE_PLAN.md",
+]
 
 /**
- * The two plans are marked built, so they are read as the description of
+ * Two of the plans are marked built, so they are read as the description of
  * what exists. Where they name a permission, a model or a phase, they say
  * what the code does (review on #1).
  */
 
-const ROLES = readFileSync("ROLES_PLAN.md", "utf8")
-const ATTENDANCE = readFileSync("ATTENDANCE_PLAN.md", "utf8")
+const ROLES = planPart("ROLES_PLAN.md")
+const ATTENDANCE = planPart("ATTENDANCE_PLAN.md")
 const section = (doc: string, from: string, to: string) => doc.slice(doc.indexOf(from), doc.indexOf(to, doc.indexOf(from)))
+
+describe("the one plan file", () => {
+    it("has a part for each plan, and none of them is a file of its own", () => {
+        for (const plan of PLANS) {
+            expect(existsSync(plan), plan).toBe(false)
+            expect(planPart(plan), plan).toMatch(/^# /)
+        }
+    })
+
+    it("has the sections the code cites as headings, under the names it cites them by", () => {
+        const all = readFileSync(MIGHTY_PLAN, "utf8")
+        for (const cited of ["LATER_CHANGES_PLAN.md §7.77", "ROLES_PLAN.md §6.15", "ATTENDANCE_PLAN.md §10", "UI_PLAN.md §7.1"]) expect(all, cited).toMatch(new RegExp(`^#+ ${cited.replaceAll(".", "\\.")}\\b`, "m"))
+    })
+})
 
 describe("the roles plan", () => {
     it("names only permissions the catalogue has, or had and retired, in its permission table", () => {

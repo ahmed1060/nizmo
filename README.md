@@ -1,5 +1,9 @@
 # Nizmo
 
+**The plans** are all in [MIGHTY_PLAN.md](MIGHTY_PLAN.md): what's done, what's
+open, and why. A comment that names `ROLES_PLAN.md §6.15`, or another plan and
+its section, means the heading of that name there.
+
 ## Prerequisites
 Before you start, make sure you have installed:
 - **Node.js** (v18 or newer) - [Download](https://nodejs.org/)
