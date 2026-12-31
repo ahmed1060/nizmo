@@ -14,6 +14,8 @@ import { ViewerProvider } from "@/lib/useCan"
 import { pageSystemSettings } from "@/lib/services/system-settings.service"
 import { CompanyService } from "@/lib/services/company.service"
 import { SCOPED_COMPANY_COOKIE, keepsNizmoName, scopedCompanyId } from "@/lib/company-scope"
+import { InstallOfferProvider } from "@/components/install/InstallOffer"
+import { INSTALL_COOKIE, readInstallCookie } from "@/lib/install-offer"
 import { CompanyBrandingProvider } from "@/context/CompanyBrandingContext"
 import { visibleSettingsTabs } from "@/lib/company-settings-access"
 import { cookies } from "next/headers"
@@ -120,6 +122,7 @@ export default async function DashboardLayout({
             bell's top bar included (REALTIME_PLAN.md). For the company in
             view, so the Super Admin's follows the picker. */}
         <LiveUpdates scope={scopeId}>
+        <InstallOfferProvider kept={readInstallCookie(cookieStore.get(INSTALL_COOKIE)?.value)} company={keepsNizmoName(user) ? null : { name: user.companyName ?? '', nameAr: user.companyNameAr, logoUrl: user.logoUrl }} api="/api/install-offer">
         <DashboardShell user={user} showPoweredBy={showPoweredBy} poweredByName={poweredByName} showCompanySettings={showCompanySettings} cashAdvances={cashAdvances} owner={owner}>
             <UserHeartbeat />
             {/* Which list each page was opened from, for its back link. */}
@@ -132,6 +135,7 @@ export default async function DashboardLayout({
                 </Suspense>
             </DashboardErrorBoundary>
         </DashboardShell>
+        </InstallOfferProvider>
         </LiveUpdates>
         </ViewerProvider>
         </CompanyBrandingProvider>
