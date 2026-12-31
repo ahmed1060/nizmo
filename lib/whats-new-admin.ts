@@ -16,8 +16,8 @@ export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-31",
         prs: [660],
-        en: "The archive is lib/work-archive.ts: one rule for the lists, their APIs and every link, kept in the address (archive=1). What counts as completed or awaiting its rating is lib/completed-work.ts: work completed with no rating (completedUnratedAt) counts as Awaiting rating where the company's Rating optional switch is off, and as completed where it's on. The database's own status isn't changed. The status filter's Not rated yet is gone. Performance scores are as they were. No migration, no new permission.",
-        ar: "قاعدة الأرشيف في lib/work-archive.ts: واحدة للقوائم وواجهاتها البرمجية وكل الروابط، ومحفوظة في العنوان (archive=1). وما يُحسب مكتملًا أو بانتظار التقييم في lib/completed-work.ts: العمل المكتمل بلا تقييم (completedUnratedAt) يُحسب بانتظار التقييم في الشركة التي أوقفت إعداد التقييم الاختياري، ومكتملًا في التي شغّلته. ولا تتغير الحالة المحفوظة في قاعدة البيانات. وأُزيل «لم يُقيّم بعد» من فلتر الحالة. وتبقى درجات الأداء كما هي. بلا ترحيل ولا صلاحية جديدة.",
+        en: "The archive is lib/work-archive.ts: one rule for the lists, their APIs and every link, kept in the address. What counts as completed or awaiting its rating is lib/completed-work.ts: work completed with no rating (completedUnratedAt) counts as Awaiting rating where the company's Rating optional switch is off, and as completed where it's on. The database's own status isn't changed. The status filter's Not rated yet is gone. Performance scores are as they were. No migration, no new permission.",
+        ar: "قاعدة الأرشيف في lib/work-archive.ts: واحدة للقوائم وواجهاتها البرمجية وكل الروابط، ومحفوظة في عنوان الصفحة. وما يُحسب مكتملًا أو بانتظار التقييم في lib/completed-work.ts: العمل المكتمل بلا تقييم (completedUnratedAt) يُحسب بانتظار التقييم في الشركة التي أوقفت إعداد التقييم الاختياري، ومكتملًا في التي شغّلته. ولا تتغير الحالة المحفوظة في قاعدة البيانات. وأُزيل «لم يُقيّم بعد» من فلتر الحالة. وتبقى درجات الأداء كما هي. بلا ترحيل ولا صلاحية جديدة.",
     },
     {
         on: "2026-12-31",
