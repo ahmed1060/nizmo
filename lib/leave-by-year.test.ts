@@ -44,7 +44,7 @@ const { moveCredit, takenFromBalance } = await import("./services/day-off-credit
 const took = (userId: string, date: string, endDate: string | null, daysDeducted: number, more: Row = {}) =>
     ({ userId, date: day(date), endDate: endDate && day(endDate), daysDeducted, status: "APPROVED", deductionType: "CREDIT", ...more })
 const left = (id: string) => tables.users.find(u => u.id === id)!.dayOffCredit
-const closing = (id: string, year = 2026) => tables.snapshots.find(s => s.userId === id && s.year === year)
+const closing = (id: string, year = 2026) => tables.snapshots.find(s => s.userId === id && s.year === year)!
 const KARIM = () => tables.leave.find(l => l.userId === "karim" && l.endDate) as any
 
 beforeEach(() => {
