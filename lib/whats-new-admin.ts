@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-31",
+        prs: [664],
+        en: "A red alert, in the bell and on your devices, when a company's refused check-ins suddenly rise: 10 or more in 24 hours, of at least 3 employees, and 3 times what's usual there. It's for Super Admins only, and opens on Check-in review, which now shows why they were refused and whose they were. It stays until one of you marks it reviewed, which is kept in the audit log. Only check-ins refused in the app count, not flagged ones or a fingerprint terminal's. No migration, no new permission.",
+        ar: "تنبيه أحمر في الجرس وعلى أجهزتك عند ارتفاع تسجيلات الحضور المرفوضة فجأة في إحدى الشركات: ١٠ تسجيلات مرفوضة أو أكثر خلال ٢٤ ساعة، من ٣ موظفين على الأقل، وبما يبلغ ٣ أضعاف المعتاد فيها. يصل إلى السوبر أدمن فقط، ويفتح صفحة مراجعة تسجيلات الحضور التي تعرض الآن أسباب الرفض وأسماء أصحابها. ويبقى ظاهرًا حتى يضغط أحدكم «تمت المراجعة»، ويُحفظ ذلك في سجل المراجعة. ولا يُحسب إلا ما رُفض في التطبيق، دون ما ينتظر المراجعة أو بصمات الأجهزة. بلا ترحيل ولا صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-31",
         prs: [670],
         en: "An absence turned into leave (POST /api/attendance/absence-leave) writes the decision on the day and an approved DayOffRequest with the same id in one transaction, and undoing the decision deletes both and puts back the balance or the salary deduction. The balance is that of the year the day is in (moveCredit). It takes attendance.correct and dayoff.approve over that person, and a package with leave. The audit log has it under the decision on the day. No migration, no new permission.",
         ar: "يكتب تحويل الغياب إلى إجازة (POST /api/attendance/absence-leave) قرار اليوم وطلب إجازة معتمدًا DayOffRequest بالمعرّف نفسه في معاملة واحدة، ويحذفهما التراجع عن القرار ويعيد الرصيد أو خصم الراتب. والرصيد هو رصيد السنة التي يقع فيها اليوم (moveCredit). ويتطلب attendance.correct وdayoff.approve على ذلك الموظف، وباقة فيها الإجازات. ويظهر في سجل المراجعة ضمن القرار على اليوم. بلا ترحيل ولا صلاحية جديدة.",

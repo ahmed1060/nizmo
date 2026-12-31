@@ -5,6 +5,7 @@ import { AttendanceChallengeService } from "./attendance-challenge.service"
 import { AttendanceLocationService } from "./attendance-location.service"
 import { recomputeAfter } from "./attendance-recompute"
 import { LOCK_WAIT, lockPunchMonths, lockedMonths } from "./attendance-lock"
+import { RefusalAlerts } from "./attendance-refusal-alerts"
 import { parsePhoneKey, signatureValid } from "@/lib/attendance/phone-keys"
 import { checkInText, type FaceResult } from "@/lib/attendance/signed-text"
 import { encryptFacePhoto, isJpeg } from "@/lib/face-photo-crypto"
@@ -187,6 +188,10 @@ export class AttendanceCheckInService {
         // A dozen round trips to the database and maybe a failed face check's frame: not to be lost to Prisma's
         // default 5 s from Vercel's region to the database's, as the face check's photo was (production, 5 October).
         }, { ...LOCK_WAIT, maxWait: 10_000 })
+        if (!out.result || out.result.outcome === "REFUSED") {
+            // Whether the company's have suddenly risen (§13.4). What the person is told doesn't hang on it.
+            await RefusalAlerts.check(companyId, now).catch(e => console.error("Refused check-ins check failed", e))
+        }
         if (!out.result) fail("PHONE_SIGNATURE_INVALID")
         if (out.result.outcome === "REFUSED") return out.result
         // The day rebuilt and the lateness measured side by side: the lateness reads the punches and the plan,

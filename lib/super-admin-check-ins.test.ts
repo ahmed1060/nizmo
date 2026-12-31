@@ -86,7 +86,15 @@ const integrity = (r: Record<string, unknown> = {}) => ({
     companyId: "c1", name: "Delta Sites", checkIns: 1240, accepted: 1190, flagged: 38, refused: 12,
     refusedBy: { MOCK_LOCATION: 9, BAD_SIGNATURE: 3 }, flaggedBy: { OUTSIDE_AREA: 30, IMPRECISE_LOCATION: 8 }, ...r,
 })
-const loaded = (queue: unknown[], rows: unknown[]) => ({ [API]: { data: { data: { queue, integrity: rows, days: 30 } } } })
+const loaded = (queue: unknown[], rows: unknown[], rises: unknown[] = []) => ({ [API]: { data: { data: { rises, queue, integrity: rows, days: 30 } } } })
+const person = (n: number, p: Record<string, unknown> = {}) => ({
+    userId: `u${n}`, name: `Person ${n}`, nameAr: null, phone: { model: "Pixel 8", platform: "ANDROID" }, refused: 3, refusedBy: { BAD_SIGNATURE: 3 }, lastAt: "2026-12-31T08:36:00", ...p,
+})
+const risen = (r: Record<string, unknown> = {}) => ({
+    companyId: "c1", name: "Delta Sites", nameAr: "مواقع الدلتا", since: "2026-12-31T07:52:00", refused: 24, usual: 2, people: 7,
+    refusedBy: { MOCK_LOCATION: 3, BAD_SIGNATURE: 21 },
+    byPerson: [person(1), person(2, { phone: null, refused: 4, refusedBy: { MOCK_LOCATION: 1, BAD_SIGNATURE: 3 } }), person(3, { lastAt: "2027-01-01T00:12:00" }), person(4), person(5), person(6), person(7)], ...r,
+})
 
 describe("the Check-ins page", () => {
     it("has the page header, and leaves the old top bar's title alone", async () => {
@@ -150,6 +158,46 @@ describe("the Check-ins page", () => {
         expect(faces.length).toBeGreaterThan(0)
         expect(faces.every(m => m.label === en.ui_more_actions_for.replace("{name}", "Mona Hany"))).toBe(true)
         expect(faces[0].items.map(i => i.label)).toEqual([en.face_flag_see])
+    })
+
+    it("puts a sudden rise in refused check-ins first: since when, how many beside what's usual, why, and whose", async () => {
+        const html = await render(loaded([waiting()], [integrity(), integrity({ companyId: "c2", name: "Nile Works" })], [risen()]))
+        expect(html.indexOf(`>${en.chk_rise}</h2>`)).toBeGreaterThan(0)
+        expect(html.indexOf(`>${en.chk_rise}</h2>`)).toBeLessThan(html.indexOf(`>${en.chk_queue}</h2>`))
+        const rise = section(html, en.chk_rise)
+        expect(rise).toMatch(/<section class="ui-panel ui-card" data-tone="problem">/)
+        expect(rise).toContain("<bdi>Delta Sites</bdi>")
+        expect(rise).toContain("Since 7:52, 31 Dec 2026")
+        for (const [label, n] of [[en.chk_rise_refused, 24], [en.chk_rise_usual, 2], [en.chk_rise_people, 7]]) expect(rise).toContain(`<dt>${label}</dt><dd><span class="ui-num">${n}</span></dd>`)
+        // Why, the most first.
+        expect(rise.indexOf("Bad signature: 21")).toBeGreaterThan(0)
+        expect(rise.indexOf("Bad signature: 21")).toBeLessThan(rise.indexOf("Simulated location: 3"))
+        // One reason in words alone, several with how many of each; the day beside a time that isn't the day it began.
+        expect(rise).toContain(`<td>3 ${en.att_refusal_BAD_SIGNATURE}${en.list_separator}1 ${en.att_refusal_MOCK_LOCATION}</td>`)
+        expect(rise).toContain("<td>Bad signature</td>")
+        expect(rise).toContain('<td><span class="ui-nowrap">8:36</span></td>')
+        expect(rise).toContain(`<td><span class="ui-nowrap">1 Jan 2027${en.list_separator}0:12</span></td>`)
+        // Five of them, and the rest on asking.
+        expect(rise).toContain("Person 5")
+        expect(rise).not.toContain("Person 6")
+        expect(rise).toContain("<span>5 of 7</span>")
+        expect(rise).toMatch(new RegExp(`<button(?=[^>]*ui-btn-quiet)[^>]*>${en.view_all}</button>`))
+        expect(rise).toMatch(new RegExp(`<button(?=[^>]*class="ui-btn ui-btn-primary")(?=[^>]*aria-label="${en.chk_rise_review}: Delta Sites")[^>]*>.*?${en.chk_rise_review}</button>`))
+        // The company stands out among the counts too, and only it.
+        const counts = section(html, en.chk_integrity)
+        expect(counts).toMatch(/<tr data-key="c1" data-tone="problem">/)
+        expect(counts).toMatch(/<tr data-key="c2">/)
+    })
+
+    it("says nothing of a rise where there's none, and has no View all where everyone shows", async () => {
+        expect(await render(loaded([], [integrity()]))).not.toContain(en.chk_rise)
+        const few = section(await render(loaded([], [integrity()], [risen({ people: 3, byPerson: [person(1), person(2), person(3)] })])), en.chk_rise)
+        expect(few).toContain("Person 3")
+        expect(few).not.toContain(en.view_all)
+        const inArabic = section(await render(loaded([], [integrity()], [risen()]), { locale: "ar" }), ar.chk_rise)
+        expect(inArabic).toContain("<bdi>مواقع الدلتا</bdi>")
+        expect(inArabic).toContain(`<dt>${ar.chk_rise_refused}</dt><dd><span class="ui-num">٢٤</span></dd>`)
+        expect(inArabic).toContain("<span>٥ من ٧</span>")
     })
 
     it("says so when nothing waits", async () => {
