@@ -7,6 +7,14 @@
  */
 export const REVIEWED_TASK_STATUSES = ["APPROVED", "AWAITING_RATING", "COMPLETED", "REJECTED"] as const
 
+/**
+ * Every other status: not finished yet. Work handed in and not reviewed is
+ * still its people's to answer for. Once it's reviewed nothing is left for
+ * them to do on it, though it may wait to be paid or rated; sent back to
+ * work, it's open again.
+ */
+export const OPEN_TASK_STATUSES = ["PENDING", "IN_PROGRESS", "PENDING_CONFIRMATION"] as const
+
 export function isReviewed(status: string): boolean {
     return (REVIEWED_TASK_STATUSES as readonly string[]).includes(status)
 }

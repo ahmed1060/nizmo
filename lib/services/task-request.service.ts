@@ -14,7 +14,7 @@ import { AuditLogService } from "./audit-log.service"
 import { NotificationService } from "./notification.service"
 import { OPEN_RENEWAL, OPEN_RENEWAL_TASK, recordsToday } from "./record.service"
 import { expiryDay, expiryState } from "@/lib/record-expiry"
-import { clientsOf, seenClients, seesClient } from "./client-visibility"
+import { clientsOf, clientsOfAny, seenClients, seesClient } from "./client-visibility"
 
 const clientNames = { id: true, name: true, nameAr: true } as const
 const requester = { id: true, teamLeaderId: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true } as const
@@ -57,12 +57,11 @@ function scopeWhere(viewer: Viewer, permission: "task_requests.approve" | "tasks
  * reviewer their team's of those.
  */
 function clientWhere(viewer: Viewer, companyId: string, forReview: boolean): Prisma.ClientWhereInput {
-    const team = teamMemberWhere(viewer.id ?? "")
     return {
         companyId, archivedAt: null,
         AND: !forReview ? [clientsOf(viewer.id ?? "")]
             : [seenClients(viewer), ...(grantFor(viewer, "task_requests.approve") === "TEAM"
-                ? [{ OR: [{ responsibleAccountant: team }, { staff: { some: { user: team } } }] }] : [])],
+                ? [clientsOfAny(teamMemberWhere(viewer.id ?? ""))] : [])],
     }
 }
 

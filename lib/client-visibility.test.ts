@@ -6,25 +6,29 @@ import { stripComments } from "./strip-comments"
 import { PERMISSIONS } from "./permissions/catalogue"
 import { BUILT_IN_GRANTS } from "./permissions/built-in"
 import { decodeGrants, encodeGrants } from "./permissions/grants"
+import { OPEN_TASK_STATUSES, REVIEWED_TASK_STATUSES } from "./task-reviewed"
 
 /**
  * Who sees which clients (CLIENTS_PLAN.md §9.2): those they're on, as the
- * responsible accountant or one of the others who work on the client; every
- * one of the company's with See all clients, the built-in Admin's alone until
+ * responsible accountant or one of the others who work on the client; those
+ * they have an open task for; every one of the company's with See all clients, the built-in Admin's alone until
  * the owner gives it; every company's for a Super Admin.
  *
  * The rule here, and that nothing reads a client without it. What the records
  * routes answer is lib/client-visibility-routes.test.ts's.
  */
 
-type Fixture = { id: string; companyId: string; responsibleAccountantId: string | null; staff: { userId: string }[] }
+type TaskFixture = { status: string; assignees: { id: string }[]; formerAssignees: { id: string }[] }
+type Fixture = { id: string; companyId: string; responsibleAccountantId: string | null; staff: { userId: string }[]; tasks: TaskFixture[] }
+const task = (status: string, on: string[], former: string[] = []): TaskFixture => ({ status, assignees: on.map(id => ({ id })), formerAssignees: former.map(id => ({ id })) })
 const CLIENTS: Fixture[] = [
-    { id: "answers", companyId: "c1", responsibleAccountantId: "e1", staff: [] },
-    { id: "works", companyId: "c1", responsibleAccountantId: "l1", staff: [{ userId: "e2" }, { userId: "e1" }] },
-    { id: "another", companyId: "c1", responsibleAccountantId: "l1", staff: [{ userId: "e2" }] },
-    { id: "nobody", companyId: "c1", responsibleAccountantId: null, staff: [] },
+    { id: "answers", companyId: "c1", responsibleAccountantId: "e1", staff: [], tasks: [] },
+    { id: "works", companyId: "c1", responsibleAccountantId: "l1", staff: [{ userId: "e2" }, { userId: "e1" }], tasks: [] },
+    // With work of e1's that's finished, and an open task that isn't theirs.
+    { id: "another", companyId: "c1", responsibleAccountantId: "l1", staff: [{ userId: "e2" }], tasks: [task("COMPLETED", ["e1"]), task("PENDING", ["e2"], ["e1"])] },
+    { id: "nobody", companyId: "c1", responsibleAccountantId: null, staff: [], tasks: [] },
     // Another company's, with someone of the first still on it, as after a mistake in the data.
-    { id: "theirs", companyId: "c2", responsibleAccountantId: "e1", staff: [{ userId: "e1" }] },
+    { id: "theirs", companyId: "c2", responsibleAccountantId: "e1", staff: [{ userId: "e1" }], tasks: [task("PENDING", ["e1"])] },
 ]
 
 /** Whether a row is one a condition asks for, as Prisma reads it: the parts this rule uses. */
@@ -65,6 +69,56 @@ describe("which clients someone sees", () => {
             for (const client of CLIENTS) expect(await seesClient(user, { clientId: client.id, companyId: client.companyId }), `${user.id} ${client.id}`).toBe(seen(user).includes(client.id))
     })
 
+    it("are the ones they have an open task for too, until it's reviewed or they come off it", async () => {
+        const { seenClients, seesClient } = await rule()
+        const nobody = CLIENTS.find(client => client.id === "nobody")!
+        const sees = async (id: string) => {
+            const user = who(id, "EMPLOYEE")
+            const one = await seesClient(user, { clientId: "nobody", companyId: "c1" })
+            expect(matches(nobody, seenClients(user)), id).toBe(one)
+            return one
+        }
+        for (const status of ["PENDING", "IN_PROGRESS", "PENDING_CONFIRMATION"]) {
+            nobody.tasks = [task("REJECTED", ["e7"]), task(status, ["e7", "e8"], ["e6"])]
+            expect(await sees("e7"), status).toBe(true)
+            expect(await sees("e8"), status).toBe(true)
+            // Taken off it by a transfer, and never on it.
+            expect(await sees("e6"), status).toBe(false)
+            expect(await sees("e5"), status).toBe(false)
+        }
+        for (const status of ["APPROVED", "AWAITING_RATING", "COMPLETED", "REJECTED"]) {
+            nobody.tasks = [task(status, ["e7"])]
+            expect(await sees("e7"), status).toBe(false)
+        }
+        // Still on the client in their own right once it's over.
+        nobody.staff = [{ userId: "e7" }]
+        expect(await sees("e7")).toBe(true)
+        Object.assign(nobody, { staff: [], tasks: [] })
+        // No other company's, whatever is on it.
+        expect(await seesClient(EMPLOYEE, { clientId: "theirs", companyId: "c2" })).toBe(false)
+        expect(CLIENTS.filter(client => matches(client, seenClients(EMPLOYEE))).map(client => client.id)).not.toContain("theirs")
+    })
+
+    it("count a task as open until it's reviewed, whatever the status", () => {
+        const statuses = readFileSync("prisma/schema.prisma", "utf8").match(/enum TaskStatus \{([^}]*)\}/)![1].trim().split(/\s+/)
+        expect([...OPEN_TASK_STATUSES, ...REVIEWED_TASK_STATUSES].sort()).toEqual(statuses.sort())
+    })
+
+    it("are asked for a team the same way", async () => {
+        const { clientsOf, clientsOfAny } = await rule()
+        const e1 = { id: "e1" }
+        expect(clientsOfAny(e1)).toEqual({ OR: [{ responsibleAccountant: e1 }, { staff: { some: { user: e1 } } }, clientsOf("e1").OR[2]] })
+    })
+
+    it("are who's told of the client", async () => {
+        const { seersOf } = await rule()
+        expect(seersOf("nobody").OR).toEqual(expect.arrayContaining([
+            { accountantFor: { some: { id: "nobody" } } },
+            { clientStaff: { some: { clientId: "nobody" } } },
+            { tasks: { some: { clientId: "nobody", status: { in: ["PENDING", "IN_PROGRESS", "PENDING_CONFIRMATION"] } } } },
+        ]))
+    })
+
     it("are all of the company's with See all clients, and every company's for a Super Admin, with nothing read", async () => {
         const { seenClients, seesClient, seesAllClients } = await rule()
         asked.length = 0
@@ -103,8 +157,8 @@ describe("which clients someone sees", () => {
         const { andSeenClient } = await rule()
         for (const user of [ADMIN, GIVEN, SUPER]) expect(andSeenClient(user).sql).toBe("")
         const { sql, values } = andSeenClient(EMPLOYEE)
-        expect(sql.replace(/\s+/g, " ")).toBe(`AND c."companyId" = ? AND (c."responsibleAccountantId" = ? OR EXISTS (SELECT 1 FROM "ClientStaff" cs WHERE cs."clientId" = c.id AND cs."userId" = ?))`)
-        expect(values).toEqual(["c1", "e1", "e1"])
+        expect(sql.replace(/\s+/g, " ")).toBe(`AND c."companyId" = ? AND (c."responsibleAccountantId" = ? OR EXISTS (SELECT 1 FROM "ClientStaff" cs WHERE cs."clientId" = c.id AND cs."userId" = ?) OR EXISTS (SELECT 1 FROM "Task" ct JOIN "_MultipleAssignees" ca ON ca."A" = ct.id WHERE ct."clientId" = c.id AND ca."B" = ? AND ct.status::text IN (?,?,?)))`)
+        expect(values).toEqual(["c1", "e1", "e1", "e1", "PENDING", "IN_PROGRESS", "PENDING_CONFIRMATION"])
     })
 })
 

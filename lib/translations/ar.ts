@@ -4833,7 +4833,7 @@ export const ar = {
         perm_records_delete: "حذف السجلات والأقسام",
         perm_clients_view: "عرض العملاء",
         perm_clients_view_all: "عرض جميع العملاء",
-        roles_clients_view_hint: "العملاء المسؤول عنهم فقط.",
+        roles_clients_view_hint: "العملاء المسؤول عنهم أو المضاف إليهم، والعملاء الذين لديه مهمة مفتوحة لهم.",
         roles_clients_view_all_hint: "كل عملاء الشركة، ومنهم من لا مسؤول له.",
         perm_clients_manage: "إدارة العملاء",
         perm_clients_create: "إضافة العملاء",

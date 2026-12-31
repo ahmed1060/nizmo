@@ -5,8 +5,8 @@ import { ar } from "./translations/ar"
 
 /**
  * Who's told a client's record is expiring (CLIENTS_PLAN.md §0.2, §9.2):
- * everyone at work who sees the client and may open its records, whoever
- * added it, each once. With nobody to tell, it stays owed.
+ * everyone at work who sees the client and may open its records, by an open
+ * task for it too, whoever added it, each once. With nobody to tell, it stays owed.
  *
  * Against a real Postgres: lib/records.db.test.ts.
  */
@@ -20,6 +20,8 @@ const PEOPLE: Person[] = [
     { id: "accountant", companyId: "c1", status: "ACTIVE", permissions: [...VIEWS, "clients.view_all"] },
     { id: "staff", companyId: "c1", status: "OFFLINE", permissions: VIEWS },
     { id: "admin", companyId: "c1", status: "ACTIVE", permissions: [...VIEWS, "clients.view_all"] },
+    // Not on it, with an open task for it.
+    { id: "tasked", companyId: "c1", status: "ACTIVE", permissions: VIEWS },
     // On the client, without See records; on it, and suspended; and on none.
     { id: "noRecords", companyId: "c1", status: "ACTIVE", permissions: [] },
     { id: "away", companyId: "c1", status: "SUSPENDED", permissions: VIEWS },
@@ -28,6 +30,8 @@ const PEOPLE: Person[] = [
 ]
 const ACCOUNTANT = "accountant"
 const STAFF = ["staff", "noRecords", "away"]
+/** Who has an open task for it. */
+const TASKED = ["tasked", "staff"]
 const DAY = 86_400_000
 
 const db = { people: PEOPLE, module: true, record: null as any, notices: [] as any[], client: [] as string[] }
@@ -42,6 +46,7 @@ function asks(person: Person, where: any): boolean {
         if (key === "assignedRole") return person.permissions.includes(value.grants.some.permission)
         if (key === "accountantFor") return value.some.id === "noor" && person.id === ACCOUNTANT
         if (key === "clientStaff") return value.some.clientId === "noor" && STAFF.includes(person.id)
+        if (key === "tasks") return value.some.clientId === "noor" && value.some.status.in.includes("PENDING") && !value.some.status.in.includes("APPROVED") && TASKED.includes(person.id)
         throw new Error(`not read here: ${key}`)
     })
 }
@@ -87,21 +92,21 @@ const told = () => db.notices.map(notice => notice.userId).sort()
 const start = (record: any, over: object = {}) => Object.assign(db, { people: PEOPLE, module: true, notices: [], client: [], record }, over)
 
 describe("a record's reminder", () => {
-    it("goes to its client's accountant, the others on it and whoever sees every client, each once", async () => {
+    it("goes to its client's accountant, the others on it, whoever has an open task for it and whoever sees every client, each once", async () => {
         start(due(10))
         expect(await run()).toMatchObject({ expiringToday: 0, reminded: 1 })
-        expect(told()).toEqual(["accountant", "admin", "staff"])
+        expect(told()).toEqual(["accountant", "admin", "staff", "tasked"])
         expect(db.notices[0]).toMatchObject({ type: "NOTE_REMINDER", relatedId: "/dashboard/records/r1" })
         // Once for the deadline, and the client beside them.
         await run()
-        expect(db.notices).toHaveLength(3)
+        expect(db.notices).toHaveLength(4)
         expect(db.client).toEqual(["r1"])
     })
 
     it("goes to the same people on the day it expires", async () => {
         start(due(0))
         expect(await run()).toMatchObject({ expiringToday: 1, reminded: 0 })
-        expect(told()).toEqual(["accountant", "admin", "staff"])
+        expect(told()).toEqual(["accountant", "admin", "staff", "tasked"])
         expect(db.notices[0].type).toBe("NOTE_EXPIRING")
     })
 
@@ -112,7 +117,7 @@ describe("a record's reminder", () => {
         start(due(10, { createdBySuperAdminId: "sa" }))
         await run()
         expect(db.notices.filter(notice => notice.superAdminId)).toEqual([])
-        expect(told()).toEqual(["accountant", "admin", "staff"])
+        expect(told()).toEqual(["accountant", "admin", "staff", "tasked"])
     })
 
     it("stays owed while nobody at work sees the client, and goes once somebody does", async () => {
@@ -124,7 +129,7 @@ describe("a record's reminder", () => {
             db.people = PEOPLE
             await run()
             expect(db.record[mark]).toBe(true)
-            expect(told()).toEqual(["accountant", "admin", "staff"])
+            expect(told()).toEqual(["accountant", "admin", "staff", "tasked"])
         }
     })
 

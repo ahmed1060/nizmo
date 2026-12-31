@@ -285,9 +285,10 @@ their own tries until they ask for this list, then to go through it one by one.
   (§7.66, #588, #597 to #600). The owner put this off, with no rush. A day off
   was rolled back for real in the last days of December, and it worked.
 - Who sees which clients (CLIENTS_PLAN.md §9.2, #661): an employee's Clients
-  page with only theirs, a link to a client that isn't, a task for one with its
-  name alone, adding someone to a client and taking them off, the Responsible
-  column and its filter as an Admin, and giving a role See all clients.
+  page with only theirs, a link to a client that isn't, a task for one, which
+  opens the client while it's open and only names it after (#677), adding
+  someone to a client and taking them off, the Responsible column and its filter
+  as an Admin, and giving a role See all clients.
 - A client's page with its lists 5 to a page (§7.66, #587).
 - Client records (CLIENTS_PLAN.md §9.1, #659): adding and renewing a document and
   a text record, changing what an empty section holds, a section's own page on a
@@ -1554,7 +1555,7 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | log 2026-11-07 #215 | Done | No | A place picked from the search names the location and always drops the pin | #215; lib/place-search.ts |
 | log 2026-11-11 #254 | Done | No | The cash advance screens' Arabic is neutral as to who reads it | #254; lib/cash-advances-arabic.test.ts |
 | §9.1 | Done | No | Client records: the last five on a client's page, sections with a type and a page of their own | #659; lib/record-sections.ts, components/records, app/(dashboard)/dashboard/clients/[id]/sections, migration 20270420000000. its database change goes in with it. One old record has no file |
-| §9.2 | Done | No | Which clients someone sees: those they're on, unless their role has See all clients | #661; lib/services/client-visibility.ts, components/clients/ClientTeam.tsx, model ClientStaff, clients.view_all, migration 20270421000000. its database change goes in with it. The built-in Admin alone sees all until the owner gives the permission to others |
+| §9.2 | Done | No | Which clients someone sees: those they're on or have an open task for, unless their role has See all clients | #661, and #677 for the open task; lib/services/client-visibility.ts, components/clients/ClientTeam.tsx, model ClientStaff, clients.view_all, migration 20270421000000. its database change goes in with it. The built-in Admin alone sees all until the owner gives the permission to others |
 
 ### 5.8 Client portal, from `CLIENT_PORTAL_PLAN.md`
 
@@ -17999,7 +18000,7 @@ An advance for a particular task or client was here, and moved to §7.9 on
 - A record's text is kept as it's written, and whoever has View records and sees the client reads it. So the form says not to write passwords in it, only where they're kept.
 - On a client's page the 5 are by when each was added, edited or renewed last. Renew and Complete renewal are on the section's page and on Records.
 
-### CLIENTS_PLAN.md §9.2 Client visibility by assignment (Done, #661)
+### CLIENTS_PLAN.md §9.2 Client visibility by assignment (Done, #661, #677)
 
 > **Status: Done** · **Verified: No**
 
@@ -18012,9 +18013,9 @@ An advance for a particular task or client was here, and moved to §7.9 on
 
 - The mockup is approved. One responsible accountant for each client, whose name and number the client's people see, and any number of other employees who see the client and work on it.
 - See all clients is the built-in Admin role's alone at first. The owner gives it to others once the feature is out.
-- A client record's expiry reminder goes to everyone who sees the client: its responsible accountant, the others on it, and whoever sees every client. That's for every record, and whoever added it isn't told for adding it.
+- A client record's expiry reminder goes to everyone who sees the client: its responsible accountant, the others on it, whoever has an open task for it, and whoever sees every client. That's for every record, and whoever added it isn't told for adding it.
 - Nobody is added to clients by themselves as it goes live, whatever work they have. The owner adds whoever needs one.
-- Someone given a task for a client they aren't on sees the client's name on the task and nothing else: the client's page and records don't open. If they need them, they're added to the client.
+- Someone with an open task for a client they aren't on sees the client as if they were on it, like its accountant, until the task closes. This replaced, later the same day, the first answer: that they see the client's name on the task and nothing else.
 
 **As built (#661):**
 
@@ -18024,9 +18025,20 @@ An advance for a particular task or client was here, and moved to §7.9 on
 - Whoever adds a client and doesn't see them all is on it from the start.
 - The accountant is picked, and the others added and removed, in Who's responsible for this client on its page, by whoever holds `clients.pick_accountant`, now "Pick who's responsible for a client". It no longer needs the client portal, and the picker is gone from the tax position's foot.
 - The Clients page has a Responsible column in place of who added the client.
-- A record's expiry reminder goes to each of the people who see the client once, of those at work whose role holds See records. While there's nobody to tell, it isn't marked as sent, and goes once there is.
+- A record's expiry reminder goes to each of the people who see the client once, those with an open task for it too, of those at work whose role holds See records. While there's nobody to tell, it isn't marked as sent, and goes once there is.
 - A task made from an approved request, or added under another task, keeps that one's client whoever makes it.
-- A renewal's task given to someone who isn't on the client doesn't show them the record's text or let them renew it. They hand it in as one who can't renew records does, and the record waits for whoever sees the client.
+- A renewal's task given to someone who isn't on the client doesn't show them the record's text or let them renew it. They hand it in as one who can't renew records does, and the record waits for whoever sees the client. Since #677 its people see the client while it's open, so they read the record and renew it as their role allows.
+
+**An open task opens its client (#677):**
+
+- It's in the same one rule, `lib/services/client-visibility.ts`, so every way in follows it: the page, records and files, and whatever else is the client's. It's read from the task each time. Nothing is stored, and there's no migration.
+- Open is Pending, In progress and Pending confirmation (`OPEN_TASK_STATUSES`, `lib/task-reviewed.ts`), as it already was where someone becomes an owner. Approved, Awaiting rating, Completed and Rejected are closed: their people have nothing left to do on it, and work can wait for its rating for months. One sent back to work opens the client again.
+- Only the people on it now. Someone a transfer took off it stops seeing the client, even with a part of theirs still to settle.
+- It changes which clients they see, not what they may do: their role decides that, as for anyone on the client. They aren't named under Who's responsible for this client, and the client's own people don't see them there.
+- Whoever may give a task to someone opens its client to them with it, and whoever may put themselves on one, to themselves.
+- Someone taken off a client while they have an open task for it still sees it until the task closes.
+- They're offered the client when they ask for a task, and a team leader who reviews their request is too, if they see the client themselves.
+- An obligation doesn't open its client: only its name shows. Whether it should is asked of the owner, and not decided.
 
 ---
 

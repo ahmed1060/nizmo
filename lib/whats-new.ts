@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-31",
+        en: "While you have an open task for a client, you now see that client and its records, even if you weren't added to it. What you can open and change there is what your role allows. Its records' expiry reminders reach you too. Once the task is approved or rejected, or given to someone else, only the client's name on it stays.",
+        ar: "أصبح يظهر لك العميل وسجلاته ما دامت لديك مهمة مفتوحة له، حتى إن لم تكن مضافًا إليه. ويبقى ما يمكنك فتحه وتعديله بحسب دورك، وتصلك تنبيهات انتهاء سجلاته أيضًا. وبعد قبول المهمة أو رفضها أو نقلها إلى غيرك، يبقى اسم العميل فقط ظاهرًا عليها.",
+    },
+    {
+        on: "2026-12-31",
         en: "An absent day can now be turned into leave from Attendance's Exceptions, for someone who was on leave and didn't record it: pick the type, and whether its days come out of the leave balance or the salary. If they've already asked for leave on that day, their request is approved from there. The balance is that of the year the day is in. It's for whoever both corrects attendance and approves leave, and it can be undone until the month's payroll is approved.",
         ar: "أصبح من الممكن تحويل يوم الغياب إلى إجازة من الاستثناءات في صفحة الحضور، لمن كان في إجازة ولم يسجّلها: يُختار نوعها، وخصم أيامها من رصيد الإجازات أو من الراتب. وإذا كان للموظف طلب إجازة في ذلك اليوم، تتم الموافقة عليه من المكان نفسه. والرصيد هو رصيد السنة التي يقع فيها اليوم. ويظهر ذلك لمن يصحّح الحضور ويوافق على الإجازات معًا، ويمكن التراجع عنه حتى اعتماد راتب الشهر.",
     },

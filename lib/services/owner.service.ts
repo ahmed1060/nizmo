@@ -3,6 +3,7 @@ import { calendarDateStr } from "@/lib/time"
 import { startOfDate } from "@/lib/contract-start"
 import { lockNotAvailable } from "@/lib/postgres-lock"
 import { monthOf, monthsReached, monthsSpanned, ownerIn, ownerSince, planOwner } from "@/lib/owners"
+import { OPEN_TASK_STATUSES } from "@/lib/task-reviewed"
 import type { Prisma } from "@prisma/client"
 import { LOCK_WAIT, lockMonths, lockPersonDates, lockedMonths } from "./attendance-lock"
 
@@ -32,8 +33,7 @@ class RepeatSourceBusy extends Error {
     }
 }
 
-// Not yet finished: work done but not reviewed is still theirs to answer for.
-const OPEN_TASK = ["PENDING", "IN_PROGRESS", "PENDING_CONFIRMATION"] as const
+// Not yet finished, as a task is (OPEN_TASK_STATUSES).
 const OPEN_OBLIGATION = ["PENDING", "IN_PROGRESS", "PENDING_CONFIRMATION"]
 
 /**
@@ -180,7 +180,7 @@ export class OwnerService {
                 }
                 const repeating = ids.length ? await stillToRecur(tx, { ...assignment, id: { in: ids } }) : []
                 // An owner is given no work: theirs still open is moved first; finished, it stays in their history.
-                const tasks = await tx.task.findMany({ where: { status: { in: [...OPEN_TASK] }, assignees: { some: { id: userId } } }, select: { id: true, title: true }, orderBy: { createdAt: "asc" } })
+                const tasks = await tx.task.findMany({ where: { status: { in: [...OPEN_TASK_STATUSES] }, assignees: { some: { id: userId } } }, select: { id: true, title: true }, orderBy: { createdAt: "asc" } })
                 const obligations = await tx.obligation.findMany({ where: { status: { in: OPEN_OBLIGATION }, ...assignment }, select: { id: true, title: true }, orderBy: { createdAt: "asc" } })
                 // A repeating one, finished, makes its next one: someone takes their place in it (§7.33, 33a).
                 const asRepeating = repeating.map(({ obl }) => ({ kind: "repeating" as const, id: obl.id, title: obl.title }))

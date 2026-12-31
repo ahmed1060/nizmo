@@ -280,9 +280,10 @@ async function removeFiles(files: readonly RecordFile[], companyId: string) {
  * Who a record's notices go to: everyone at work who sees its client and may
  * open its records, whoever added it (the owner, 31 December;
  * CLIENTS_PLAN.md §9.2). That's the client's responsible accountant, the
- * others who work on it, and whoever sees every client; each once, however
- * many ways they see it. Null in a company whose package has no records:
- * its people aren't owed one, as its link opens for nobody there.
+ * others who work on it, whoever has an open task for it, and whoever sees
+ * every client; each once, however many ways they see it. Null in a company
+ * whose package has no records: its people aren't owed one, as its link
+ * opens for nobody there.
  */
 async function toldOf(tx: Prisma.TransactionClient, clientId: string): Promise<string[] | null> {
     const client = await tx.client.findUnique({ where: { id: clientId }, select: { companyId: true } })
@@ -882,8 +883,8 @@ export class RecordService {
     /**
      * Whether someone may record a renewed document (LATER_CHANGES_PLAN.md
      * §7.62): they add and edit their company's records, and see the client
-     * it's of (CLIENTS_PLAN.md §9.2). Whoever has a renewal's task for a
-     * client they aren't on hands it in as one who can't renew it does, and
+     * it's of (CLIENTS_PLAN.md §9.2), as whoever has its task does while it's
+     * open. One who doesn't hands it in as one who can't renew it does, and
      * the record waits. Never a Super Admin, who sends no renewal. A record
      * deleted since is left to renewIn.
      */
