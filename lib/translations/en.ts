@@ -5511,7 +5511,7 @@ export const en = {
         client_person_email_in_use: "Someone in Nizmo already uses this email.",
         client_person_language: "Language",
         client_person_language_hint: "The invitation is sent in it, and the page that sets the password opens in it.",
-        client_person_note: "An invitation is emailed with a link to set a password, which works for 72\u00a0hours. The account shows this client's tax position only.",
+        client_person_note: "An invitation is emailed with a link to set a password, which works for 72\u00a0hours. The account shows this client's tax position, its approved account statements, the documents shared with it, and the Tax Authority's letters, alerts and notifications shown to it. It also shows the name of its responsible accountant, and their WhatsApp number if their profile has one.",
         client_person_send: "Send invitation",
         client_person_sent: "Invitation sent to {email}.",
         client_person_not_sent: "The invitation couldn't be sent, so no one was added. Try again.",

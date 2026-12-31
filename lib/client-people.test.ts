@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest"
 import { readFileSync } from "node:fs"
 import { clientPeopleUrl, personActions, personRefusal, personStatus } from "./client-people"
+import { ar } from "./translations/ar"
+import { en } from "./translations/en"
 
 /**
  * People who can sign in, on a client's page (CLIENT_PORTAL_PLAN.md §5.2,
@@ -120,6 +122,19 @@ describe("the section on a client's page", () => {
         expect(section).toContain("/invitation`, { method: 'POST' })")
         // Remove asks first, as a danger: its confirmation opens for the person picked, and removes them.
         expect(section).toMatch(/<ConfirmDialog\s+open=\{!!removing\}\s+danger\s[\s\S]*?onConfirm=\{remove\}/)
+    })
+})
+
+describe("Add person's note", () => {
+    it("says all the account shows, as the privacy policy does, not the tax position alone", () => {
+        for (const seen of ["tax position", "approved account statements", "documents shared with it", "Tax Authority's letters, alerts and notifications", "responsible accountant", "WhatsApp number"]) {
+            expect(en.client_person_note, seen).toContain(seen)
+        }
+        expect(en.client_person_note).not.toContain("only")
+        for (const seen of ["الموقف الضريبي", "كشوف حسابه المعتمدة", "المستندات", "مصلحة الضرائب", "المحاسب المسؤول", "رقم واتساب"]) {
+            expect(ar.client_person_note, seen).toContain(seen)
+        }
+        expect(ar.client_person_note).not.toContain("إلا")
     })
 })
 
