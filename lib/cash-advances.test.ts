@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { CASH_ADVANCE_MAX, balanceAfter, canTakeBack, cashAdvancesInUse, dayOf, forOf, heldPartKey, owedAsGiven, owedFromEntries, partsToPick, paysFirst, recordedBalanceAfter, signedAmount, type HeldPart } from "./cash-advances"
+import { CASH_ADVANCE_MAX, balanceAfter, canTakeBack, cashAdvancesInUse, dayOf, forOf, givenBalances, heldPartKey, owedAsGiven, owedFromEntries, partsToPick, paysFirst, recordedBalanceAfter, signedAmount, type HeldPart } from "./cash-advances"
 
 /** Cash advances' rules as the screens and the server both take them (CLIENTS_PLAN.md §7). */
 describe("cash advances", () => {
@@ -67,6 +67,18 @@ describe("cash advances", () => {
         expect(owedFromEntries([], given)).toBe(0)
         // Written at about the same time, on whichever side: only what has it owe less counts.
         expect(owedFromEntries([{ amount: -200, createdAt: at(-3600) }, { amount: 80, createdAt: at(2) }, { amount: -40, createdAt: at(-2) }], given)).toBe(120)
+    })
+
+    it("given to someone the company owes, says what's owed after it with no minus", () => {
+        const shown = (before: number, after: number | null, running = true) => givenBalances(before, after, running).map(line => [line.label, line.amount])
+        expect(shown(-1200, null)).toEqual([["advances_company_owes", 1200]])
+        expect(shown(-1200, -500)).toEqual([["advances_company_owes", 1200], ["cash_account_owed_after", 500]])
+        // Paid in full, and more than was owed: what they hold.
+        expect(shown(-1200, 0)).toEqual([["advances_company_owes", 1200], ["cash_account_recipient_balance_after", 0]])
+        expect(shown(-1200, 300)).toEqual([["advances_company_owes", 1200], ["cash_account_recipient_balance_after", 300]])
+        expect(shown(200, 900)).toEqual([["cash_account_recipient_balance", 200], ["cash_account_recipient_balance_after", 900]])
+        // For a task or a client, it's that part's own balance, not what's owed.
+        expect(shown(0, 700, false)).toEqual([["cash_account_recipient_balance", 0], ["cash_account_recipient_balance_after", 700]])
     })
 
     it("are for one task or one client, or neither (§7.9)", () => {

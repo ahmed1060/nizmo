@@ -165,6 +165,19 @@ export function settlementBalanceAfter(balance: number, amount: number): number 
     return balance < 0 && amount > 0 && amount <= -balance ? cents(balance + amount) : null
 }
 
+/**
+ * What Give custody shows of the person's balance, before it and after it
+ * once there's an amount. A running balance below zero is what the company
+ * owes them, said so and with no minus (LATER_CHANGES_PLAN.md §7.51).
+ */
+export function givenBalances(before: number, after: number | null, running: boolean) {
+    const owes = (balance: number) => running && balance < 0
+    return [
+        { label: owes(before) ? "advances_company_owes" : "cash_account_recipient_balance", amount: owes(before) ? -before : before } as const,
+        ...(after === null ? [] : [{ label: owes(after) ? "cash_account_owed_after" : "cash_account_recipient_balance_after", amount: owes(after) ? -after : after } as const]),
+    ]
+}
+
 /** Recipient balance after a recorded entry, using the already validated signed amount. */
 export function recordedBalanceAfter(kind: RecordedKind, balance: number, amount: number): number | null {
     if (kind === "GIVEN") return cents(balance + amount)

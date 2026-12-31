@@ -7,7 +7,7 @@ import { useToast } from '@/context/ToastContext'
 import DatePickerSingle from '@/components/DatePickerSingle'
 import { Button, Choice, Details, Dialog, Field, FileChip, FileChips, FilePicker, PageNote, Select, TextArea, TextInput } from '@/components/ui'
 import {
-    CASH_ADVANCE_NOTE_MAX, HANDOVER_ACCEPT, HANDOVER_FOLDER, clientChoices, purposeFor, heldPartKey, partsToPick, recordedBalanceAfter, refusalText, signedAmount, todayHere, type RecordedKind,
+    CASH_ADVANCE_NOTE_MAX, HANDOVER_ACCEPT, HANDOVER_FOLDER, clientChoices, givenBalances, purposeFor, heldPartKey, partsToPick, recordedBalanceAfter, refusalText, signedAmount, todayHere, type RecordedKind,
 } from '@/lib/cash-advances'
 import { CASH_ACCOUNT_TITLE_MAX, type CashFunding } from '@/lib/cash-accounts'
 import { cents } from '@/lib/task-costs'
@@ -38,6 +38,10 @@ const DONE: Record<RecordedKind, TranslationKey> = { GIVEN: 'advances_given_done
  * return or a correction says which part of the advance it's on, where
  * they hold money for a task or a client, and never takes that part below
  * zero.
+ *
+ * What an advance given comes to is right under its amount, and says what a
+ * balance below zero means: what the company owes them, not a minus
+ * (LATER_CHANGES_PLAN.md §7.51).
  *
  * What they hold is drawn again as it changes elsewhere while it's open
  * (REALTIME_PLAN.md, part 4a), and what's typed stays. Saving is the
@@ -241,10 +245,6 @@ export default function CashAdvanceDialog({ person, kind, today: companyToday, o
                             }))}
                         />
                     )}
-                    {fundingAfter !== null && fundingAfter < 0 && (
-                        <PageNote tone="waiting">{t(source?.value === OWN ? 'cash_account_own_negative' : 'cash_account_negative').replace('{amount}', money(fundingAfter))}</PageNote>
-                    )}
-                    {fundingAfter !== null && fundingAfter >= 0 && <Details items={[{ label: t('cash_account_balance_after'), value: <span className="ui-num">{money(fundingAfter)}</span> }]} />}
                     {accountId && <Field label={t('cash_account_transfer_title')}>{p => (
                         <TextInput {...p} name="transferTitle" value={transferTitle} maxLength={CASH_ACCOUNT_TITLE_MAX}
                             onChange={e => setTransferTitle(e.target.value)} dir="auto" required />
@@ -259,10 +259,10 @@ export default function CashAdvanceDialog({ person, kind, today: companyToday, o
                         ]} />
                     )}</Field>
                 )}
-                <Details items={[
-                    { label: kind === 'GIVEN' ? t('cash_account_recipient_balance') : balanceLabel, value: <span className="ui-num">{money(balance)}</span> },
-                    ...(after !== null ? [{ label: t(kind === 'GIVEN' ? 'cash_account_recipient_balance_after' : 'advances_balance_after'), value: <span className="ui-num">{money(after)}</span> }] : []),
-                ]} />
+                {kind !== 'GIVEN' && <Details items={[
+                    { label: balanceLabel, value: <span className="ui-num">{money(balance)}</span> },
+                    ...(after !== null ? [{ label: t('advances_balance_after'), value: <span className="ui-num">{money(after)}</span> }] : []),
+                ]} />}
                 {/* Only while the company has custody for a task or a client on (LATER_CHANGES_PLAN.md §7.42). */}
                 {kind === 'GIVEN' && offered?.data?.on && (
                     <Choice
@@ -292,6 +292,16 @@ export default function CashAdvanceDialog({ person, kind, today: companyToday, o
                 <Field label={t('advances_amount')} error={amountError}>{p => (
                     <TextInput {...p} name="amount" autoComplete="off" type="number" inputMode="decimal" min={0.01} step="0.01" value={amount} onChange={e => setAmount(e.target.value)} />
                 )}</Field>
+                {/* What it comes to, under the amount, so it's seen as it's typed (§7.51). */}
+                {kind === 'GIVEN' && <>
+                    {fundingAfter !== null && fundingAfter < 0 && (
+                        <PageNote tone="waiting">{t(source?.value === OWN ? 'cash_account_own_negative' : 'cash_account_negative').replace('{amount}', money(fundingAfter))}</PageNote>
+                    )}
+                    <Details items={[
+                        ...givenBalances(balance, after, !earmarking).map(line => ({ label: t(line.label), value: <span className="ui-num">{money(line.amount)}</span> })),
+                        ...(fundingAfter !== null && fundingAfter >= 0 ? [{ label: t('cash_account_balance_after'), value: <span className="ui-num">{money(fundingAfter)}</span> }] : []),
+                    ]} />
+                </>}
                 <DatePickerSingle name="date" label={t('advances_date')} value={date} maxDate={today} error={dateError} onChange={setDate} />
                 <Field label={t(kind === 'CORRECTION' ? 'advances_reason' : 'advances_note')} hint={t(kind === 'CORRECTION' ? 'advances_reason_hint' : 'advances_note_hint')} error={noteError}>{p => (
                     <TextArea {...p} name="note" autoComplete="off" rows={2} maxLength={CASH_ADVANCE_NOTE_MAX} value={note} onChange={e => setNote(e.target.value)} />

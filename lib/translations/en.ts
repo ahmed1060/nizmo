@@ -4769,6 +4769,7 @@ export const en = {
         cash_account_source_balance: "Source balance",
         cash_account_recipient_balance: "Recipient custody balance",
         cash_account_recipient_balance_after: "Recipient custody balance after transfer",
+        cash_account_owed_after: "Company owes after transfer",
         cash_account_balance_after: "Left after this",
         cash_account_negative: "This account goes below zero: {amount} after this. You can still give it.",
         cash_account_sources_failed: "Funding sources could not be loaded.",

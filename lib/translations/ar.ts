@@ -4745,6 +4745,7 @@ export const ar = {
         cash_account_source_balance: "رصيد المصدر",
         cash_account_recipient_balance: "رصيد عهدة المستلم",
         cash_account_recipient_balance_after: "رصيد عهدة المستلم بعد التحويل",
+        cash_account_owed_after: "المستحق على الشركة بعد التحويل",
         cash_account_balance_after: "الرصيد بعد الدفع",
         cash_account_negative: "سيصبح رصيد هذا الحساب أقل من الصفر: {amount} بعد الدفع. يمكن إعطاء العهدة رغم ذلك.",
         cash_account_sources_failed: "تعذر تحميل مصادر التمويل.",
