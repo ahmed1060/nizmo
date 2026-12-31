@@ -5,6 +5,7 @@ import Link from 'next/link'
 import useSWR from 'swr'
 import { BellIcon, CheckCircleIcon, DeviceMobileIcon, ExportIcon, PlusSquareIcon } from '@phosphor-icons/react/ssr'
 import { Button, Icon } from '@/components/ui'
+import { useInstallOffer } from '@/components/install/InstallOffer'
 import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
 import { turnOnHere, useThisDevice } from '@/lib/device-notices-client'
@@ -54,7 +55,9 @@ export function DeviceAsk({ api, settings, onNotNow }: {
     const before = useSyncExternalStore(subscribeNever, notNow, () => true)
     const [gone, setGone] = useState(false)
     const [on, setOn] = useState(false)
-    const possible = !!here && !here.id && (here.support === 'ok' || here.support === 'add-to-home') && !before && !gone
+    // An iPhone's steps are the offer to install's own: once that's in the panel, or done, they aren't said twice.
+    const steps = !useInstallOffer()?.choice
+    const possible = !!here && !here.id && (here.support === 'ok' || (here.support === 'add-to-home' && steps)) && !before && !gone
     const { data: offer } = useSWR<Offer>(possible ? api : null, fetcher)
 
     if (on) {

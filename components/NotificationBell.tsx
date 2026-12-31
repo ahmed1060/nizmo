@@ -20,6 +20,7 @@ import { useAdjustOnChange } from "@/lib/useAdjustOnChange"
 import { rose } from "@/lib/arrivals"
 import { bellAskedFor } from "@/lib/open-bell"
 import { clearRead, useThisDevice } from "@/lib/device-notices-client"
+import { InstallAsk } from "@/components/install/InstallOffer"
 import { DeviceAsk } from "@/components/notifications/DeviceAsk"
 
 export interface Notice {
@@ -71,7 +72,7 @@ export function NotificationsPanel({ id, notices, status, now, onFollow, onMarkA
     onMarkAll: () => void
     onRetry: () => void
     headingRef?: RefObject<HTMLHeadingElement | null>
-    /** Turning notifications on for this device, under the panel's top (LATER_CHANGES_PLAN.md §7.76). */
+    /** Installing the site (THIRD_CHANGES_PLAN.md §1.4) and turning notifications on for this device (LATER_CHANGES_PLAN.md §7.76), under the panel's top. */
     offer?: ReactNode
     readOnly?: boolean
 }) {
@@ -232,7 +233,10 @@ export default function NotificationBell({ initialUnreadCount = 0, portalAccount
             {isOpen && (
                 <NotificationsPanel id={panelId} notices={notices} status={data ? 'ready' : error ? 'failed' : 'loading'} now={now}
                     onFollow={follow} onMarkAll={markAll} onRetry={() => mutate()} headingRef={headingRef} readOnly={readOnly}
-                    offer={devices && <DeviceAsk api={devices} settings={portal ? '/portal/notification-preferences' : '/dashboard/notification-settings'} onNotNow={() => headingRef.current?.focus()} />} />
+                    offer={devices && <>
+                        <InstallAsk onDone={() => headingRef.current?.focus()} />
+                        <DeviceAsk api={devices} settings={portal ? '/portal/notification-preferences' : '/dashboard/notification-settings'} onNotNow={() => headingRef.current?.focus()} />
+                    </>} />
             )}
         </div>
     )
