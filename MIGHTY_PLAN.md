@@ -5,8 +5,8 @@ word, with a status for each point. New plans go in it too. It was put together
 on 31 December 2026, from `main` at `4b57c297`, and the 14 files it came from
 were then deleted.
 
-It holds 1791 points: 1374 done, and 161 pieces of work still open (§2).
-Of the ones done, 70 are verified and 1304 aren't yet.
+It holds 1791 points: 1376 done, and 159 pieces of work still open (§2).
+Of the ones done, 70 are verified and 1306 aren't yet.
 
 ## 1. How to read it
 
@@ -76,8 +76,8 @@ View raw, or in an editor.
 | `REALTIME_PLAN.md` | 32 | 17 | 0 | 5 | 7 | 3 | 3 |
 | `UI_PLAN.md` | 420 | 388 | 1 | 1 | 10 | 20 | 7 |
 | `mobile/RELEASE_PLAN.md` | 52 | 4 | 5 | 41 | 0 | 2 | 0 |
-| Everything else (§5.15) | 33 | 22 | 3 | 4 | 2 | 2 | 1 |
-| **All** | 1791 | 1374 | 36 | 177 | 120 | 84 | 70 |
+| Everything else (§5.15) | 33 | 24 | 2 | 3 | 2 | 2 | 1 |
+| **All** | 1791 | 1376 | 35 | 176 | 120 | 84 | 70 |
 
 ## 2. What's open now
 
@@ -164,7 +164,7 @@ is listed once. The first groups are in the owner's order.
 - **Not started** · mobile/RELEASE_PLAN.md Face · store-forms: Update both stores' forms and both privacy texts for face data. Paused; outside the code, the owner's to confirm
 - **Not started** · mobile/RELEASE_PLAN.md Face · legal: Each company confirms it's legally ready, then the system switch goes on. Paused; outside the code, the owner's to confirm
 
-### The app in the stores (33)
+### The app in the stores (32)
 
 - **In progress** · mobile/RELEASE_PLAN.md Right after · reminder-scheduler: 1. An outside scheduler runs the check-in reminder every 5 minutes. Outside the code, the owner's to confirm; System health shows whether it's on time
 - **In progress** · mobile/RELEASE_PLAN.md §0 · privacy-page: A privacy page that covers what the app collects. The missing text is needed before either store
@@ -198,7 +198,6 @@ is listed once. The first groups are in the owner's order.
 - **Not started** · mobile/RELEASE_PLAN.md §3 · 10-review: 10. Apple's review, with a demo account and notes. Outside the code, the owner's to confirm; Apple may refuse an app that is only a website
 - **Not started** · mobile/RELEASE_PLAN.md §4 · attestation-required: Refuse check-ins from an app that can't be verified. Outside the code, the owner's to confirm; only once real phones of both kinds pass
 - **Not started** · mobile/RELEASE_PLAN.md §4 · integrity-quota: Watch Google's limit of 10,000 checks a day. Outside the code, the owner's to confirm; matters only before a large rollout
-- **Not started** · mobile/README.md Building in GitHub · steady-test-key: One lasting key for test Android builds, so a new one installs over the old. Outside the code. The Android workflow takes a key kept as a GitHub secret and now checks how the app is signed (#651); that a new build installs over an older one hasn't been seen on a phone
 
 ### Fingerprint terminals (23)
 
@@ -226,11 +225,10 @@ is listed once. The first groups are in the owner's order.
 - **Not started** · ATTENDANCE_PLAN.md Phase 4 · later-plan-next: A plan PR for what comes next, from the first setup. Later item; fixes were made one by one (#355 to #366)
 - **Not started** · ATTENDANCE_PLAN.md Phase 4 · import-office-file: Check the import reads the file the office's PC software exports. Less needed now that the agent runs
 
-### Everything else that's open, or offered for later (46)
+### Everything else that's open, or offered for later (45)
 
 - **In progress** · CODEX_REVIEWS.md Waiting for Codex · catch-up: Bring the list of Codex reviews up to date after #535. Whether #547 and #550 were ever reviewed isn't recorded here
 - **In progress** · UI_PLAN.md log 2026-11-01 #145 · middle-dot: Follow-up: a middle dot between numbers reads as a zero in Arabic. Left for later in #145; most pages were moved off it since, one by one, but never all
-- **In progress** · Our records R10: Custody given by mistake to someone who stays below zero can be taken back. The fix started on the owner's word the same day, in a small PR of its own
 - **Not started** · LATER_CHANGES_PLAN.md §3.1 · rest-of-the-list: The other names of the planned 2,000 in Nizmo's list. Optional: "more can be added at any time"; learned spellings fill the gap
 - **Not started** · LATER_CHANGES_PLAN.md §3.1 · tax-update-email-names: The tax update email names everyone in the reader's language. Waits until the tax portal's work is over
 - **Not started** · LATER_CHANGES_PLAN.md §3.1 · tax-notices-names: The tax portal's own notices name the client and company in the reader's language. Waits until the tax portal's work is over
@@ -324,6 +322,9 @@ their own tries until they ask for this list, then to go through it one by one.
 - The site installed under the company's name and icon: on an iPhone, in Chrome
   on Android and on a computer, and over an iPhone's old copy
   (THIRD_CHANGES_PLAN.md §1.4, #650).
+- An Android build installed over the one before it (mobile/README.md, #655).
+  GitHub's builds from before #655 each had a key of their own, so the first new
+  one needs the old app uninstalled once.
 
 **With somebody else, or by a real run:**
 
@@ -984,7 +985,7 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | log 2026-12-22 #584 | Done | No | Client expenses in five columns; Cash accounts as a table, a page for each account | #584 merged 22 Dec; cash-advances/accounts/[accountId]/page.tsx, CashAccountPage.tsx, ClientExpensesTab.tsx. the owner approved the mockups, not a try of the built screens. The log calls Cash accounts 7.48; it's 7.51 |
 | log 2026-12-28 #639 | Done | No | The side menu shows in the account's language from the first page after sign-in | #639 merged 27 Dec (28 Dec in Cairo); lib/useWords.ts, lib/useModules.ts. the owner's try is still waiting (our records). Nothing left in it |
 | §7.51 · pr-649 | Done | No | Custody can be given to someone whose balance stays below zero | #649 merged 28 Dec; recordedBalanceAfter in lib/cash-advances.ts, cash_account_recipient_balance_after. the rule is in 7.51's text (4725) but the PR isn't named or logged, and What's new has no entry for it. no real use recorded |
-| not in any plan #651 | Done | No | Mobile builds split in two: one GitHub workflow for iPhone, one for Android | #651 merged 28 Dec; mobile-ios.yml and mobile-android.yml replace mobile.yml and mobile-check.yml; mobile/scripts/check-launch-url.mjs. no build by hand from the new workflows is recorded. Build numbers now start above 100. mobile/android/app/build.gradle:10 still names the old mobile.yml in a comment |
+| not in any plan #651 | Done | No | Mobile builds split in two: one GitHub workflow for iPhone, one for Android | #651 merged 28 Dec; mobile-ios.yml and mobile-android.yml replace mobile.yml and mobile-check.yml; mobile/scripts/check-launch-url.mjs. built by hand on 28 and 29 Dec (Android 104, iPhone 105 and 107); on `macos-15` the iPhone build from main never got a machine. #655 moved it to `macos-15-intel` (CAFM's `macos-26` had no machine either) and made the Android key required, as in CAFM. Build numbers now start above 100. mobile/android/app/build.gradle:10 still names the old mobile.yml in a comment |
 | not in any plan #652 | Done | No | iPhone app's header clear of the status bar; side bar opens with a swipe | #652 merged 28 Dec; NizmoViewController.swift (safe area), components/useSidebarSwipe.ts used in DashboardShell.tsx. two parts, see the items. No test, no DESIGN.md or What's new entry |
 | not in any plan #652 · side-bar-swipe | Done | No | Swipe from the page's edge opens the side bar on a phone, and an outward swipe closes it | components/useSidebarSwipe.ts: from 16 to 40 px of the edge, right side in Arabic, not over anything that scrolls sideways. on the website and in the app alike; no try on a phone recorded |
 | not in any plan #652 · iphone-build | Not started | No | Build and install new iPhone and Android apps, so the phone's whole screen reaches them (outside the code) | #658 took #652's frame out of the app's own Swift code, and added to Android's, so each needs a build made after it's live, from mobile-ios.yml and mobile-android.yml; none recorded. the swipe needs no build: it comes with the website |
@@ -2350,7 +2351,7 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | Point | Status | Verified | What | How we know, and notes |
 |---|---|---|---|---|
 | How it was checked · first-iphone-run | In progress | No | Try the app's own parts on a real iPhone, and files and camera on both phones | lines 452-453 say neither app has run on a phone; production held 23 check-ins from the app on 12 November (ATTENDANCE_PLAN.md line 2583). no iPhone run is recorded; neither is opening a PDF or saving a file in the app (#631) |
-| Building in GitHub · steady-test-key | Not started | No | One lasting key for test Android builds, so a new one installs over the old | mobile-android.yml uses ANDROID_DEBUG_KEYSTORE if it's set; no record that it is. outside the code. The Android workflow takes a key kept as a GitHub secret and now checks how the app is signed (#651); that a new build installs over an older one hasn't been seen on a phone |
+| Building in GitHub · steady-test-key | Done | No | One lasting key for test Android builds, so a new one installs over the old | #655; the Signing key step in mobile-android.yml. ANDROID_DEBUG_KEYSTORE is registered (seen set in the runs), but builds up to 104 never used it: the build looks in ~/.config/.android on GitHub's machine. Now it's used, and a manual build stops without it. Android 108, a try from #655's branch, is signed with it. that a new build installs over an older one hasn't been seen on a phone |
 | Waiting for Codex · catch-up | In progress | No | Bring the list of Codex reviews up to date after #535 | last checked 3 December; nothing listed for the PRs after #535, and #547 and #550, merged on 17 December, are still under Waiting. whether #547 and #550 were ever reviewed isn't recorded here |
 | §10 · outfit-font | Not started | No | Take the Outfit font out once no page uses it | still used: app/globals.css line 140, app/fonts.ts. a small clean-up; UI_PLAN.md doesn't mention it |
 | R1 | Info | - | The owner's own tries are put off until they ask for the list | the owner's word, 28 December 2026. the list is §3 |
@@ -2362,7 +2363,7 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | R7 | Dropped | - | A run-now button for the tax agent, and an hour that moves by itself | the owner's word, 27 December 2026. 8:00 is fixed; one run by hand is the `check` command |
 | R8 | Not started | No | 46 stored files are exact copies of others, about 45 MB | found while measuring the stored files, 27 December 2026. a finding; nothing is decided |
 | R9 | Not started | No | On the Super Admin's Home, two numbers open the whole list of companies | expiring subscriptions and banned companies link to /dashboard/companies with no filter (app/(dashboard)/dashboard/page.tsx). a finding; nothing is decided |
-| R10 | In progress | No | Custody given by mistake to someone who stays below zero can be taken back | a gap found on 31 December 2026 while reviewing #649. the fix started on the owner's word the same day, in a small PR of its own |
+| R10 | Done | No | Custody given by mistake to someone who stays below zero can be taken back | #654; owedAsGiven and canTakeBack in lib/cash-advances.ts. found on 31 December 2026 while reviewing #649; the rule is in LATER_CHANGES_PLAN.md §7.51 and §7.66 |
 | PR #29 | Done | No | Mobile app workflow (APK + iPhone .ipa, by hand); sign-in lockout fixes | #29 merged 2026-10-03. from the PR's title; not compared again with today's code |
 | PR #30 | Done | No | Face check prototype: easier liveness, step retries, and feedback when a step counts | #30 merged 2026-10-04. from the PR's title; not compared again with today's code |
 | PR #32 | Done | No | Check-in reminder: say what actually calls it | #32 merged 2026-10-04. from the PR's title; not compared again with today's code |
@@ -7252,7 +7253,10 @@ role may hold custody are given it.
   account and takes it from what the person holds, for a task or client
   first, then running custody. It's refused if they no longer hold all of it:
   a balance below zero means the company owes them (§7.42), which a reversal
-  must not invent.
+  must not invent. What the company owed them already as they were given it is
+  the exception: that part paid the debt and was never held, so taking it back
+  only has it owed again. Rolling custody back (§7.66) follows the same rule.
+  Not once they've left: their final settlement has paid what was owed.
 - **Kept from before:** the check that a giver may give custody to that
   person, §7.42's rules for custody below zero and settling it, and §7.42's
   switch for custody for a task or a client.
@@ -7953,7 +7957,7 @@ task cost's payment is its own record and goes with it.
 | An expense paid in cash or from custody, by someone or by itself | Approved and due again, with what custody paid put back on its balance | It was paid again, or it was from custody and they've left or custody is turned off |
 | A task's cost paid in cash or from custody | Due again, its share and its task unpaid, custody put back | The same, or the task was rated since, whose rating goes first |
 | Either added to a payslip | Off the payslip, and due again | The month's payroll is approved |
-| Custody given | Taken off them, and back to the cash account or the custody it came from | They no longer hold that much, it was reversed, or either has left |
+| Custody given | Taken off them, and back to the cash account or the custody it came from | They no longer hold that much, but for what the company owed them already as it was given (§7.51), it was reversed, or either has left |
 | Custody returned | Back on theirs: for the task or the client it was for while that's open, else their running balance | They've left |
 | A custody balance corrected | Corrected the other way | They no longer hold that much, or they've left |
 | Negative custody settled | Below zero again | They've left |
@@ -7966,7 +7970,8 @@ task cost's payment is its own record and goes with it.
   paid only while it's paid. Where a company pays by itself, a payment rolled
   back isn't made again by itself: it's paid from Employee costs.
 - **Never below zero:** custody is taken back only as far as they still hold
-  it, first from what it was given for. A cash account may go below zero, as
+  it, first from what it was given for. Someone already below zero as they were
+  given it goes back to what they were owed, and no further (§7.51). A cash account may go below zero, as
   it may when it's used.
 - **No button** on what a final settlement paid or settled, on custody moved
   because its task was decided or its client archived, on money passed on with
@@ -10765,6 +10770,12 @@ No migration.
 - **2026-12-28:** Names, step 8t (#646), the last: the staff screens that still
   named people, clients or a company in English on an Arabic page. No
   migration. What's left in one language, and why, is in step 8t.
+- **2026-12-31:** A fix to §7.51 and §7.66 (#654), found reviewing #649:
+  custody given by mistake to someone who stayed below zero couldn't be taken
+  back, by reversing the transfer or from the audit log, as they held none of
+  it. Now what paid the company's debt to them comes back, and is owed again.
+  A correction or a return still never takes a balance below zero. No
+  migration.
 <!-- END LATER_CHANGES_PLAN.md -->
 
 <!-- BEGIN THIRD_CHANGES_PLAN.md -->

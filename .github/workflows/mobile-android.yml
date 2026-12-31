@@ -34,7 +34,6 @@ jobs:
       NIZMO_CLOUD_PROJECT_NUMBER: ${{ vars.NIZMO_CLOUD_PROJECT_NUMBER }}
       # A secret cannot be read in a step's `if`; whether one is set can.
       HAS_SERVICES: ${{ github.event_name == 'workflow_dispatch' && secrets.GOOGLE_SERVICES_JSON != '' }}
-      HAS_KEYSTORE: ${{ github.event_name == 'workflow_dispatch' && secrets.ANDROID_DEBUG_KEYSTORE != '' }}
     defaults:
       run:
         working-directory: mobile
@@ -45,6 +44,39 @@ jobs:
         run: |
           echo '::error::Choose a branch under Use workflow from.'
           exit 1
+
+      # A manual build goes on phones, and Android refuses an update signed with
+      # another key. Without the key the run stops here, before it builds anything.
+      # Pull requests only compile, with a throwaway key.
+      - name: Signing key
+        if: github.event_name == 'workflow_dispatch'
+        working-directory: .
+        env:
+          ANDROID_DEBUG_KEYSTORE: ${{ secrets.ANDROID_DEBUG_KEYSTORE }}
+          EXPECTED: ${{ vars.NIZMO_ANDROID_CERT_SHA256 }}
+        run: |
+          if [ -z "$ANDROID_DEBUG_KEYSTORE" ]; then
+            echo "::error::Add the secret ANDROID_DEBUG_KEYSTORE first (Settings → Secrets and variables → Actions; mobile/README.md, Building in GitHub)."
+            exit 1
+          fi
+          # The build is told where its key is: on GitHub's machines it looks in
+          # ~/.config/.android, not ~/.android, and makes a new key if there's none.
+          # The alias and password are Android's own for a debug key.
+          keystore="$RUNNER_TEMP/android/debug.keystore"
+          mkdir -p "$RUNNER_TEMP/android"
+          echo "ANDROID_USER_HOME=$RUNNER_TEMP/android" >> "$GITHUB_ENV"
+          ( umask 077 && printf '%s' "$ANDROID_DEBUG_KEYSTORE" | base64 --decode --ignore-garbage > "$keystore" )
+          if ! keytool -exportcert -keystore "$keystore" -storepass android -alias androiddebugkey -file "$RUNNER_TEMP/cert.der" > /dev/null 2>&1; then
+            echo "::error::ANDROID_DEBUG_KEYSTORE isn't an Android debug keystore in base64."
+            exit 1
+          fi
+          expected="$(printf '%s' "$EXPECTED" | tr -d ': \t\r\n' | tr 'A-F' 'a-f')"
+          actual="$(sha256sum "$RUNNER_TEMP/cert.der" | cut -d ' ' -f 1)"
+          if [ -n "$expected" ] && [ "$actual" != "$expected" ]; then
+            echo "::error::The key's fingerprint is $actual, not NIZMO_ANDROID_CERT_SHA256. Phones would refuse the update."
+            exit 1
+          fi
+          echo "EXPECTED_SIGNER=$actual" >> "$GITHUB_ENV"
 
       - uses: actions/checkout@v5
         with:
@@ -74,13 +106,6 @@ jobs:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
 
-      - name: Signing key
-        if: ${{ env.HAS_KEYSTORE == 'true' }}
-        env:
-          ANDROID_DEBUG_KEYSTORE: ${{ secrets.ANDROID_DEBUG_KEYSTORE }}
-        # Where the Android build looks for its debug key.
-        run: mkdir -p ~/.android && printf '%s' "$ANDROID_DEBUG_KEYSTORE" | base64 --decode > ~/.android/debug.keystore
-
       - name: Copy the site's address into the app
         run: npx cap sync android
 
@@ -94,8 +119,7 @@ jobs:
         run: ./gradlew assembleDebug --no-daemon -PnizmoVersionCode="$NIZMO_BUILD_NUMBER" -PnizmoVersionName="1.0.$NIZMO_BUILD_NUMBER"
 
       - name: Verify APK identity and signing
-        env:
-          EXPECTED_SIGNER: ${{ github.event_name == 'workflow_dispatch' && vars.NIZMO_ANDROID_CERT_SHA256 || '' }}
+        # EXPECTED_SIGNER comes from the Signing key step, so manual runs only.
         run: |
           apk=android/app/build/outputs/apk/debug/app-debug.apk
           tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -name '[0-9]*' ! -name '*-*' | sort -V | tail -n 1)"
@@ -107,9 +131,8 @@ jobs:
           fi
           "$tools/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/nizmo-signers.txt"
           signer="$(sed -n 's/^.*certificate SHA-256 digest: *\([0-9a-f]*\)$/\1/p' "$RUNNER_TEMP/nizmo-signers.txt" | sort -u)"
-          expected="$(printf '%s' "$EXPECTED_SIGNER" | tr -d ':[:space:]' | tr 'A-F' 'a-f')"
-          if [ -n "$EXPECTED_SIGNER" ] && [ "$signer" != "$expected" ]; then
-            echo "::error::The APK signer does not match NIZMO_ANDROID_CERT_SHA256."
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && [ "$signer" != "$EXPECTED_SIGNER" ]; then
+            echo "::error::The APK isn't signed with the key in ANDROID_DEBUG_KEYSTORE."
             exit 1
           fi
 
@@ -126,6 +149,7 @@ jobs:
             printf '### Nizmo Android build %s\n\n' "$NIZMO_BUILD_NUMBER"
             printf 'Branch: `%s` · Commit: `%s`\n\n' "$GITHUB_REF_NAME" "$(git rev-parse --short HEAD)"
             printf 'Site: %s\n\n' "$NIZMO_URL"
+            printf 'Signing key (SHA-256): `%s`\n\n' "$EXPECTED_SIGNER"
             echo 'Download the APK under **Artifacts**.'
           } >> "$GITHUB_STEP_SUMMARY"
 
