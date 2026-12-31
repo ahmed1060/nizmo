@@ -5,8 +5,8 @@ word, with a status for each point. New plans go in it too. It was put together
 on 31 December 2026, from `main` at `4b57c297`, and the 14 files it came from
 were then deleted.
 
-It holds 1791 points: 1377 done, and 158 pieces of work still open (§2).
-Of the ones done, 70 are verified and 1307 aren't yet.
+It holds 1792 points: 1378 done, and 158 pieces of work still open (§2).
+Of the ones done, 70 are verified and 1308 aren't yet.
 
 ## 1. How to read it
 
@@ -76,8 +76,8 @@ View raw, or in an editor.
 | `REALTIME_PLAN.md` | 32 | 17 | 0 | 5 | 7 | 3 | 3 |
 | `UI_PLAN.md` | 420 | 388 | 1 | 1 | 10 | 20 | 7 |
 | `mobile/RELEASE_PLAN.md` | 52 | 4 | 5 | 41 | 0 | 2 | 0 |
-| Everything else (§5.15) | 33 | 24 | 2 | 3 | 2 | 2 | 1 |
-| **All** | 1791 | 1377 | 34 | 176 | 120 | 84 | 70 |
+| Everything else (§5.15) | 34 | 25 | 2 | 3 | 2 | 2 | 1 |
+| **All** | 1792 | 1378 | 34 | 176 | 120 | 84 | 70 |
 
 ## 2. What's open now
 
@@ -2363,6 +2363,7 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | R8 | Not started | No | 46 stored files are exact copies of others, about 45 MB | found while measuring the stored files, 27 December 2026. a finding; nothing is decided |
 | R9 | Not started | No | On the Super Admin's Home, two numbers open the whole list of companies | expiring subscriptions and banned companies link to /dashboard/companies with no filter (app/(dashboard)/dashboard/page.tsx). a finding; nothing is decided |
 | R10 | Done | No | Custody given by mistake to someone who stays below zero can be taken back | #654; owedAsGiven and canTakeBack in lib/cash-advances.ts. found on 31 December 2026 while reviewing #649; the rule is in LATER_CHANGES_PLAN.md §7.51 and §7.66 |
+| R11 | Done | No | Give custody shows what it comes to under the amount, and says what the company owes with no minus | #662; givenBalances in lib/cash-advances.ts, CashAdvanceDialog.tsx. the owner approved the drawing on 31 December 2026; not tried on a real account |
 | PR #29 | Done | No | Mobile app workflow (APK + iPhone .ipa, by hand); sign-in lockout fixes | #29 merged 2026-10-03. from the PR's title; not compared again with today's code |
 | PR #30 | Done | No | Face check prototype: easier liveness, step retries, and feedback when a step counts | #30 merged 2026-10-04. from the PR's title; not compared again with today's code |
 | PR #32 | Done | No | Check-in reminder: say what actually calls it | #32 merged 2026-10-04. from the PR's title; not compared again with today's code |
@@ -7243,8 +7244,12 @@ role may hold custody are given it.
   running custody. A transfer from an account needs a note of what it's for.
   The form shows what's left after it; a source can go below zero, with a
   warning first. Giving custody credits the recipient even when their
-  running balance remains negative. The form shows the projected recipient
-  balance separately from the projected funding balance.
+  running balance remains negative. What it comes to is right under the
+  amount, as it's typed: the recipient's balance before it and after it, then
+  what's left at its source. A running balance below zero is said as what the
+  company owes them, before and after, with no minus. For a task or a client
+  it's named as what's held for that task or client, not as their balance
+  (#662).
 - **Hold custody** (a permission of its own, for one's own): only someone
   whose role has it can be given custody, and only a giver whose role has it
   can give from their own custody. Without it, a person never holds custody.
@@ -10775,6 +10780,11 @@ No migration.
   it. Now what paid the company's debt to them comes back, and is owed again.
   A correction or a return still never takes a balance below zero. No
   migration.
+- **2026-12-31:** Give custody's form (§7.51, #662): what it comes to moved
+  from above the amount to right under it, and a balance below zero is said as
+  what the company owes, with no minus. Given for a task or a client, it says
+  the balance is what's held for that alone. How it's worked out is as it
+  was. No migration.
 <!-- END LATER_CHANGES_PLAN.md -->
 
 <!-- BEGIN THIRD_CHANGES_PLAN.md -->
