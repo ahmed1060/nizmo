@@ -4,8 +4,8 @@ This is Nizmo's one plan file. It holds every plan worked on so far, word for
 word, with a status for each point. New plans go in it too. It was put together
 on 31 December 2026, from `main` at `4b57c297`.
 
-It holds 1791 points: 1358 done, and 167 pieces of work still open (§2).
-Of the ones done, 70 are verified and 1288 aren't yet.
+It holds 1791 points: 1359 done, and 166 pieces of work still open (§2).
+Of the ones done, 70 are verified and 1289 aren't yet.
 
 ## 1. How to read it
 
@@ -72,8 +72,8 @@ View raw, or in an editor.
 | `REALTIME_PLAN.md` | 32 | 17 | 0 | 5 | 7 | 3 | 3 |
 | `UI_PLAN.md` | 420 | 386 | 1 | 3 | 10 | 20 | 7 |
 | `mobile/RELEASE_PLAN.md` | 52 | 4 | 5 | 41 | 0 | 2 | 0 |
-| Everything else (§5.15) | 33 | 21 | 4 | 4 | 2 | 2 | 1 |
-| **All** | 1791 | 1358 | 45 | 184 | 120 | 84 | 70 |
+| Everything else (§5.15) | 33 | 22 | 4 | 3 | 2 | 2 | 1 |
+| **All** | 1791 | 1359 | 45 | 183 | 120 | 84 | 70 |
 
 ## 2. What's open now
 
@@ -165,7 +165,7 @@ is listed once. The first groups are in the owner's order.
 - **Not started** · mobile/RELEASE_PLAN.md Face · store-forms: Update both stores' forms and both privacy texts for face data. Paused; outside the code, the owner's to confirm
 - **Not started** · mobile/RELEASE_PLAN.md Face · legal: Each company confirms it's legally ready, then the system switch goes on. Paused; outside the code, the owner's to confirm
 
-### The app in the stores (33)
+### The app in the stores (32)
 
 - **In progress** · mobile/RELEASE_PLAN.md Right after · reminder-scheduler: 1. An outside scheduler runs the check-in reminder every 5 minutes. Outside the code, the owner's to confirm; System health shows whether it's on time
 - **In progress** · mobile/RELEASE_PLAN.md §0 · privacy-page: A privacy page that covers what the app collects. The missing text is needed before either store
@@ -199,7 +199,6 @@ is listed once. The first groups are in the owner's order.
 - **Not started** · mobile/RELEASE_PLAN.md §3 · 10-review: 10. Apple's review, with a demo account and notes. Outside the code, the owner's to confirm; Apple may refuse an app that is only a website
 - **Not started** · mobile/RELEASE_PLAN.md §4 · attestation-required: Refuse check-ins from an app that can't be verified. Outside the code, the owner's to confirm; only once real phones of both kinds pass
 - **Not started** · mobile/RELEASE_PLAN.md §4 · integrity-quota: Watch Google's limit of 10,000 checks a day. Outside the code, the owner's to confirm; matters only before a large rollout
-- **Not started** · mobile/README.md Building in GitHub · steady-test-key: One lasting key for test Android builds, so a new one installs over the old. Outside the code. The Android workflow takes a key kept as a GitHub secret and now checks how the app is signed (#651); that a new build installs over an older one hasn't been seen on a phone
 
 ### Fingerprint terminals (23)
 
@@ -315,6 +314,9 @@ their own tries until they ask for this list, then to go through it one by one.
 - The camera button, a photo and a scanned PDF made smaller (§7.77, #620, #621).
 - The company's name as a notification's title (§7.76, #632).
 - The side bar's swipe, and the iPhone app's header in a new build (#652).
+- An Android build installed over the one before it (mobile/README.md, #655).
+  GitHub's builds from before #655 each had a key of their own, so the first new
+  one needs the old app uninstalled once.
 
 **With somebody else, or by a real run:**
 
@@ -975,7 +977,7 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | log 2026-12-22 #584 | Done | No | Client expenses in five columns; Cash accounts as a table, a page for each account | #584 merged 22 Dec; cash-advances/accounts/[accountId]/page.tsx, CashAccountPage.tsx, ClientExpensesTab.tsx. the owner approved the mockups, not a try of the built screens. The log calls Cash accounts 7.48; it's 7.51 |
 | log 2026-12-28 #639 | Done | No | The side menu shows in the account's language from the first page after sign-in | #639 merged 27 Dec (28 Dec in Cairo); lib/useWords.ts, lib/useModules.ts. the owner's try is still waiting (our records). Nothing left in it |
 | §7.51 · pr-649 | Done | No | Custody can be given to someone whose balance stays below zero | #649 merged 28 Dec; recordedBalanceAfter in lib/cash-advances.ts, cash_account_recipient_balance_after. the rule is in 7.51's text (4725) but the PR isn't named or logged, and What's new has no entry for it. no real use recorded |
-| not in any plan #651 | Done | No | Mobile builds split in two: one GitHub workflow for iPhone, one for Android | #651 merged 28 Dec; mobile-ios.yml and mobile-android.yml replace mobile.yml and mobile-check.yml; mobile/scripts/check-launch-url.mjs. no build by hand from the new workflows is recorded. Build numbers now start above 100. mobile/android/app/build.gradle:10 still names the old mobile.yml in a comment |
+| not in any plan #651 | Done | No | Mobile builds split in two: one GitHub workflow for iPhone, one for Android | #651 merged 28 Dec; mobile-ios.yml and mobile-android.yml replace mobile.yml and mobile-check.yml; mobile/scripts/check-launch-url.mjs. built by hand on 28 and 29 Dec (Android 104, iPhone 105 and 107); on `macos-15` the iPhone build from main never got a machine. #655 moved it to `macos-26` and made the Android key required, as in CAFM. Build numbers now start above 100. mobile/android/app/build.gradle:10 still names the old mobile.yml in a comment |
 | not in any plan #652 | Done | No | iPhone app's header clear of the status bar; side bar opens with a swipe | #652 merged 28 Dec; NizmoViewController.swift (safe area), components/useSidebarSwipe.ts used in DashboardShell.tsx. two parts, see the items. No test, no DESIGN.md or What's new entry |
 | not in any plan #652 · side-bar-swipe | Done | No | Swipe from the page's edge opens the side bar on a phone, and an outward swipe closes it | components/useSidebarSwipe.ts: from 16 to 40 px of the edge, right side in Arabic, not over anything that scrolls sideways. on the website and in the app alike; no try on a phone recorded |
 | not in any plan #652 · iphone-build | Not started | No | Build and install a new iPhone app, so its header fix reaches phones (outside the code) | the fix is in the app's own Swift code, so it needs a build from mobile-ios.yml made after 28 Dec; none recorded. the swipe needs no build: it comes with the website |
@@ -2341,7 +2343,7 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | Point | Status | Verified | What | How we know, and notes |
 |---|---|---|---|---|
 | How it was checked · first-iphone-run | In progress | No | Try the app's own parts on a real iPhone, and files and camera on both phones | lines 452-453 say neither app has run on a phone; production held 23 check-ins from the app on 12 November (ATTENDANCE_PLAN.md line 2583). no iPhone run is recorded; neither is opening a PDF or saving a file in the app (#631) |
-| Building in GitHub · steady-test-key | Not started | No | One lasting key for test Android builds, so a new one installs over the old | mobile-android.yml uses ANDROID_DEBUG_KEYSTORE if it's set; no record that it is. outside the code. The Android workflow takes a key kept as a GitHub secret and now checks how the app is signed (#651); that a new build installs over an older one hasn't been seen on a phone |
+| Building in GitHub · steady-test-key | Done | No | One lasting key for test Android builds, so a new one installs over the old | #655; the Signing key step in mobile-android.yml. ANDROID_DEBUG_KEYSTORE is registered (seen set in the runs), but builds up to 104 never used it: the build looks in ~/.config/.android on GitHub's machine. Now it's used, and a manual build stops without it. Android 108, a try from #655's branch, is signed with it. that a new build installs over an older one hasn't been seen on a phone |
 | Waiting for Codex · catch-up | In progress | No | Bring the list of Codex reviews up to date after #535 | last checked 3 December; nothing listed for the PRs after #535, and #547 and #550, merged on 17 December, are still under Waiting. whether #547 and #550 were ever reviewed isn't recorded here |
 | §10 · outfit-font | Not started | No | Take the Outfit font out once no page uses it | still used: app/globals.css line 140, app/fonts.ts. a small clean-up; UI_PLAN.md doesn't mention it |
 | R1 | Info | - | The owner's own tries are put off until they ask for the list | the owner's word, 28 December 2026. the list is §3 |
