@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-31",
+        en: "Give custody now shows what it comes to right under the amount, as you type it. A balance below zero is shown as the amount still owed to that person, in place of a number with a minus.",
+        ar: "أصبحت نافذة صرف العهدة تعرض النتيجة أسفل المبلغ مباشرةً أثناء كتابته. ويظهر الرصيد الأقل من الصفر على أنه المبلغ المستحق لصاحب العهدة، بدلًا من رقم بعلامة سالب.",
+    },
+    {
+        on: "2026-12-31",
         en: "Custody can be given to someone whose balance is below zero, even if it stays below zero after it. Given from a cash account by mistake, it can now be reversed too, and their balance goes back to what it was.",
         ar: "يمكن إعطاء العهدة لمن رصيده أقل من الصفر، حتى إن بقي أقل من الصفر بعدها. وإذا أُعطيت بالخطأ من حساب نقدي، أصبح من الممكن عكس التحويل أيضًا، ويعود الرصيد كما كان.",
     },
