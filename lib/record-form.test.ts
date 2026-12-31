@@ -81,7 +81,8 @@ describe("editing a record from the Records page", () => {
         // Each holds a record of the company before, which Save or Delete would still act on.
         const LIST = readFileSync("components/records/RecordsList.tsx", "utf8")
         expect(LIST).toContain("const companyId = linkedCompanyId || selectedCompanyId")
-        expect(LIST).toContain("const scope = clientId ?? companyId")
+        // On one client's alone, the page lets go of it with the company, so the scope still changes (lib/lists-keep-their-place.test.ts).
+        expect(LIST).toContain("const scope = ofClient ?? companyId")
         expect(LIST).toContain("useAdjustOnChange([scope], () => { setViewing(null); setEditing(null); setDeleting(null) })")
     })
 
