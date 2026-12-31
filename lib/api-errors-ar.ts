@@ -299,6 +299,7 @@ export const REFUSALS_AR: Record<string, string> = {
     TEMPLATE_NAME_REQUIRED: "يُرجى إدخال اسم للقالب.",
     TEMPLATE_NAME_TAKEN: "يوجد قالب بهذا الاسم بالفعل.",
     INVALID_MONTH: "هذا ليس شهرًا.",
+    PUNCHES_NOT_KEPT: "لم تعد بصمات ذلك الشهر محفوظة، فلا يمكن حسابه من جديد. يُرجى اختيار شهر أحدث.",
     INVALID_CURSOR: "علامة الصفحة هذه غير صحيحة. يُرجى البدء من الصفحة الأولى.",
     REASON_REQUIRED: "يُرجى ذكر السبب.",
     CANNOT_CORRECT_OWN: "لا يمكن لأحد تصحيح حضوره بنفسه.",

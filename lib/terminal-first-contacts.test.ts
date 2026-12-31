@@ -232,7 +232,7 @@ describe("the migration, and the nightly job", () => {
     it("is pruned nightly, with the logs", () => {
         const prune = source("app/api/cron/prune/route.ts")
         expect(prune).toContain("TerminalFirstContactService.prune(),")
-        expect(prune).toContain("const [logs, notifications, challenges, counts, tabs, contacts] = await JobHeartbeatService.run(\"prune\"")
+        expect(prune).toContain("const { swept: [logs, notifications, challenges, counts, tabs, contacts], punches } = await JobHeartbeatService.run(\"prune\"")
     })
 
     it("is kept only once a request is taken, and never holds the terminal", () => {
