@@ -7,7 +7,7 @@ import { Button, ButtonLink, Dialog, EmptyState, LineCard, Panel, Person, Row, R
 import { useLanguage } from '@/context/LanguageContext'
 import { dayWithWeekday } from '@/lib/calendar-text'
 import { personName } from '@/lib/names'
-import type { TeamToday, TodayKind, TodayNames } from '@/lib/services/attendance-today.service'
+import type { TeamToday, TodayKind, TodayNames } from '@/lib/attendance-today'
 import { fetcher } from '@/lib/swr-fetcher'
 import type { TranslationKey } from '@/lib/translations'
 

@@ -79,24 +79,24 @@ beforeEach(() => {
 describe("waiting for your rating", () => {
     it("tells whoever may rate how many tasks and obligations wait for them, opening each list on Awaiting rating", async () => {
         const html = await home(at("ADMIN"))
-        expect(html).toMatch(tile(en.rating_waiting_tasks, "/dashboard/tasks?status=AWAITING_RATING"))
-        expect(html).toMatch(tile(en.rating_waiting_obligations, "/dashboard/obligations?status=AWAITING_RATING"))
+        expect(html).toMatch(tile(en.rating_waiting_tasks, "/dashboard/tasks?status=AWAITING_RATING&toDecide=1"))
+        expect(html).toMatch(tile(en.rating_waiting_obligations, "/dashboard/obligations?status=AWAITING_RATING&toDecide=1"))
         expect(html).toMatch(/<dd[^>]*>3<\/dd>/)
         expect(html).toMatch(/<dd[^>]*>1<\/dd>/)
     })
 
     it("opens a Team Leader's on their team's tasks and their team's obligations (review on PR 457)", async () => {
         const html = await home(at("TEAM_LEADER"))
-        expect(html).toMatch(tile(en.rating_waiting_tasks, "/dashboard/tasks?view=team&status=AWAITING_RATING"))
+        expect(html).toMatch(tile(en.rating_waiting_tasks, "/dashboard/tasks?view=team&status=AWAITING_RATING&toDecide=1"))
         // Their own obligations, where the list opens, are never the ones waiting for their rating.
-        expect(html).toMatch(tile(en.rating_waiting_obligations, "/dashboard/obligations?view=active&status=AWAITING_RATING"))
+        expect(html).toMatch(tile(en.rating_waiting_obligations, "/dashboard/obligations?view=active&status=AWAITING_RATING&toDecide=1"))
     })
 
     it("is there on someone's own dashboard too, for whoever may rate without the overview (review on PR 457)", async () => {
         const rater = (grants: Record<string, string>) => ({ user: { id: "e9", role: "EMPLOYEE", companyId: "c1", firstName: "Amal", grants: changedRole("EMPLOYEE", { "dashboard.decisions": "TEAM", ...grants }) } })
         const obligationsOnly = await home(rater({ "obligations.view": "TEAM", "obligations.rate": "TEAM", "dayoff.request": "OWN" }))
         expect(obligationsOnly).not.toContain(en.admin_overview)
-        expect(obligationsOnly).toMatch(tile(en.rating_waiting_obligations, "/dashboard/obligations?view=active&status=AWAITING_RATING"))
+        expect(obligationsOnly).toMatch(tile(en.rating_waiting_obligations, "/dashboard/obligations?view=active&status=AWAITING_RATING&toDecide=1"))
         expect(obligationsOnly).not.toMatch(tile(en.rating_waiting_tasks))
         expect(state.asked).toContain("waitingFor")
         const both = await home(rater({ "tasks.view": "TEAM", "tasks.rate": "TEAM", "obligations.view": "TEAM", "obligations.rate": "TEAM" }))

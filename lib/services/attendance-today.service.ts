@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma"
 import { grantFor, type Actor } from "@/lib/permissions/can"
 import type { Scope } from "@/lib/permissions/catalogue"
-import type { PersonNames } from "@/lib/names"
+import type { TeamToday, TodayKind, TodayNames } from "@/lib/attendance-today"
 import { seenAt } from "@/lib/permissions/home"
 import { sessionHasModule } from "@/lib/features/require"
 import { teamMemberWhere } from "@/lib/team-scope"
@@ -15,13 +15,6 @@ import { AttendancePolicyService } from "./attendance-policy.service"
 /** How someone's day reads so far, in one word. `NONE` is no punch yet; `IN_REVIEW`, one a person still has to accept. */
 export type OwnState = "NONE" | "IN_REVIEW" | "ON_TIME" | "LATE" | "HERE" | "LEAVE" | "REST" | "HOLIDAY" | "MISSION"
 export type OwnToday = { state: OwnState; arrived: string | null; left: string | null; lateMinutes: number }
-/** How many of those due today have come, are away, and haven't punched yet. */
-export type TeamToday = { came: number; onLeave: number; onMission: number; notYet: number }
-/** Which of those numbers someone is in. */
-export type TodayKind = keyof TeamToday
-/** Someone in one of them, with their first punch's wall-clock time, "2026-12-24T08:52:00", for those who came. */
-export type TodayPerson = PersonNames & { id: string; at: string | null }
-export type TodayNames = { date: string; people: Record<TodayKind, TodayPerson[]> }
 
 type Viewer = Actor & { id: string; companyId?: string | null; featureAccess?: unknown }
 
