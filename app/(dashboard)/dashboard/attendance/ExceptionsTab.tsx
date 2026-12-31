@@ -13,9 +13,11 @@ import type { TranslationKey } from '@/lib/translations'
 import { ActionStarts, useBusyAction } from '@/lib/useBusyAction'
 import { useLive, useWantedChannels } from '@/components/LiveUpdates'
 import { useArrivalsIn } from '@/components/useArrivals'
+import { useAddressState } from '@/components/filters/useAddressState'
+import OvertimePartDialog from '@/components/OvertimePartDialog'
 import AddPunchDialog from './AddPunchDialog'
 import AbsenceLeaveDialog, { type LeaveChoice, type LeaveOffer } from './AbsenceLeaveDialog'
-import type { Person } from './people'
+import { personChoices, type Person } from './people'
 import { nameIn } from '@/lib/names'
 import { checkoutDate } from '@/lib/attendance/checkout-date'
 import { DAY_OFF_TYPE_LABEL } from '@/lib/day-off-types'
@@ -30,16 +32,17 @@ import { lastDayOf, pad, useDayInAddress, useFigures, useMonthInAddress } from '
  * (AbsenceLeaveDialog.tsx); a missing punch is added, or its day
  * marked absent or accepted as it is, each with a reason (§6.9, PR 275); a
  * departure to confirm has its departure added or its early leave accepted
- * or excused (§6.9, PR 274); overtime is approved or rejected. What waits on the Requests page and the Employee
- * numbers and Face tabs is counted, and opens there. Every decision is
+ * or excused (§6.9, PR 274); overtime is approved, whole or in part, or
+ * rejected. What waits on the Requests page and the Employee numbers and
+ * Face tabs is counted, and opens there. Every decision is
  * audited and can be undone.
  *
  * On the building blocks (UI_PLAN.md §5 step 5, Attendance part 5, PR 151):
  * the month the other tabs are about, and a day of it, under the page header
- * (DESIGN.md §5.3), up to yesterday, the last day that's over; what waits
- * elsewhere as tiles that open it; the kinds as the building blocks' tabs,
- * kept in the address; each kind as a list (§5.4); and excusing, or turning
- * overtime down, in the building blocks' dialog.
+ * (DESIGN.md §5.3), up to yesterday, the last day that's over, and whose,
+ * as on Days; what waits elsewhere as tiles that open it; the kinds as the
+ * building blocks' tabs, kept in the address; each kind as a list (§5.4);
+ * and excusing, or turning overtime down, in the building blocks' dialog.
  */
 
 type RuleOutcome = { minutes: number; days: number; occurrence: number; note: string | null }
@@ -124,15 +127,21 @@ export default function ExceptionsTab({ q, companyId, today, topics }: { q: stri
 
     const [excusing, setExcusing] = useState<{ row: Named & { userId: string; date: string }; subject: Subject; outcome: Outcome } | null>(null)
     const [rejecting, setRejecting] = useState<Row | null>(null)
+    // A day's overtime, being approved in part.
+    const [parting, setParting] = useState<Row | null>(null)
     const [reason, setReason] = useState('')
     const [reasonError, setReasonError] = useState<string | undefined>()
     const [adding, setAdding] = useState<Row | null>(null)
     const [leaving, setLeaving] = useState<Row | null>(null)
 
-    const listUrl = over ? `/api/attendance/exceptions?${q}from=${from}&to=${to}` : null
-    const { data: body, error, isValidating, mutate } = useSWR(listUrl, fetcher)
     const { data: peopleBody } = useSWR(`/api/attendance/people?${q}`, fetcher)
     const people: Person[] = useMemo(() => peopleBody?.data?.people ?? [], [peopleBody])
+    // Whose, as on Days. Somebody not among those listed, as after another company is picked, is
+    // everyone, as the field then says: the page has the people before it opens this tab.
+    const [picked, setPicked] = useAddressState<string>('exceptionsOf', '')
+    const personId = people.some(x => x.id === picked) ? picked : ''
+    const listUrl = over ? `/api/attendance/exceptions?${q}from=${from}&to=${to}${personId ? `&userId=${encodeURIComponent(personId)}` : ''}` : null
+    const { data: body, error, isValidating, mutate } = useSWR(listUrl, fetcher)
     const data: Data | undefined = body?.data
     const companyField = companyId ? { companyId } : {}
 
@@ -165,8 +174,8 @@ export default function ExceptionsTab({ q, companyId, today, topics }: { q: stri
     })
     const decide = (row: { userId: string; date: string }, subject: Subject, outcome: Outcome, why?: string) =>
         act(`${outcome}:${row.userId}:${row.date}:${subject}`, '/api/attendance/decisions', json('POST', { ...companyField, userId: row.userId, date: row.date, subject, outcome, reason: why ?? null }), decisionWord(subject, outcome))
-    const overtime = (row: Row, status: 'APPROVED' | 'REJECTED', note?: string) =>
-        act(`${status}:${row.id}`, '/api/attendance/overtime', json('POST', { ...companyField, userId: row.userId, date: row.date, status, note: note || null }), status === 'APPROVED' ? 'req_approved' : 'req_rejected')
+    const overtime = (row: Row, status: 'APPROVED' | 'REJECTED', note?: string, part?: number) =>
+        act(`${status}:${row.id}`, '/api/attendance/overtime', json('POST', { ...companyField, userId: row.userId, date: row.date, status, ...(part ? { minutes: part } : {}), note: note || null }), status === 'APPROVED' ? 'req_approved' : 'req_rejected')
     const corrects = (row: { userId: string; teamLeaderId: string | null }) => row.userId !== me && p.canFor('attendance.correct', row.userId, row.teamLeaderId)
     const approvesOvertime = (row: Row) => row.userId !== me && p.canFor('attendance.approve_overtime', row.userId, row.teamLeaderId)
 
@@ -220,7 +229,8 @@ export default function ExceptionsTab({ q, companyId, today, topics }: { q: stri
         return n === undefined ? t(KIND_LABEL[k]) : `${t(KIND_LABEL[k])} (${num(n)}${more ? '+' : ''})`
     }
 
-    // What waits elsewhere: a tile each, opening where it's decided (DESIGN.md §5.5).
+    // What waits elsewhere: a tile each, opening where it's decided (DESIGN.md §5.5). It's everyone's,
+    // so the server counts none of it for one person.
     const waitingRequests = (c?.permissions ?? 0) + (c?.missing ?? 0)
     const waiting: Tile[] = [
         ...(waitingRequests > 0 ? [{ label: t('exc_tile_requests'), value: num(waitingRequests), href: '/dashboard/requests?tab=review' }] : []),
@@ -347,6 +357,7 @@ export default function ExceptionsTab({ q, companyId, today, topics }: { q: stri
             const decideOvertime = (r: Row) => (approvesOvertime(r) ? (
                 <span className="ui-row-actions">
                     <Button variant="primary" size="sm" disabled={action.running} busy={busyKey(`APPROVED:${r.id}`)} onClick={() => { void overtime(r, 'APPROVED') }}>{t('req_approve')}</Button>
+                    <Button size="sm" disabled={action.running} onClick={() => setParting(r)}>{t('exc_overtime_part')}</Button>
                     <Button size="sm" disabled={action.running} onClick={() => openReject(r)}>{t('req_reject')}</Button>
                 </span>
             ) : null)
@@ -401,6 +412,9 @@ export default function ExceptionsTab({ q, companyId, today, topics }: { q: stri
                 )}</Field>
                 <Field label={t('punch_day')}>{f => (
                     <Select {...f} value={day ? String(day) : ''} onChange={e => setDay(e.target.value ? Number(e.target.value) : null)} options={days} />
+                )}</Field>
+                <Field label={t('punch_person')}>{f => (
+                    <Select {...f} value={personId} onChange={e => setPicked(e.target.value)} options={[{ value: '', label: t('punch_everyone') }, ...personChoices(people, locale)]} />
                 )}</Field>
             </PeriodBar>
 
@@ -461,6 +475,14 @@ export default function ExceptionsTab({ q, companyId, today, topics }: { q: stri
             {leaving?.leave && (
                 <AbsenceLeaveDialog key={leaving.id} name={named(leaving)} day={leaving.date} offer={leaving.leave} busy={action.running}
                     onClose={() => { if (!action.running) setLeaving(null) }} onSave={choice => saveLeave(leaving, choice)} />
+            )}
+
+            {/* Part of it approved: how much, and what's left isn't paid. */}
+            {parting && (
+                <OvertimePartDialog key={parting.id} title={t('exc_overtime_part_title')} confirm={t('req_approve')}
+                    person={named(parting)} date={date(parting.date)} minutes={parting.overtimeMinutes} running={action.running}
+                    onClose={() => setParting(null)}
+                    onApprove={(part, why) => { void overtime(parting, 'APPROVED', why, part).then(ok => { if (ok) setParting(null) }) }} />
             )}
 
             {/* Turning overtime down: why is the decider's to say, or not. */}

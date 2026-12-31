@@ -68,19 +68,20 @@ export const EXCEPTION_LIST_LIMIT = 500
 export class AttendanceExceptionService {
     /**
      * What needs a decision between two dates, for the people the viewer
-     * sees. `waiting` counts what the other tabs hold for whoever decides it:
-     * null where the viewer decides none of it. `leave` says for whom they
-     * may turn an absent day into leave: those rows carry what it takes.
+     * sees, or one of them (`userId`). `waiting` counts what the other tabs
+     * hold for whoever decides it: null where the viewer decides none of it.
+     * `leave` says for whom they may turn an absent day into leave: those
+     * rows carry what it takes.
      */
     static async list(
         companyId: string,
-        query: { from: string; to: string },
+        query: { from: string; to: string; userId?: string | null },
         visible: Visibility,
         waitingFor: { permissions: Visibility | null; missing: Visibility | null; unmatched: boolean; leave?: (person: { userId: string; teamLeaderId: string | null }) => boolean },
         limit = EXCEPTION_LIST_LIMIT,
     ) {
         const range = { gte: wallClock(`${query.from}T00:00:00`), lte: wallClock(`${query.to}T00:00:00`) }
-        const base = { companyId, date: range, ...visibleWhere(visible) }
+        const base = { companyId, date: range, ...(query.userId ? { userId: query.userId } : {}), ...visibleWhere(visible) }
         // Decisions first: they are what each kind's list leaves out.
         const decisions = await prisma.attendanceDayDecision.findMany({
             where: base,

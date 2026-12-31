@@ -1,7 +1,10 @@
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { toDateString } from "@/lib/attendance/calendar"
+import { stillLeft } from "@/lib/day-off-carry"
+import { creditFor } from "@/lib/day-off-credit"
 import { companyHasModule } from "./company-package"
+import { moveCredit } from "./day-off-credit.service"
 import { changeLeaveDeduction, holdLeaveMonths } from "./day-off-salary"
 
 /**
@@ -29,7 +32,7 @@ export const leaveOver = (userId: string, date: string) => ({
 })
 
 export type LeaveOffer = {
-    /** Their leave balance, in days. */
+    /** What they've left, in days, in the year the leave is in: a closed year's own, for a day of it (LATER_CHANGES_PLAN.md §7.81). */
     credit: number
     /** Leave they asked for themselves that covers the day and still waits: decided, rather than recorded beside it. */
     asked: { id: string; type: string; from: string; to: string; reason: string | null } | null
@@ -41,7 +44,7 @@ export async function leaveOffers(companyId: string, rows: readonly { id: string
     const userIds = [...new Set(rows.map(r => r.userId))]
     const dates = rows.map(r => r.date).sort()
     const [people, waiting] = await Promise.all([
-        prisma.user.findMany({ where: { id: { in: userIds }, companyId }, select: { id: true, dayOffCredit: true } }),
+        prisma.user.findMany({ where: { id: { in: userIds }, companyId }, select: { id: true, dayOffCredit: true, dayOffCreditSnapshots: { select: { year: true, remainingCredit: true, carriedDays: true } } } }),
         prisma.dayOffRequest.findMany({
             where: {
                 userId: { in: userIds }, status: "PENDING", date: { lte: midnight(dates[dates.length - 1]) },
@@ -51,12 +54,13 @@ export async function leaveOffers(companyId: string, rows: readonly { id: string
             select: { id: true, userId: true, type: true, date: true, endDate: true, reason: true },
         }),
     ])
-    const creditOf = new Map(people.map(p => [p.id, Number(p.dayOffCredit)]))
+    const leftOf = new Map(people.map(p => [p.id, { balance: Number(p.dayOffCredit), closed: new Map(p.dayOffCreditSnapshots.map(s => [s.year, stillLeft(s)])) }]))
     const asked = waiting.map(w => ({ userId: w.userId, id: w.id, type: w.type as string, from: toDateString(w.date), to: toDateString(w.endDate ?? w.date), reason: w.reason }))
     return new Map(rows.flatMap((r): [string, LeaveOffer][] => {
-        const credit = creditOf.get(r.userId)
-        if (credit === undefined) return []
+        const left = leftOf.get(r.userId)
+        if (!left) return []
         const theirs = asked.find(a => a.userId === r.userId && a.from <= r.date && a.to >= r.date)
+        const credit = creditFor(theirs ? { date: theirs.from, endDate: theirs.to } : { date: r.date }, left)
         return [[r.id, { credit, asked: theirs ? { id: theirs.id, type: theirs.type, from: theirs.from, to: theirs.to, reason: theirs.reason } : null }]]
     }))
 }
@@ -81,7 +85,7 @@ export async function leavesRecorded(decisionIds: readonly string[]): Promise<Ma
  */
 export async function undoAbsenceLeave(tx: Prisma.TransactionClient, decision: { id: string; userId: string }) {
     const select = {
-        id: true, userId: true, type: true, date: true, endDate: true, status: true, daysDeducted: true, deductionType: true, createdAt: true,
+        id: true, userId: true, type: true, date: true, endDate: true, status: true, daysDeducted: true, deductionType: true,
         user: { select: { companyId: true } },
     } as const
     const first = await tx.dayOffRequest.findUnique({ where: { id: decision.id }, select })
@@ -98,12 +102,9 @@ export async function undoAbsenceLeave(tx: Prisma.TransactionClient, decision: {
         links = (await changeLeaveDeduction(tx, leave, 0).catch((e: Error) => {
             throw e.message === "MONTH_CLOSED" || e.message === "LEAVE_SETTLED" ? new Error("PAYROLL_MONTH_LOCKED") : e
         })).links
-    } else if (days > 0) {
-        // The yearly renewal changes a balance holding only the person: what this took was the old year's.
-        await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${leave.userId} FOR NO KEY UPDATE`
-        const renewed = await tx.auditLog.findFirst({ where: { action: "SYSTEM_DAY_OFF_RESET", entityId: leave.userId, createdAt: { gt: leave.createdAt } }, select: { id: true } })
-        if (renewed) throw new Error("ROLLBACK_CREDIT_RENEWED")
-        await tx.user.update({ where: { id: leave.userId }, data: { dayOffCredit: { increment: days } } })
+    } else if (days > 0 && !await moveCredit(tx, leave, days, 0)) {
+        // Back to the credit of the year the day is in, closed since or not; giving back is never short.
+        throw new Error("INSUFFICIENT_CREDIT")
     }
     await tx.dayOffRequest.delete({ where: { id: decision.id } })
     return { type: leave.type as string, daysToDeduct: days, deductionType: leave.deductionType, links }

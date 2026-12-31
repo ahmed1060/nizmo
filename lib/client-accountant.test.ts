@@ -1,5 +1,5 @@
 import { beforeEach, describe, it, expect, vi } from "vitest"
-import { createElement as h } from "react"
+import { createElement as h, type ReactNode } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { readFileSync } from "node:fs"
 import { ar } from "./translations/ar"
@@ -11,9 +11,10 @@ import { accountantReach, contractEnded, type ClientAccountant } from "./client-
 
 /**
  * The responsible accountant (CLIENT_PORTAL_PLAN.md §7, §12 step 9b;
- * DESIGN.md §5.5, A client's tax position, for the company's people; PR 343),
- * as the owner's mockup draws it: at the foot of a client's Tax position, a
- * select that saves when picked, for whoever may edit clients; beside it
+ * DESIGN.md §5.5; PR 343),
+ * as the owner's mockup draws it: in Who's responsible for this client on its
+ * page (CLIENTS_PLAN.md §9.2), a
+ * select that saves when picked, for whoever may pick one; beside it
  * the accountant's WhatsApp number, or a note saying why the client's people
  * can't write to anyone, with the way to fix it.
  *
@@ -39,9 +40,11 @@ type PanelProps = {
     accountant: ClientAccountant
     picker: { people: { id: string; name: string }[] | null; value: string; busy: boolean; onPick: (id: string) => void } | null
     editsProfile: boolean
+    portal?: boolean
+    children?: ReactNode
 }
 async function panel(props: Partial<PanelProps> & { accountant: ClientAccountant }) {
-    const { AccountantPanel } = await import("@/components/tax/ResponsibleAccountant")
+    const { AccountantPanel } = await import("@/components/clients/ResponsibleAccountant")
     return renderToStaticMarkup(h(AccountantPanel, { picker: null, editsProfile: false, ...props }))
 }
 const picker = (value: string, more: Partial<NonNullable<PanelProps["picker"]>> = {}) => ({ people: PEOPLE, value, busy: false, onPick: () => {}, ...more })
@@ -168,6 +171,25 @@ describe("beside it", () => {
     })
 })
 
+describe("in a company without the client portal", () => {
+    it("is who it is, with nothing about who the client's people can write to", async () => {
+        for (const accountant of [of(SADEK), of(null)]) {
+            const html = await panel({ accountant, picker: picker(accountant.person?.id ?? ""), portal: false })
+            expect(html).toContain("Responsible accountant</label>")
+            expect(html).not.toContain("ui-accountant-reach")
+            expect(html).not.toContain("ui-hint")
+        }
+    })
+})
+
+describe("under it", () => {
+    it("the others who work on the client, across the panel", async () => {
+        const html = await panel({ accountant: of(SADEK), children: h("p", null, "Others") })
+        expect(html).toMatch(/<p>Others<\/p><\/div>$/)
+        expect(rule(".ui-accountant-others")).toMatch(/flex:\s*1 1 100%;/)
+    })
+})
+
 describe("its look", () => {
     it("is a panel with a card's inside, its two parts side by side, stacked where there's no room", () => {
         const box = rule(".ui-accountant")
@@ -222,57 +244,32 @@ describe("its look", () => {
 })
 
 describe("on the client's page", () => {
-    const TAX = readFileSync("components/tax/TaxPosition.tsx", "utf8")
+    const TEAM = readFileSync("components/clients/ClientTeam.tsx", "utf8")
     const PAGE = readFileSync("app/(dashboard)/dashboard/clients/[id]/page.tsx", "utf8")
-    const OWN = readFileSync("components/tax/ResponsibleAccountant.tsx", "utf8")
+    const OWN = readFileSync("components/clients/ResponsibleAccountant.tsx", "utf8")
     const ROUTE = readFileSync("app/api/clients/accountant/route.ts", "utf8")
 
-    it("is at the foot of the Tax position, before the first file too", () => {
-        const panels = [...TAX.matchAll(/<ResponsibleAccountant clientId=\{clientId\} accountant=\{body\.accountant\} archived=\{body\.client\.archived\} picks=\{picks\} editsProfile=\{editsProfile\} onSaved=\{\(\) => mutate\(\)\} \/>/g)]
-        expect(panels).toHaveLength(2)
-        expect(TAX.indexOf("<ResponsibleAccountant", TAX.indexOf("tax_position_none_detail"))).toBeGreaterThan(-1)
-        expect(TAX.lastIndexOf("<ResponsibleAccountant")).toBeGreaterThan(TAX.lastIndexOf("<DataList"))
-    })
-
-    it("takes its select from clients.pick_accountant, and its profile links from the profile's own rule", () => {
-        expect(PAGE).toContain("<TaxPosition key={id} clientId={id} manages={can('tax.manage')} picks={can('clients.pick_accountant')} editsProfile={person => editsProfile({ can, viewer, person })} />")
+    it("is in Who's responsible for this client, with the others who work on it, for whoever sees the client", () => {
+        expect(PAGE).toContain("{client && <ClientTeam key={`team-${id}`} clientId={id} archived={archived} picks={can('clients.pick_accountant')} editsProfile={person => editsProfile({ can, viewer, person })} />}")
+        expect(TEAM).toContain("<ResponsibleAccountant clientId={clientId} accountant={accountant} archived={archived} picks={picks} editsProfile={editsProfile} portal={portal} onSaved={() => mutate()}>")
+        expect(readFileSync("components/tax/TaxPosition.tsx", "utf8")).not.toContain("ccountant")
+        expect(PAGE).not.toContain("clients.edit")
     })
 
     it("lists who may be picked only for whoever picks, on a client that isn't archived, and saves each pick", () => {
-        expect(OWN).toContain("if (picks && !archived) return <AccountantPicker clientId={clientId} accountant={accountant} editsProfile={edits} onSaved={onSaved} />")
-        expect(OWN).toContain("useSWR<{ data: { people: AccountantCandidate[] } }>(`/api/clients/accountant?clientId=${encodeURIComponent(clientId)}`, fetcher)")
+        expect(OWN).toContain("if (picks && !archived) return <AccountantPicker ")
+        expect(OWN).toContain("`/api/clients/accountant?clientId=${encodeURIComponent(clientId)}`")
         expect(OWN).toContain("method: 'PUT'")
         expect(OWN).toContain("JSON.stringify({ clientId, userId: id || null })")
     })
 
-    it("shows the picker on its own card to whoever picks without seeing the tax position, and only there (§7.43)", () => {
-        expect(PAGE).toContain("{!seesTax && features.has('TAX_POSITION') && can('clients.pick_accountant') && (")
-        expect(PAGE).toContain("<AccountantCard key={`accountant-${id}`} clientId={id} archived={archived} editsProfile={person => editsProfile({ can, viewer, person })} />")
-        const card = readFileSync("components/tax/ResponsibleAccountant.tsx", "utf8")
-        // Always the picker there: whoever sees it may pick.
-        expect(card).toContain("archived={archived} picks editsProfile={editsProfile}")
-        expect(PAGE).not.toContain("clients.edit")
-    })
-
-    it("takes the card's archived state from the page, so restoring the client brings the picker back at once (§7.43)", () => {
-        // The page's own state, which restoring reads again; not the card's first read, which stays as it was.
+    it("takes the archived state from the page, so restoring the client brings the picker back at once (§7.43)", () => {
         expect(PAGE).toContain("const archived = client ? !!client.archivedAt : !!sectionsBody?.data.client.archived")
-        const card = readFileSync("components/tax/ResponsibleAccountant.tsx", "utf8")
-        expect(card).not.toContain("archived={data.data.archived}")
     })
 
-    it("says so, with Try again, when the card doesn't load, instead of leaving nothing (§7.43)", () => {
-        const card = readFileSync("components/tax/ResponsibleAccountant.tsx", "utf8")
-        expect(card).toContain("title={t('client_accountant_load_failed')} action={<Button busy={isValidating} onClick={() => { void mutate() }}>{t('try_again')}</Button>}")
-        expect(card).not.toContain("if (!data) return null")
-        expect(en.client_accountant_load_failed).toBe("The responsible accountant didn't load.")
-        expect(ar.client_accountant_load_failed).toBe("تعذّر تحميل المحاسب المسؤول.")
-    })
-
-    it("is a route of the client portal's, for whoever may pick a client's accountant (§7.43)", () => {
-        expect(moduleForApiPath("/api/clients/accountant")).toBe("TAX_POSITION")
-        // The client's own details stay the Clients module's.
-        expect(moduleForApiPath("/api/clients")).toBe("CLIENTS")
+    it("is a route of the clients' own, for whoever may pick who's responsible (§7.43)", () => {
+        expect(moduleForApiPath("/api/clients/accountant")).toBe("CLIENTS")
+        expect(moduleForApiPath("/api/clients/staff")).toBe("CLIENTS")
         expect(ROUTE.match(/\{ permission: "clients\.pick_accountant" \}/g)).toHaveLength(2)
     })
 })

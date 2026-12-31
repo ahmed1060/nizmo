@@ -31,22 +31,29 @@ vi.mock("@/lib/services/day-off-salary", () => ({
 }))
 
 const date = new Date("2026-10-15T00:00:00.000Z")
-const world = { day: null as any, decision: null as any, leave: null as any, over: null as any, mission: null as any, credit: 5, renewed: null as any }
+const world = { day: null as any, decision: null as any, leave: null as any, over: null as any, mission: null as any, credit: 5, closed: [] as { year: number; remainingCredit: number; carriedDays: number }[] }
 const of = (kind: string) => did.filter(d => d[0] === kind)
 
 beforeEach(() => {
     did.length = 0
     state.locked = []
     state.closed = ""
-    Object.assign(world, { day: { status: "ABSENT", punchCount: 0 }, decision: null, leave: null, over: null, mission: null, credit: 5, renewed: null })
+    Object.assign(world, { day: { status: "ABSENT", punchCount: 0 }, decision: null, leave: null, over: null, mission: null, credit: 5, closed: [] })
     prismaMock.superAdmin.findUnique = async () => null
     prismaMock.user.findFirst = async ({ where }: any) => (where.companyId === "c1" ? { id: where.id } : null)
     prismaMock.user.updateMany = async ({ where, data }: any) => {
-        if (world.credit < where.dayOffCredit.gte) return { count: 0 }
+        if (world.credit < (where.dayOffCredit?.gte ?? -Infinity)) return { count: 0 }
         world.credit -= data.dayOffCredit.decrement
         return { count: 1 }
     }
-    prismaMock.user.update = async ({ data }: any) => { world.credit += data.dayOffCredit.increment; return {} }
+    // The years the yearly reset closed, each with its own balance (LATER_CHANGES_PLAN.md §7.81).
+    prismaMock.dayOffCreditSnapshot.findMany = async () => world.closed
+    prismaMock.dayOffCreditSnapshot.updateMany = async ({ where, data }: any) => {
+        const year = world.closed.find(s => s.year === where.year)
+        if (!year || year.remainingCredit < (where.remainingCredit?.gte ?? -Infinity)) return { count: 0 }
+        year.remainingCredit -= data.remainingCredit.decrement
+        return { count: 1 }
+    }
     prismaMock.attendanceDay.findUnique = async () => world.day
     prismaMock.attendanceDayDecision.findUnique = async () => world.decision
     prismaMock.attendanceDayDecision.create = async ({ data }: any) => { did.push(["decision", data]); return { id: "x1", ...data } }
@@ -56,7 +63,6 @@ beforeEach(() => {
     prismaMock.dayOffRequest.create = async ({ data }: any) => { did.push(["leave", data]); return data }
     prismaMock.dayOffRequest.delete = async ({ where }: any) => { did.push(["leaveGone", where.id]); return {} }
     prismaMock.missionRequest.findFirst = async () => world.mission
-    prismaMock.auditLog.findFirst = async () => world.renewed
 })
 
 const mark = async (more: Record<string, unknown> = {}, actor = "admin") => (await import("@/lib/services/attendance-absence-leave.service")).AttendanceAbsenceLeaveService
@@ -139,9 +145,34 @@ describe("turning an absent day into leave", () => {
     })
 })
 
+describe("a day in a year already closed, turned into leave in the next", () => {
+    const LAST = { date: "2026-12-30", days: 1 }
+    const old = (remainingCredit: number, carriedDays = 0) => { world.closed = [{ year: 2026, remainingCredit, carriedDays }] }
+
+    it("comes out of its own year's credit, and leaves the new year's", async () => {
+        old(3)
+        await mark(LAST)
+        expect([world.closed[0].remainingCredit, world.credit]).toEqual([2, 5])
+    })
+
+    it("isn't covered by the new year's, nor by days already carried into it", async () => {
+        old(0)
+        await expect(mark(LAST)).rejects.toThrow("INSUFFICIENT_CREDIT")
+        old(2, 2)
+        await expect(mark(LAST)).rejects.toThrow("INSUFFICIENT_CREDIT")
+        expect([world.closed[0].remainingCredit, world.credit]).toEqual([2, 5])
+    })
+
+    it("can come out of the salary instead, from neither", async () => {
+        old(0)
+        await mark({ ...LAST, from: "SALARY" })
+        expect([of("salary").length, world.closed[0].remainingCredit, world.credit]).toEqual([1, 0, 5])
+    })
+})
+
 describe("undoing it", () => {
     const saved = (more: Record<string, unknown> = {}) => ({
-        id: "x1", userId: "emp", type: "SICK", date, endDate: null, status: "APPROVED", daysDeducted: 1, deductionType: "CREDIT", createdAt: new Date("2026-10-18T09:00:00Z"), user: { companyId: "c1" }, ...more,
+        id: "x1", userId: "emp", type: "SICK", date, endDate: null, status: "APPROVED", daysDeducted: 1, deductionType: "CREDIT", user: { companyId: "c1" }, ...more,
     })
     beforeEach(() => { world.decision = { id: "x1", companyId: "c1", userId: "emp", date, subject: "ABSENCE", outcome: "EXCUSED" } })
 
@@ -162,15 +193,20 @@ describe("undoing it", () => {
         expect(world.credit).toBe(5)
     })
 
-    it("is refused where a payroll or a final settlement took the days, or the balance is a new year's", async () => {
+    it("puts the day back in the year it's in, also where that year was closed since", async () => {
+        world.leave = saved({ date: new Date("2026-12-30T00:00:00Z") })
+        world.closed = [{ year: 2026, remainingCredit: 2, carriedDays: 0 }]
+        await undo()
+        expect([world.closed[0].remainingCredit, world.credit]).toEqual([3, 5])
+        expect(of("leaveGone")).toEqual([["leaveGone", "x1"]])
+    })
+
+    it("is refused where a payroll or a final settlement took the days", async () => {
         world.leave = saved({ deductionType: "SALARY" })
         for (const closed of ["MONTH_CLOSED", "LEAVE_SETTLED"]) {
             state.closed = closed
             await expect(undo()).rejects.toThrow("PAYROLL_MONTH_LOCKED")
         }
-        world.leave = saved()
-        world.renewed = { id: "reset" }
-        await expect(undo()).rejects.toThrow("ROLLBACK_CREDIT_RENEWED")
         expect([of("leaveGone"), of("decisionGone"), world.credit]).toEqual([[], [], 5])
     })
 
@@ -193,11 +229,20 @@ describe("what an absent day can become", () => {
 
     it("carries the balance, and the leave asked for that covers that day alone", async () => {
         prismaMock.company.findUnique = async () => ({ package: null })
-        prismaMock.user.findMany = async () => [{ id: "emp", dayOffCredit: 4.5 }]
+        prismaMock.user.findMany = async () => [{ id: "emp", dayOffCredit: 4.5, dayOffCreditSnapshots: [] }]
         prismaMock.dayOffRequest.findMany = async () => [{ id: "r1", userId: "emp", type: "REGULAR", date: new Date("2026-10-14T00:00:00Z"), endDate: new Date("2026-10-16T00:00:00Z"), reason: "Wedding" }]
         const out = await offers()
         expect(out.get("d1")).toEqual({ credit: 4.5, asked: { id: "r1", type: "REGULAR", from: "2026-10-14", to: "2026-10-16", reason: "Wedding" } })
         expect(out.get("d2")).toEqual({ credit: 4.5, asked: null })
+    })
+
+    it("carries what's left of the day's own year, less what was carried out of it", async () => {
+        prismaMock.company.findUnique = async () => ({ package: null })
+        prismaMock.user.findMany = async () => [{ id: "emp", dayOffCredit: 21, dayOffCreditSnapshots: [{ year: 2026, remainingCredit: 6, carriedDays: 4 }] }]
+        prismaMock.dayOffRequest.findMany = async () => []
+        const { leaveOffers } = await import("@/lib/services/attendance-absence-leave")
+        const out = await leaveOffers("c1", [{ id: "dec", userId: "emp", date: "2026-12-30" }, { id: "jan", userId: "emp", date: "2027-01-04" }])
+        expect([out.get("dec")?.credit, out.get("jan")?.credit]).toEqual([2, 21])
     })
 
     it("is nothing in a company whose package has no leave", async () => {

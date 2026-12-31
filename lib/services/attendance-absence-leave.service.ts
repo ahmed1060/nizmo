@@ -7,6 +7,7 @@ import { actorOf, openMonth } from "./attendance-exception.service"
 import { LOCK_WAIT, lockPersonDates } from "./attendance-lock"
 import { recomputeAfter } from "./attendance-recompute"
 import { AuditLogService } from "./audit-log.service"
+import { moveCredit } from "./day-off-credit.service"
 import { deductLeave } from "./day-off-salary"
 import { missionOver } from "./mission-request.service"
 import { NotificationService } from "./notification.service"
@@ -71,11 +72,8 @@ export class AttendanceAbsenceLeaveService {
             const taken = days > 0 && from === "SALARY"
                 ? await deductLeave(tx, { id: decision.id, userId, date, endDate: null, user: { companyId } }, days)
                 : null
-            if (days > 0 && from === "CREDIT") {
-                // Only while the balance covers them, whatever the page showed.
-                const { count } = await tx.user.updateMany({ where: { id: userId, dayOffCredit: { gte: days } }, data: { dayOffCredit: { decrement: days } } })
-                if (count === 0) fail("INSUFFICIENT_CREDIT")
-            }
+            // Out of the credit of the year the day is in, and only while it covers them, whatever the page showed (LATER_CHANGES_PLAN.md §7.81).
+            if (days > 0 && from === "CREDIT" && !await moveCredit(tx, { userId, date, endDate: null }, 0, days)) fail("INSUFFICIENT_CREDIT")
             await AuditLogService.log("DECIDE_ATTENDANCE_DAY", "ATTENDANCE_DAY_DECISION", decision.id, {
                 tx, ...(await actorOf(tx, actorId)),
                 links: [{ type: "DAY_OFF_REQUEST", id: decision.id }, ...(taken?.links ?? [])],

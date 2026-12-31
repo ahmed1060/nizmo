@@ -114,6 +114,7 @@ export const DEVICE_RULES: Record<NoticeKey, DeviceRule | typeof BELL | typeof P
     notice_att_missing_approved: result("push_attendance_request_answered"),
     notice_att_missing_rejected: result("push_attendance_request_answered"),
     notice_att_overtime_approved: result("push_attendance_request_answered"),
+    notice_att_overtime_part_approved: result("push_attendance_request_answered"),
     notice_att_overtime_rejected: result("push_attendance_request_answered"),
     notice_att_mission_approved: result("push_attendance_request_answered"),
     notice_att_mission_rejected: result("push_attendance_request_answered"),

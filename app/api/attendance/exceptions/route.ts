@@ -9,6 +9,8 @@ import { isDateString, addDays } from "@/lib/attendance/calendar"
 /**
  * What needs a decision between two dates (ATTENDANCE_PLAN.md §13.1), for
  * whoever sees other people's attendance: attendance.view_team, at its scope.
+ * With `userId`, that person's alone, where the viewer sees them, and nothing
+ * of what waits on the other tabs, which is everyone's.
  */
 export const GET = withStandardHandler(async (req, session) => {
     const url = new URL(req.url)
@@ -20,15 +22,17 @@ export const GET = withStandardHandler(async (req, session) => {
     const to = url.searchParams.get("to") ?? ""
     if (!isDateString(from) || !isDateString(to) || to < from) return ApiResponse.badRequest("from and to must be dates, from first")
     if (to > addDays(from, 62)) return ApiResponse.badRequest("Ask for at most two months at a time")
-    const out = await AttendanceExceptionService.list(access.companyId, { from, to }, visible, {
+    const userId = url.searchParams.get("userId") || null
+    // Turning an absence into leave takes both: correcting their attendance, and approving their leave. One person's list offers it as everyone's does.
+    const leave = (person: { userId: string; teamLeaderId: string | null }) => {
+        const target = { companyId: access.companyId, userId: person.userId, teamLeaderId: person.teamLeaderId }
+        return correctsPerson(session, target) && can(session.user, "dayoff.approve", target)
+    }
+    const out = await AttendanceExceptionService.list(access.companyId, { from, to, userId }, visible, userId ? { permissions: null, missing: null, unmatched: false, leave } : {
         permissions: decidesFor(session, "attendance.approve_permissions"),
         missing: decidesFor(session, "attendance.correct"),
         unmatched: correctsCompany(session, access.companyId),
-        // Turning an absence into leave takes both: correcting their attendance, and approving their leave.
-        leave: person => {
-            const target = { companyId: access.companyId, userId: person.userId, teamLeaderId: person.teamLeaderId }
-            return correctsPerson(session, target) && can(session.user, "dayoff.approve", target)
-        },
+        leave,
     })
     // What a day cost is a share of that person's salary: theirs to see, and
     // others' only where salary.view reaches them — as on the days list
@@ -41,7 +45,7 @@ export const GET = withStandardHandler(async (req, session) => {
     const seesLeave = (d: { userId: string; teamLeaderId: string | null }) =>
         d.userId === me || can(session.user, "dayoff.view", { companyId: access.companyId, userId: d.userId, teamLeaderId: d.teamLeaderId })
     // Re-verifications left undone (§9.5), counted for those who decide face verification; they open on its tab.
-    const decidesFace = canCompanyWide(session.user, "attendance.approve_face") && can(session.user, "attendance.approve_face", { companyId: access.companyId })
+    const decidesFace = !userId && canCompanyWide(session.user, "attendance.approve_face") && can(session.user, "attendance.approve_face", { companyId: access.companyId })
     const faceOverdue = decidesFace ? (await FaceVerificationService.overdueReverifications(access.companyId)).filter(o => o.userId !== me).length : null
     return ApiResponse.success({
         ...out,

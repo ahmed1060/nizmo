@@ -34,7 +34,7 @@ const tx = vi.hoisted(() => ({
 }))
 
 vi.mock("@/lib/prisma", () => ({ prisma: { ...tx, $transaction: async (run: (db: typeof tx) => unknown) => run(tx) } }))
-vi.mock("@/lib/permissions/can", () => ({ can: () => true, grantFor: () => null }))
+vi.mock("@/lib/permissions/can", () => ({ can: () => true, canCompanyWide: () => true, grantFor: () => null }))
 vi.mock("@/lib/step-up", () => ({ assertStepUp: async () => undefined }))
 vi.mock("@/lib/services/audit-log.service", () => ({ AuditLogService: { log: async () => undefined } }))
 vi.mock("@/lib/services/cash-account.service", () => ({

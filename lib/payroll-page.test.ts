@@ -389,6 +389,78 @@ describe("suspended days, decided for the month (LATER_CHANGES_PLAN.md §7.71)",
     })
 })
 
+describe("debts over the company's limit (LATER_CHANGES_PLAN.md §7.12)", () => {
+    const line = (label: string, amountMinor: number, source: string, kind = "DEDUCTION") => ({ kind, label, amountMinor, source, sourceId: "s1" })
+    const entry = (userId: string, name: string, nameAr: string | null, lines: unknown[]) => ({
+        userId, name, nameAr, lines, totals: { earningsMinor: 1000000, deductionsMinor: 0, netMinor: 600000, carriedMinor: 0 }, daysPaid: 30, wholeMonth: true, undecidedDays: 0, excluded: false,
+    })
+    const entries = [
+        entry("k", "Karim Adel", "كريم عادل", [line("Salary", 1000000, "SALARY", "EARNING"), line("Social insurance", 100000, "SOCIAL_INSURANCE"), line("Salary advance, installment 3 of 6", 200000, "SALARY_ADVANCE"), line("Debt repayment", 100000, "DEBT_RECOVERY")]),
+        entry("y", "Yasmin Hassan", null, [line("Salary", 1200000, "SALARY", "EARNING"), line("Debt repayment", 290000, "DEBT_RECOVERY")]),
+        entry("s", "Salma Nabil", null, [line("Salary", 1500000, "SALARY", "EARNING")]),
+    ]
+    const move = {
+        id: "a1", amountMinor: 1200000, months: 6, taken: 2, paidMinor: 400000, leftMinor: 800000, approvedOn: "2026-07-20", repaid: false,
+        next: { year: 2026, month: 10, number: 3, amountMinor: 200000 }, settled: null, moveTo: [{ year: 2026, month: 11 }], atEnd: null, owed: false,
+    }
+    const people = [{ userId: "k", netMinor: 900000, capMinor: 225000, takenMinor: 300000, move }, { userId: "y", netMinor: 1080000, capMinor: 270000, takenMinor: 290000, move: null }]
+    const over = (fields: View = {}) => view({ debtsOver: { percent: 25, people }, ...fields }, { entries })
+    const warning = async (shown: Parameters<typeof page>[0]) => reviewCard(await page(shown), (shown?.locale === "ar" ? ar : en).payroll_debts_over)
+
+    it("are a card that waits on someone: who, how much for debts, its share of the net pay and how much over", async () => {
+        const part = await warning({ shows: over() })
+        expect(part).toMatch(/^<section class="ui-panel ui-card" data-tone="waiting">/)
+        expect(part).toContain("over 25% of the monthly net pay")
+        expect(part).toContain("3,000.00 taken for debts, 33.33% of net pay")
+        expect(part).toContain("750.00 over the limit")
+        expect(part).toContain("2,900.00 taken for debts, 26.85% of net pay")
+        expect(part).not.toContain("Salma Nabil")
+        expect(part).not.toContain("style=")
+    })
+
+    it("open to how it was worked out: the net pay, the limit and each debt's line, no other deduction", async () => {
+        const part = await warning({ shows: over() })
+        const lines = part.slice(part.indexOf("ui-row-lines"), part.indexOf("Yasmin Hassan"))
+        expect(lines).toContain('<li><span>Monthly net pay</span><span class="ui-num">9,000.00</span></li><li><span>Most for debts (25%)</span><span class="ui-num">2,250.00</span></li>')
+        expect(lines).toContain('<li><span>Salary advance, installment 3 of 6</span><span class="ui-num">−2,000.00</span></li><li><span>Debt repayment</span><span class="ui-num">−1,000.00</span></li>')
+        expect(lines).not.toContain("Social insurance")
+    })
+
+    it("offer to move the installment beside whoever has one to move, named for them", async () => {
+        const part = await warning({ shows: over() })
+        expect(part).toContain(`<button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" aria-label="${en.salary_advance_move_for.replace("{name}", "Karim Adel").replace("'", "&#x27;")}">${en.salary_advance_move_button}</button>`)
+        expect(part.split(`>${en.salary_advance_move_button}</button>`)).toHaveLength(2)
+    })
+
+    it("mark the same people in everyone on the register", async () => {
+        const html = await page({ shows: over() })
+        const badge = `<span class="ui-badge ui-badge-waiting">${en.payroll_debts_over_badge}</span>`
+        expect(html).toContain(`Karim Adel${badge}`)
+        expect(html).toContain(`Yasmin Hassan${badge}`)
+        expect(html).not.toContain(`Salma Nabil${badge}`)
+    })
+
+    it("say it in Arabic, with its names and digits", async () => {
+        const part = await warning({ shows: over(), locale: "ar" })
+        expect(part).toContain("كريم عادل")
+        expect(part).toContain("أي ٣٣٫٣٣٪ من صافي الراتب")
+        expect(part).toContain("سلفة راتب، القسط ٣ من ٦")
+    })
+
+    it("say no share where there's no net pay to be a share of", async () => {
+        const part = await warning({ shows: over({ debtsOver: { percent: 25, people: [{ ...people[1], netMinor: 0, capMinor: 0 }] } }) })
+        expect(part).toContain("2,900.00 taken for debts<")
+        expect(part).not.toMatch(/Infinity|NaN/)
+    })
+
+    it("aren't there while nobody's are, nor from a server still on the code before it", async () => {
+        for (const shows of [over({ debtsOver: null }), over({ debtsOver: undefined })]) {
+            const html = await page({ shows })
+            expect(html).not.toContain(en.payroll_debts_over)
+        }
+    })
+})
+
 describe("people whose month can't be worked out", () => {
     it("is a card that says something's wrong, a row for each with why", async () => {
         const part = reviewCard(await page({ shows: view({ refused: [{ userId: "a", name: "Mona Adel", reason: "No salary on record" }] }) }), en.payroll_refused)

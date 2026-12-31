@@ -13,6 +13,9 @@ export type MonthReport = {
     work: {
         tasks: Counted | null
         obligations: Counted | null
+        /** Finished and waiting for its rating now, whenever it was finished: not among the completed until it's rated (UI_PLAN.md §4.9). */
+        tasksToRate: Waiting | null
+        obligationsToRate: Waiting | null
         onTime: (OnTime & { before: OnTime | null }) | null
         /** What was due that month and still isn't done. */
         lateTasks: OverdueLine | null
@@ -26,8 +29,9 @@ export type MonthReport = {
     waiting: number | null
 }
 
+export type Waiting = { count: number; href: string }
 export type Counted = { count: number; href: string; before: number | null }
-/** Of the work completed that was handed in with a time kept, how much was by its deadline. */
+/** Of the work completed, its rating included, that was handed in with a time kept, how much was by its deadline. */
 export type OnTime = { done: number; of: number }
 /** How many expenses were approved, and what they add up to. */
 export type Approved = Counted & { total: number; totalBefore: number | null }

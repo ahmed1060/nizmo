@@ -98,6 +98,19 @@ describe.skipIf(!ADMIN_URL)("daily exceptions, in Postgres", () => {
         expect(out.counts.late).toBe(2)
     })
 
+    it("lists one person's alone, and nobody outside whom the viewer sees", async () => {
+        const of = (userId: string, visible: Parameters<typeof Exceptions.list>[2]) => Exceptions.list("c1", { from: "2026-10-01", to: "2026-10-19", userId }, visible, NONE)
+        const ehab = await of("e1", ALL)
+        expect(dates(ehab.late)).toEqual(["2026-10-04", "2026-10-07", "2026-10-08"])
+        expect(ehab.counts).toMatchObject({ late: 3, incomplete: 1, overtime: 1, absent: 5 })
+        const amal = await of("a1", ALL)
+        expect(dates(amal.late, "e1")).toEqual([])
+        expect(dates(amal.absent, "e1")).toEqual([])
+        // Ehab is in nobody's team, so a leader who asks for that person by id is given nothing.
+        const leader = await of("e1", { kind: "TEAM", leaderId: "a1" })
+        expect(leader.counts).toMatchObject({ late: 0, incomplete: 0, overtime: 0, absent: 0 })
+    })
+
     it("excuses lateness with a reason: not charged, recorded as excused, off the list", async () => {
         expect(await day("2026-10-08")).toMatchObject({ lateMinutes: 60, deductionMinor: 15000 })
         await expect(Exceptions.decide("c1", { userId: "e1", date: "2026-10-08", subject: "LATENESS", outcome: "EXCUSED" }, "a1")).rejects.toEqual(refusal("REASON_REQUIRED"))
@@ -197,6 +210,25 @@ describe.skipIf(!ADMIN_URL)("daily exceptions, in Postgres", () => {
             expect([await taken(), await credit()]).toEqual([0.5, 2])
             await Exceptions.withdraw(id, "a1")
             expect([await taken(), await leave()]).toEqual([0, []])
+        })
+
+        it("comes out of the year the day is in, once that year is closed, and goes back to it (LATER_CHANGES_PLAN.md §7.81)", async () => {
+            const last = async () => (await db.query(`SELECT "remainingCredit" AS n FROM "DayOffCreditSnapshot" WHERE "userId" = 'e1' AND year = 2026`)).rows[0].n
+            // Taken while the year was open, closed since: what was left then is what the snapshot has.
+            const { id: before } = await mark()
+            await db.query(`INSERT INTO "DayOffCreditSnapshot"(id, "userId", year, "baseCredit", "remainingCredit") VALUES ('snap1', 'e1', 2026, 21, 1)`)
+            await db.query(`UPDATE "User" SET "dayOffCredit" = 21 WHERE id = 'e1'`)
+            await Exceptions.withdraw(before, "a1")
+            expect([await last(), await credit()]).toEqual([2, 21])
+            // Turned into leave after it closed: the old year's, never the new one's.
+            expect((await all()).absent.find(d => d.date === "2026-10-15" && d.userId === "e1")?.leave?.credit).toBe(2)
+            const { id: after } = await mark()
+            expect([await last(), await credit()]).toEqual([1, 21])
+            await Exceptions.withdraw(after, "a1")
+            expect([await last(), await credit()]).toEqual([2, 21])
+            await expect(mark({ days: 3 })).rejects.toEqual(refusal("INSUFFICIENT_CREDIT"))
+            await db.query(`DELETE FROM "DayOffCreditSnapshot" WHERE id = 'snap1'`)
+            await db.query(`UPDATE "User" SET "dayOffCredit" = 2 WHERE id = 'e1'`)
         })
 
         it("is refused for more than the balance holds, and beside leave they asked for, with nothing kept", async () => {

@@ -244,7 +244,7 @@ describe("the app's Arabic, part 5: someone else spoken of as \"he\"", () => {
     })
 
     it("says who did something with بواسطة, or as a noun", () => {
-        expect(ar.clients_col_added).toBe("أُضيف بواسطة")
+        expect(ar.clients_col_team).toBe("المسؤولون")
         expect(ar.records_col_added).toBe("أُضيف بواسطة")
         expect(ar.audit_field_createdBy).toBe("أُنشئ بواسطة")
         expect(ar.records_edited_by).toBe("آخر تعديل بواسطة")
@@ -279,7 +279,7 @@ describe("the app's Arabic, part 5: someone else spoken of as \"he\"", () => {
 
     it("changes nothing in English", () => {
         expect(en.audit_action_CREATE_LOCATION).toBe("Added location")
-        expect(en.clients_col_added).toBe("Added by")
+        expect(en.clients_col_team).toBe("Responsible")
         expect(en.notice_team_left).toBe("{who} left your team.")
     })
 })

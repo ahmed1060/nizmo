@@ -123,7 +123,7 @@ export const GET = withStandardHandler(async (req, session) => {
             return ApiResponse.success({
                 ...shapeUser(session.user, profile),
                 ...(mayEditNumber ? { whatsappNumber } : {}),
-                ...(answers ? { accountantFor: await clientsAnsweredFor(user.id) } : {}),
+                ...(answers ? { accountantFor: await clientsAnsweredFor(session.user, user.id) } : {}),
                 contractStart: start?.date ?? null,
                 ownerSince: owner?.since ?? null,
                 ...(session.user.role === 'SUPER_ADMIN' ? { accountMadeAt: start?.recordedAt.toISOString() ?? null } : {}),

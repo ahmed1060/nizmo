@@ -38,7 +38,7 @@ export default async function ObligationDetailPage(props: { params: Promise<{ id
             // Who last rejected it, in both languages (LATER_CHANGES_PLAN.md §7.33, 33c-2).
             rejectedBy: { select: { firstName: true, lastName: true, firstNameAr: true, lastNameAr: true } },
             // Its company's clock, for an extension's new date (LATER_CHANGES_PLAN.md §7.34, 34a-1).
-            company: { select: { timezone: true } },
+            company: { select: { timezone: true, obligationRatingOptional: true } },
         }
     })
 

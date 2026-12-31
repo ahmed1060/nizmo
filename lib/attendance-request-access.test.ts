@@ -59,8 +59,8 @@ vi.mock("@/lib/services/attendance-request.service", () => ({
 
 vi.mock("@/lib/services/attendance-exception.service", () => ({
     AttendanceExceptionService: {
-        list: async (companyId: string, _q: any, visible: any, waiting: any) => {
-            reached.push(`exceptions:${companyId}:${visible.kind}:${waiting.permissions?.kind ?? "-"}:${waiting.missing?.kind ?? "-"}:${waiting.unmatched}`)
+        list: async (companyId: string, q: any, visible: any, waiting: any) => {
+            reached.push(`exceptions:${companyId}:${visible.kind}:${waiting.permissions?.kind ?? "-"}:${waiting.missing?.kind ?? "-"}:${waiting.unmatched}${q.userId ? `:${q.userId}` : ""}`)
             const day = (userId: string) => ({ userId, teamLeaderId: null, deductionMinor: 15000, overtimeMinor: 2000 })
             if (waiting.leave) for (const p of [{ userId: "emp", teamLeaderId: "tl" }, { userId: "loner", teamLeaderId: null }]) if (waiting.leave(p)) mayLeave.push(p.userId)
             return { late: [day("emp"), day("hr")], early: [], absent: [day("emp")], incomplete: [], overtime: [day("emp")], decided: [{ ...day("emp"), leave: { type: "SICK", days: 1, from: "SALARY" } }], counts: {} }
@@ -249,6 +249,19 @@ describe("daily exceptions (§13.1)", () => {
         expect(reached).toEqual(["exceptions:c1:COMPANY:COMPANY:COMPANY:true", "exceptions:c1:TEAM:-:TEAM:false"])
     })
 
+    it("are one person's when asked, still at the viewer's scope, with nothing of what waits elsewhere, which is everyone's", async () => {
+        const one = "from=2026-10-01&to=2026-10-19&userId=emp"
+        admin()
+        const res = await exceptions(one)
+        expect(res.status).toBe(200)
+        expect((await res.json()).data.counts.faceOverdue).toBeNull()
+        teamViewer()
+        expect((await exceptions(one)).status).toBe(200)
+        employee()
+        expect((await exceptions(one)).status).toBe(403)
+        expect(reached).toEqual(["exceptions:c1:COMPANY:-:-:false:emp", "exceptions:c1:TEAM:-:-:false:emp"])
+    })
+
     it("show what a day cost only to whoever may see that person's pay (review on #15)", async () => {
         const money = async () => {
             const body = (await (await exceptions()).json()).data
@@ -336,6 +349,17 @@ describe("an absent day turned into leave (§13.1, mark-leave)", () => {
         mayLeave.length = 0
         lead(TEAM)
         await exceptions()
+        expect(mayLeave).toEqual([])
+    })
+
+    it("is offered on one person's list as on everyone's", async () => {
+        const GET = async () => (await import("@/app/api/attendance/exceptions/route")).GET(new Request(url("/api/attendance/exceptions?from=2026-10-01&to=2026-10-19&userId=emp")))
+        lead({ ...TEAM, "dayoff.approve": "TEAM" })
+        await GET()
+        expect(mayLeave).toEqual(["emp"])
+        mayLeave.length = 0
+        lead(TEAM)
+        await GET()
         expect(mayLeave).toEqual([])
     })
 

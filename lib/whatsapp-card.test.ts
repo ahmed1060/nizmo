@@ -154,7 +154,7 @@ describe("on the profile", () => {
 
     it("names the clients they answer for to whoever sees the card, where the package has the client portal (PR 343)", () => {
         expect(USERS).toContain(`const answers = mayEditNumber && !!user.companyId && await companyHasModule(user.companyId, "TAX_POSITION")`)
-        expect(USERS).toContain("...(answers ? { accountantFor: await clientsAnsweredFor(user.id) } : {})")
+        expect(USERS).toContain("...(answers ? { accountantFor: await clientsAnsweredFor(session.user, user.id) } : {})")
     })
 
     it("is read with the person, and its refusals answered with their codes", () => {

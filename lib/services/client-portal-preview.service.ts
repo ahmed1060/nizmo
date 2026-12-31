@@ -6,6 +6,7 @@ import { CLIENT_SESSION } from "@/lib/client-sign-in"
 import { portalOpen } from "@/lib/client-invitation"
 import { CLIENT_PREVIEW_MS, type ClientPortalPreview, type ClientPortalPreviewViewer } from "@/lib/client-portal-preview"
 import { AuditLogService } from "./audit-log.service"
+import { seenClients } from "./client-visibility"
 
 const endId = (auditId: string) => `client-portal-preview-end:${auditId}`
 
@@ -17,7 +18,8 @@ function eligible(viewer: ClientPortalPreviewViewer) {
 async function previewClient(viewer: ClientPortalPreviewViewer, clientId: string) {
     if (!eligible(viewer) || (viewer.role !== "SUPER_ADMIN" && !viewer.companyId)) return null
     const client = await prisma.client.findFirst({
-        where: { id: clientId, ...(viewer.role === "SUPER_ADMIN" ? {} : { companyId: viewer.companyId! }) },
+        // One they see: asked at every page, so one they're taken off closes.
+        where: { AND: [{ id: clientId }, seenClients(viewer)] },
         select: { ...CLIENT_SESSION.client.select, companyId: true, company: CLIENT_SESSION.company },
     })
     return client && can(viewer, "client_portal.preview", client) && portalOpen(client, client.company) ? client : null

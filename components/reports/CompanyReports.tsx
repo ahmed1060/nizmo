@@ -194,7 +194,9 @@ export function Month({ report }: { report: MonthReport }) {
             <Part key="work" title={t('company_reports_month_work')}>
                 <Rows label={t('company_reports_month_work')}>
                     {work.tasks && counted(t('company_reports_tasks_completed'), work.tasks)}
+                    {work.tasksToRate && <Row href={work.tasksToRate.href} title={t('company_reports_tasks_to_rate')} end={count(work.tasksToRate.count)} />}
                     {work.obligations && counted(t('company_reports_obligations_completed'), work.obligations)}
+                    {work.obligationsToRate && <Row href={work.obligationsToRate.href} title={t('company_reports_obligations_to_rate')} end={count(work.obligationsToRate.count)} />}
                     {onTime && <Row title={t('company_reports_on_time')} end={<strong>{percent(onTime.done, onTime.of)}</strong>}
                         detail={line(t('company_reports_on_time_of').replace('{done}', num(onTime.done)).replace('{of}', num(onTime.of)), before(onTime.before && percent(onTime.before.done, onTime.before.of)))} />}
                     {work.lateTasks && <Row href={work.lateTasks.href} title={t('company_reports_tasks_still_late')} detail={line(late(work.lateTasks))} end={count(work.lateTasks.count)} />}
