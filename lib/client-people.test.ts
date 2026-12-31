@@ -156,6 +156,7 @@ describe("the privacy policy", () => {
 
     it("tells the company's own people what of theirs a client's people see", () => {
         const page = privacy()
+        expect(page).toContain("First and last name, email address, mobile phone number,")
         expect(page).toContain("your own employer, with one exception: the people of your employer's clients who are invited to sign in.")
         expect(page).toContain("they see your name, and your WhatsApp number if your profile has one.")
         expect(page).toContain("gives your name and email address.")

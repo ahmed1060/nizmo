@@ -45,8 +45,8 @@ export default function PrivacyPolicy() {
             <dl>
                 <dt>Who you are</dt>
                 <dd>
-                    First and last name, email address, username, gender, and a profile picture if one
-                    is uploaded. Your role, and which company you belong to.
+                    First and last name, email address, mobile phone number, username, gender, and a
+                    profile picture if one is uploaded. Your role, and which company you belong to.
                 </dd>
 
                 <dt>How you sign in</dt>
