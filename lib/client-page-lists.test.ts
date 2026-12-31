@@ -114,21 +114,42 @@ describe("the lists the server pages", () => {
         expect(asked("/api/charges").get("limit")).toBe("20")
     })
 
-    it("ask for 5 records on a client's page, and 20 on Records", async () => {
+    it("ask for the latest 5 records on a client's page, and 20 on a section's and on Records (CLIENTS_PLAN.md §9.1)", async () => {
         const { default: RecordsList } = await import("@/components/records/RecordsList")
-        render(h(RecordsList, { clientId: "k1" }))
-        expect(asked("/api/records").get("limit")).toBe("5")
-        expect(asked("/api/records").get("clientId")).toBe("k1")
+        render(h(RecordsList, { clientId: "k1", recent: true }))
+        expect(asked("/api/records").toString()).toBe("page=1&limit=5&recent=1&clientId=k1")
+        state.keys = []
+        render(h(RecordsList, { clientId: "k1", section: { id: "s1", title: "Licences", kind: "DOCUMENTS", records: 0 } }))
+        expect(asked("/api/records").toString()).toBe("page=1&limit=20&clientId=k1&sectionId=s1")
         state.keys = []
         render(h(RecordsList, {}))
         expect(asked("/api/records").get("limit")).toBe("20")
     })
 })
 
+describe("a client's latest records", () => {
+    it("are a row each, with the section and the expiry date, and no search or filters (CLIENTS_PLAN.md §9.1)", async () => {
+        const record = {
+            id: "r1", content: "Trade licence", files: [], earlierFiles: [], renewal: "in_progress", renewalRequestId: null, clientArchived: false, expiryDate: "2027-01-20", expiry: "soon", reminderDays: null,
+            createdAt: "2026-11-01T09:00:00Z", lastEditedAt: null, createdBy: null, lastEditedBy: null, createdBySuperAdmin: false, lastEditedBySuperAdmin: false,
+            section: { id: "s1", title: "Licences", kind: "DOCUMENTS" }, client: { id: "k1", name: "Al Noor" },
+        }
+        state.swr["/api/records?"] = { data: { data: [record], total: 40, totalPages: 8 } }
+        const { default: RecordsList } = await import("@/components/records/RecordsList")
+        const html = render(h(RecordsList, { clientId: "k1", recent: true }))
+        expect(html).toContain(`<ul class="ui-panel ui-rows" aria-label="${en.records_latest}">`)
+        expect(html).toContain("<bdi>Licences</bdi>")
+        expect(html).toContain("20 Jan 2027")
+        expect(html).toContain(en.records_renewal_in_progress)
+        expect(html).not.toContain("ui-filterbar")
+        expect(html).not.toContain("ui-pager")
+    })
+})
+
 describe("a client's sections", () => {
     const card = async (n: number) => {
         const { default: SectionsCard } = await import("@/components/records/SectionsCard")
-        return render(h(SectionsCard, { clientId: "k1", sections: upTo(n).map(i => ({ id: `s${i}`, title: `Section no. ${i}`, records: 0 })), onChanged: () => {} }))
+        return render(h(SectionsCard, { clientId: "k1", sections: upTo(n).map(i => ({ id: `s${i}`, title: `Section no. ${i}`, kind: "DOCUMENTS" as const, records: 0 })), onChanged: () => {} }))
     }
 
     it("are five to a page, with the pager right after them", async () => {
@@ -136,6 +157,9 @@ describe("a client's sections", () => {
         expect(html).toContain("<bdi>Section no. 5</bdi>")
         expect(html).not.toContain("<bdi>Section no. 6</bdi>")
         expect(html).toContain(`</ul><div class="ui-pager">`)
+        // Each opens its own page, and says what it holds (CLIENTS_PLAN.md §9.1).
+        expect(html).toContain('href="/dashboard/clients/k1/sections/s5"')
+        expect(times(html, en.records_kind_DOCUMENTS)).toBe(5)
     })
 
     it("have no pager while they fit one page", async () => {

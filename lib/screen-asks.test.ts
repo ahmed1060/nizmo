@@ -974,6 +974,22 @@ const SCREENS: Record<string, Screen> = {
             "GET /api/realtime/token": ANYONE,
         },
     },
+    // One section of its records, on a page of its own (CLIENTS_PLAN.md §9.1).
+    "clients/[id]/sections/[sectionId]": {
+        opens: ["records.view"],
+        asks: {
+            "GET /api/records/sections": needs("records.view"),
+            "GET /api/records": needs("records.view"),
+            "POST /api/records": when("records.contribute", "adding={!archived && adding && can('records.contribute')}"),
+            "PUT /api/records": when("records.contribute", "const canEdit = can('records.contribute')", "...(canEdit ? [{ key: 'edit'"),
+            "DELETE /api/records": when("records.delete", "const canDelete = can('records.delete')", "...(canDelete ? [{ key: 'delete', label: t('records_delete')"),
+            // A record's form, open only to add or change one; its client is this one, not chosen.
+            "GET /api/records/clients": when("records.contribute", "adding={!archived && adding && can('records.contribute')}", "const clients = useClients(choosing)"),
+            "DELETE /api/records/uploads": when("records.contribute", "adding={!archived && adding && can('records.contribute')}"),
+            "POST /api/records/renewal": when("records.contribute", "const canEdit = can('records.contribute')", "const canComplete = !superAdmin && canEdit"),
+            "POST /api/upload": ANYONE,
+        },
+    },
     "clients/[id]/statement": {
         opens: ["charges.view"],
         asks: {

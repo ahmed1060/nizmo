@@ -4867,6 +4867,39 @@ a.ui-row:focus-visible {
   white-space: nowrap;
 }
 
+/* A row that opens a page of its own and has a menu too, such as a client's
+   section of records (CLIENTS_PLAN.md §9.1): its name is the link, over the
+   whole row but its menu. */
+.ui-row-opens {
+  position: relative;
+}
+.ui-row-opens:hover {
+  background: var(--brand-tint);
+}
+.ui-row-opens > a {
+  color: inherit;
+  text-decoration: none;
+}
+.ui-row-opens > a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.ui-row-opens > a:focus-visible {
+  outline: none;
+}
+.ui-row-opens > a:focus-visible::after {
+  outline: 2px solid var(--brand-text);
+  outline-offset: -2px;
+}
+.ui-row-opens .ui-row-end button {
+  position: relative;
+  z-index: 1;
+}
+.ui-row-opens-mark {
+  color: var(--muted);
+}
+
 /* A row that opens (§5.5): its title and detail are the button, with a
    caret that turns while it's open, and its lines are listed under it. */
 .ui-row-toggle {
