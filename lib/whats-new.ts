@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-31",
+        en: "While a month's payroll is a draft, the Payroll page now warns of anyone whose salary advance installments and other debts together take more of their pay than the limit set for debts, and shows how much over. An installment can be moved to a later month from there. The month can still be approved as it is.",
+        ar: "أثناء كون رواتب الشهر مسودة، أصبحت صفحة كشف الرواتب تنبّه إلى من تأخذ أقساط سلفته وديونه الأخرى معًا من راتبه أكثر من الحد المحدد للديون، وتوضح مقدار الزيادة. ويمكن نقل القسط إلى شهر لاحق من المكان نفسه. ويبقى اعتماد الشهر كما هو ممكنًا.",
+    },
+    {
+        on: "2026-12-31",
         en: "Attendance's Exceptions can now be filtered by employee, as Days and Punches can. Every list there, and the number beside its name, is then that employee's alone, what's already decided included.",
         ar: "أصبح من الممكن تصفية الاستثناءات في صفحة الحضور حسب الموظف، كما في الأيام والبصمات. وتعرض كل قوائمها عندئذ، والعدد بجوار اسم كل منها، ما يخص هذا الموظف وحده، ومنه ما تم البت فيه.",
     },

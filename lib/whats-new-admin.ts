@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-31",
+        prs: [665],
+        en: "The Payroll page's warning of debts over the limit (lib/debts-limit.ts) reads each company's debtsLimitPercent, 25 unless changed, against the same net pay as asking for a salary advance. It counts the SALARY_ADVANCE and DEBT_RECOVERY lines, on a draft only, and never stops an approval. Moving an installment from it needs Manage salary advances, so the Super Admin sees the warning without the button. No migration, no new permission.",
+        ar: "يقرأ تنبيه الديون المتجاوزة للحد في صفحة كشف الرواتب (lib/debts-limit.ts) قيمة debtsLimitPercent لكل شركة، وهي ٢٥ ما لم تُغيَّر، من صافي الراتب نفسه الذي يُحسب عند طلب سلفة. ويحتسب سطور SALARY_ADVANCE وDEBT_RECOVERY في المسودة فقط، ولا يوقف الاعتماد. ونقل القسط منه يتطلب صلاحية إدارة سلف الراتب، فيظهر التنبيه للسوبر أدمن دون الزر. بلا ترحيل ولا صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-31",
         prs: [676],
         en: "Attendance is in the Super Admin's side bar too, under People, on computers and phones. It opens on the company picked at the top, and asks for one while none is. On Days and Punches, picking another company now shows everyone in it: the employee picked in the last one was still asked for, so the list was empty. Nobody else's side bar changes. No migration, no new permission.",
         ar: "أصبحت صفحة الحضور في القائمة الجانبية للمسؤول العام أيضًا، ضمن الموظفين، على الكمبيوتر والهاتف. وتُفتح على الشركة المختارة في الأعلى، وتطلب اختيار شركة إن لم تُختر. وعند اختيار شركة أخرى، تعرض الأيام والبصمات كل موظفيها، بعد أن كانت القائمة تظهر فارغة لبقاء الموظف المختار من الشركة السابقة. ولم تتغير القائمة الجانبية لغيره. بلا ترحيل ولا صلاحية جديدة.",

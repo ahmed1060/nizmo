@@ -24,6 +24,7 @@ import { countOf } from '@/lib/plural'
 import { DaysToSettle, UndecidedRequests, type ToSettle } from './SettleFirst'
 import { ChangePaydayDialog } from './ChangePaydayDialog'
 import { SuspendedDaysDialog, type SuspendedDays } from './SuspendedDaysDialog'
+import { DebtsOverLimit, type DebtsOverView } from './DebtsOverLimit'
 
 const NO_REQUESTS: ToSettle['requests'] = { permissions: 0, missing: 0, overtime: 0, missions: 0 }
 
@@ -104,6 +105,8 @@ type View = {
     attendance?: { reachesPayroll: boolean; from: string | null; byPerson: Record<string, AttendanceMoney>; discrepanciesOpen: number }
     /** What approving a draft waits on, and warns of, once attendance reaches its payroll (ATTENDANCE_PLAN.md §6.9, PR 276). */
     toSettle?: ToSettle | null
+    /** Whose debts take more than the company's limit, on a draft (LATER_CHANGES_PLAN.md §7.12); absent from a server still on the code before it. */
+    debtsOver?: DebtsOverView | null
 }
 
 /** How many of those who changed since last month are listed; the card says how many more. */
@@ -436,6 +439,7 @@ export default function PayrollRegisterPage() {
     // A month's suspended days, once it has begun: whoever saves its draft or approves it.
     const canDecide = isDraft && (canPrepare || canApprove) && (year < now.getFullYear() || (year === now.getFullYear() && month <= now.getMonth() + 1))
     const decided = register?.decidedSuspensions ?? []
+    const overLimit = new Set(view?.debtsOver?.people.map(p => p.userId))
     const canIssue = can('payroll.issue_payslips')
     const canMarkPaid = can('payroll.mark_paid')
     const canWaive = can('debts.waive')
@@ -711,6 +715,14 @@ export default function PayrollRegisterPage() {
                 </Card>
             )}
 
+            {/* Whose debts take more of the month than the company's limit
+                (LATER_CHANGES_PLAN.md §7.12): a warning, which nothing waits on.
+                Keyed by the register it's about, so no other month's or
+                company's opens with this one's dialog. */}
+            {register && view?.debtsOver && (
+                <DebtsOverLimit key={scope} over={view.debtsOver} entries={register.entries} named={named} money={money} onMoved={() => { void load() }} />
+            )}
+
             {/* What attendance costs this month: on the payslips once it
                 reaches payroll; before then, what it would cost each person,
                 deducted from nobody (ATTENDANCE_PLAN.md §20). */}
@@ -796,7 +808,7 @@ export default function PayrollRegisterPage() {
                                         onToggle={() => setOpen(open === entry.userId ? null : entry.userId)}
                                         // Excluded says so in words, with why,
                                         // rather than fading the row out.
-                                        title={<>{named(entry)}{entry.excluded && <StatusBadge tone="neutral">{t('payroll_excluded')}</StatusBadge>}</>}
+                                        title={<>{named(entry)}{entry.excluded && <StatusBadge tone="neutral">{t('payroll_excluded')}</StatusBadge>}{overLimit.has(entry.userId) && <StatusBadge tone="waiting">{t('payroll_debts_over_badge')}</StatusBadge>}</>}
                                         detail={[
                                             t('payroll_days_paid_n').replace('{n}', count(entry.daysPaid)),
                                             entry.undecidedDays > 0 ? t('payroll_undecided_days').replace('{n}', count(entry.undecidedDays)) : null,

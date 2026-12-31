@@ -109,6 +109,13 @@ const ADVANCE_MANAGES: Gate[] = [
     { in: "app/api/users/[id]/salary-advances/route.ts", code: 'const manage = session.user.role !== "SUPER_ADMIN" && session.user.id !== userId && can(session.user, "salary_advances.manage", { companyId: person.companyId, userId: person.id })' },
     "{manage && !a.repaid && (",
 ]
+/** The Payroll page's warning of debts over the limit offers Move the next installment where the register's route says so (§7.12). */
+const PAYROLL_MOVES: Gate[] = [
+    { in: "app/api/payroll/[year]/[month]/route.ts", code: 'const mayManageAdvance = (userId: string) => session.user.role !== "SUPER_ADMIN" && session.user.id !== userId && can(session.user, "salary_advances.manage", { companyId: scope.companyId, userId })' },
+    { in: "lib/services/payroll-run.service.ts", code: "move: taking.has(p.userId) && mayManageAdvance(p.userId)" },
+    "{move && <Button size=\"sm\" aria-label={t('salary_advance_move_for')",
+]
+const ONLY_MOVE_DIALOG = notHere("import { MoveDialog } from '@/components/profile/SalaryAdvancesCard'")
 const ADVANCE_DECIDES = feed('const mayDecide = waits && v.role !== "SUPER_ADMIN" && can(v, "salary_advances.approve", { companyId: v.companyId, userId: r.userId })')
 // An expense's Change and Delete, and its Review's decision, offered as the list says (LATER_CHANGES_PLAN.md §7.25, §7.66).
 const CLIENT_EXPENSES = "lib/services/client-expense.service.ts"
@@ -1101,6 +1108,12 @@ const SCREENS: Record<string, Screen> = {
             "POST /api/payroll/[x]/[x]/paid": when("payroll.mark_paid", "const canMarkPaid = can('payroll.mark_paid')", ") : canMarkPaid ? ("),
             "POST /api/attendance/discrepancies/[x]/resolve": when("payroll.prepare", "const canPrepare = can('payroll.prepare')", "{canPrepare && <Button size=\"sm\" aria-label={t('attpay_resolve_for')"),
             "POST /api/debts/[x]/waive": when("debts.waive", "const canWaive = can('debts.waive')", "{canWaive && ("),
+            // The warning of debts over the limit (LATER_CHANGES_PLAN.md §7.12): moving an installment from it, where
+            // the register's route says its viewer may manage salary advances, which the service asks again.
+            "POST /api/salary-advances/[x]/move": { when: ["salary_advances.manage"], routeChecks: "lib/services/salary-advance-manage.service.ts", gates: PAYROLL_MOVES },
+            // Only the profile card's dialog that moves one is taken from its file.
+            "GET /api/users/[x]/salary-advances": ONLY_MOVE_DIALOG,
+            "POST /api/salary-advances/[x]/settle": ONLY_MOVE_DIALOG,
         },
     },
 }
