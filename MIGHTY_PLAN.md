@@ -1893,7 +1893,7 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | §2.1 · me-group | Done | No | Me holds My payslips, My attendance and My cash advance | group 'me' in lib/side-bar.ts. no real use recorded |
 | §2.1 · account-menu | Done | No | Account menu keeps My profile, Security settings, History, Sign out | #205 merged; components/DashboardHeader.tsx. no real use recorded |
 | §2.1 · roles-and-access | Dropped | - | Roles and access item beside Company settings | #552 merged; no such item in lib/side-bar.ts. built in #138, then removed by the owner's decision (LATER_CHANGES_PLAN.md §7.59) |
-| §2.2 | Done | No | Super Admin side bar: Customers, Templates, Access, Operations | #93 merged; SUPER_ADMIN_GROUPS in lib/side-bar.ts. the table here is out of date: Role changes and Access reviews are gone |
+| §2.2 | Done | No | Super Admin side bar: Customers, Templates, Access, Operations | #93, #676; SUPER_ADMIN_GROUPS in lib/side-bar.ts. Attendance is there for them too since #676. the table here is out of date: Role changes and Access reviews are gone |
 | §2.2 · role-changes-reviews | Dropped | - | Role changes and Access reviews under Access | #552 merged; Access holds only superAdmins and whoCan in lib/side-bar.ts. built, then removed; the plan table still lists them |
 | §2.2 · terminal-brands | Done | No | Terminal brands joins Templates | #279 merged; app/(dashboard)/dashboard/terminal-brands/page.tsx. no real use recorded |
 | §2.2 · client-messages | Done | No | Client messages joins Templates | #347; app/(dashboard)/dashboard/client-messages/page.tsx. no real use recorded |
@@ -24639,6 +24639,10 @@ permissions allow, as today.
 
 - **They come after the company's groups,** which the Super Admin sees for
   the company they've picked, as today.
+- **Attendance is one of those,** under People (#676; asked for by the owner
+  on 31 December 2026). It was left out, and opened from a company's
+  attendance settings or a notice. With no company picked, its page says to pick one.
+  My attendance stays out: the Super Admin has none.
 - **Terminal brands joins Templates** (#279): the list of fingerprint
   terminal brands companies pick from (`ATTENDANCE_PLAN.md` §17.9, round 9,
   #269).

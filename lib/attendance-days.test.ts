@@ -22,6 +22,8 @@ const state = {
     days: {} as { data?: unknown; error?: unknown },
     balance: undefined as unknown,
     search: "tab=days",
+    /** The company in view, for a Super Admin. */
+    company: null as string | null,
 }
 vi.mock("next-auth/react", () => ({ useSession: () => ({ data: { user: { id: "u1", role: state.role } }, status: "authenticated" }) }))
 vi.mock("@/context/LanguageContext", () => ({
@@ -29,7 +31,7 @@ vi.mock("@/context/LanguageContext", () => ({
 }))
 vi.mock("@/context/ToastContext", () => ({ useToast: () => ({ showToast: () => {} }) }))
 vi.mock("@/lib/useCan", () => ({ useCan: () => ({ can: (p: string) => state.grants.has(p), companyWide: (p: string) => state.wide.has(p) }) }))
-vi.mock("@/context/CompanyContext", () => ({ useCompany: () => ({ selectedCompanyId: null, setSelectedCompanyId: () => {} }) }))
+vi.mock("@/context/CompanyContext", () => ({ useCompany: () => ({ selectedCompanyId: state.company, setSelectedCompanyId: () => {} }) }))
 vi.mock("swr", () => ({
     default: (key: string | null) => {
         state.keys.push(key)
@@ -63,7 +65,8 @@ const day = (fields: Day = {}): Day => ({
 const absent = day({ id: "d2", date: "2026-10-16", status: "ABSENT", firstIn: null, lastOut: null, workedMinutes: 0, lateMinutes: 0, deductionDays: 1, deductionMinor: 50000, breakdown: { lateness: none, earlyLeave: none, absenceDays: 1, unpriced: null, holiday: null } })
 const rules = { lateness: { enabled: true, freePerMonth: 2 }, earlyLeave: { enabled: false, freePerMonth: 0 } }
 
-async function page({ shows = [day(), absent] as Day[] | "loading" | "failed", truncated = false, role = "EMPLOYEE", grants = [] as string[], wide = [] as string[], locale = "en" as "en" | "ar", search = "tab=days", balance = undefined as unknown } = {}) {
+async function page({ shows = [day(), absent] as Day[] | "loading" | "failed", truncated = false, role = "EMPLOYEE", grants = [] as string[], wide = [] as string[], locale = "en" as "en" | "ar", search = "tab=days", balance = undefined as unknown, company = null as string | null } = {}) {
+    state.company = company
     state.role = role
     state.grants = new Set(grants)
     state.wide = new Set(wide)
@@ -146,6 +149,16 @@ describe("the month Days is about", () => {
         expect(bar).toContain('<option value="" selected="">Everyone</option>')
         expect(bar).toContain('<option value="u2">Sami Nabil</option>')
         expect(period(panel(await page()))).not.toContain(">Person</label>")
+    })
+
+    it("is everyone's again once the Super Admin picks a company without the person picked", async () => {
+        const superAdmin = { ...TEAM, role: "SUPER_ADMIN", company: "delta" }
+        const bar = period(panel(await page({ ...superAdmin, search: "tab=days&daysOf=elsewhere" })))
+        expect(bar).toMatch(/<option value="" selected="">Everyone<\/option>/)
+        expect(daysAsked()).toEqual(["/api/attendance/days?companyId=delta&from=2026-10-01&to=2026-10-31"])
+        // One of the company's own stays picked.
+        await page({ ...superAdmin, search: "tab=days&daysOf=u2" })
+        expect(daysAsked()).toEqual(["/api/attendance/days?companyId=delta&from=2026-10-01&to=2026-10-31&userId=u2"])
     })
 })
 

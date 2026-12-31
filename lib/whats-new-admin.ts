@@ -21,6 +21,12 @@ export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     },
     {
         on: "2026-12-31",
+        prs: [676],
+        en: "Attendance is in the Super Admin's side bar too, under People, on computers and phones. It opens on the company picked at the top, and asks for one while none is. On Days and Punches, picking another company now shows everyone in it: the employee picked in the last one was still asked for, so the list was empty. Nobody else's side bar changes. No migration, no new permission.",
+        ar: "أصبحت صفحة الحضور في القائمة الجانبية للمسؤول العام أيضًا، ضمن الموظفين، على الكمبيوتر والهاتف. وتُفتح على الشركة المختارة في الأعلى، وتطلب اختيار شركة إن لم تُختر. وعند اختيار شركة أخرى، تعرض الأيام والبصمات كل موظفيها، بعد أن كانت القائمة تظهر فارغة لبقاء الموظف المختار من الشركة السابقة. ولم تتغير القائمة الجانبية لغيره. بلا ترحيل ولا صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-31",
         prs: [675],
         en: "GET /api/attendance/exceptions takes userId, beside the viewer's own scope and never past it, so a list cut at 500 rows is cut after the filter. The tiles above the lists count everyone's, so they aren't counted for one person. Kept in the address as exceptionsOf. No migration, no new permission.",
         ar: "أصبح GET /api/attendance/exceptions يقبل userId مع نطاق من يطلبه دون أن يتجاوزه، فالقائمة التي تتوقف عند ٥٠٠ صف تتوقف بعد التصفية. والأرقام أعلى القوائم تخص الجميع، فلا تُحسب عند اختيار موظف واحد. ويُحفظ الاختيار في عنوان الصفحة باسم exceptionsOf. بلا ترحيل ولا صلاحية جديدة.",
