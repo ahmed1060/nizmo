@@ -1,13 +1,14 @@
 import { prisma } from "@/lib/prisma"
 import type { Prisma } from "@prisma/client"
 import { CreateClientInput, UpdateClientInput } from "../validations/client.schema"
-import { can } from "@/lib/permissions/can"
+import { can, type Actor } from "@/lib/permissions/can"
 import { googleMapsLink } from "@/lib/attendance/geo"
 import { LocationService } from "./location.service"
 import { arabicBeside, arabicMissing } from "@/lib/names"
 import { changesOf } from "@/lib/audit-changes"
 import { learnSpellings } from "./name-spelling.service"
 import { taxNumberKey } from "@/lib/tax-number"
+import { seesAllClients, seesClient } from "./client-visibility"
 
 /** What the audit log keeps of a client's details, before and after a change. */
 export const clientShown = (c: { name: string; nameAr: string | null; ownerName: string | null; ownerNameAr: string | null; mobileNumber: string | null; taxNumber: string | null; locationName: string | null; locationLink: string | null }) =>
@@ -16,20 +17,24 @@ export const clientShown = (c: { name: string; nameAr: string | null; ownerName:
 /** A tax number's two columns: none where it's emptied, nothing where it isn't sent. */
 export const taxNumberData = (typed: string | undefined) => typed === undefined ? {} : { taxNumber: typed || null, taxNumberKey: taxNumberKey(typed) }
 
-/** Refused, naming the client that has this tax number already: the tax server's data for it would have two to go to. */
-export async function refuseTakenTaxNumber(db: Prisma.TransactionClient, companyId: string, typed: string | undefined, id?: string) {
+/**
+ * Refused, naming the client that has this tax number already: the tax
+ * server's data for it would have two to go to. One they don't see is only
+ * said to be another (client-visibility.ts).
+ */
+export async function refuseTakenTaxNumber(db: Prisma.TransactionClient, user: Actor, companyId: string, typed: string | undefined, id?: string) {
     const key = typed ? taxNumberKey(typed) : null
     if (!key) return
-    const client = await db.client.findFirst({ where: { companyId, taxNumberKey: key, ...(id ? { NOT: { id } } : {}) }, select: { name: true, nameAr: true } })
-    if (client) throw Object.assign(new Error("CLIENT_TAX_NUMBER_TAKEN"), { client })
+    const client = await db.client.findFirst({ where: { companyId, taxNumberKey: key, ...(id ? { NOT: { id } } : {}) }, select: { id: true, name: true, nameAr: true } })
+    if (client) throw Object.assign(new Error("CLIENT_TAX_NUMBER_TAKEN"), { client: await seesClient(user, { clientId: client.id, companyId }, db) ? { name: client.name, nameAr: client.nameAr } : null })
 }
 
 /** Saves, and where another client was given the same tax number meanwhile, says so as the check before it does. */
-export async function savingTaxNumber<T>(save: () => Promise<T>, companyId: string, typed: string | undefined, id?: string): Promise<T> {
+export async function savingTaxNumber<T>(save: () => Promise<T>, user: Actor, companyId: string, typed: string | undefined, id?: string): Promise<T> {
     try {
         return await save()
     } catch (error) {
-        if ((error as { code?: string }).code === "P2002") await refuseTakenTaxNumber(prisma, companyId, typed, id)
+        if ((error as { code?: string }).code === "P2002") await refuseTakenTaxNumber(prisma, user, companyId, typed, id)
         throw error
     }
 }
@@ -56,7 +61,7 @@ export class ClientService {
         const byUser = userRole === 'SUPER_ADMIN' ? null : userId
         const { AuditLogService } = await import("./audit-log.service")
         const created = await savingTaxNumber(() => prisma.$transaction(async tx => {
-            await refuseTakenTaxNumber(tx, targetCompanyId!, taxNumber)
+            await refuseTakenTaxNumber(tx, session.user, targetCompanyId!, taxNumber)
             const client = await tx.client.create({
                 data: {
                     name,
@@ -75,6 +80,10 @@ export class ClientService {
                     createdById: byUser,
                 }
             })
+            // Whoever adds one and doesn't see them all is on it from the
+            // start, or it would be gone from their list as it's saved
+            // (CLIENTS_PLAN.md §9.2). A Super Admin sees every one.
+            if (byUser && !seesAllClients(session.user)) await tx.clientStaff.create({ data: { clientId: client.id, userId: byUser } })
             // Its HQ, with it: no client is ever without one it was given.
             await LocationService.saveHq(tx, client, hq, session)
 
@@ -85,7 +94,7 @@ export class ClientService {
                 details: { name, companyId: targetCompanyId, hq, ...(taxNumber ? { taxNumber } : {}) }
             })
             return client
-        }), targetCompanyId!, taxNumber)
+        }), session.user, targetCompanyId!, taxNumber)
         // What the company saves teaches it (LATER_CHANGES_PLAN.md §3.1, step 3a).
         await learnSpellings(created.companyId, ['client', 'owner'])
         return created
@@ -103,6 +112,8 @@ export class ClientService {
         if (!can(session.user, "clients.edit", { companyId: client.companyId })) {
             throw new Error("FORBIDDEN")
         }
+        // One they aren't on is as if it weren't there (client-visibility.ts).
+        if (!await seesClient(session.user, { clientId: id, companyId: client.companyId })) throw new Error("CLIENT_NOT_FOUND")
 
         const { hq, ...fields } = rest
         // A name's English, sent, has its Arabic, sent with it or kept
@@ -129,7 +140,7 @@ export class ClientService {
             await tx.$queryRaw`SELECT id FROM "Client" WHERE id = ${id} FOR NO KEY UPDATE`
             const was = await tx.client.findUnique({ where: { id } })
             if (!was) throw new Error("CLIENT_NOT_FOUND")
-            await refuseTakenTaxNumber(tx, client.companyId, fields.taxNumber, id)
+            await refuseTakenTaxNumber(tx, session.user, client.companyId, fields.taxNumber, id)
             await tx.client.update({ where: { id }, data: details })
             // Another number is another account on the tax portal: a password it refused was the old one's.
             // Its letters and alerts were too.
@@ -150,7 +161,7 @@ export class ClientService {
                 details: hq ? { hq } : undefined
             })
             return saved
-        }), client.companyId, fields.taxNumber, id)
+        }), session.user, client.companyId, fields.taxNumber, id)
         await learnSpellings(updated.companyId, ['client', 'owner'])
         return updated
     }
@@ -175,6 +186,8 @@ export class ClientService {
         if (!can(session.user, "clients.delete", { companyId: client.companyId })) {
             throw new Error("FORBIDDEN")
         }
+        // One they aren't on is as if it weren't there (client-visibility.ts).
+        if (!await seesClient(session.user, { clientId: id, companyId: client.companyId })) throw new Error("CLIENT_NOT_FOUND")
 
         const { AuditLogService } = await import("./audit-log.service")
         const { TaxServerAlerts } = await import("./tax-server-alerts")
@@ -270,6 +283,7 @@ export class ClientService {
         const client = await prisma.client.findUnique({ where: { id } })
         if (!client) throw new Error("CLIENT_NOT_FOUND")
         if (!can(session.user, "clients.delete", { companyId: client.companyId })) throw new Error("FORBIDDEN")
+        if (!await seesClient(session.user, { clientId: id, companyId: client.companyId })) throw new Error("CLIENT_NOT_FOUND")
         const { AuditLogService } = await import("./audit-log.service")
         return prisma.$transaction(async tx => {
             const restored = await tx.client.update({ where: { id }, data: { archivedAt: null } })

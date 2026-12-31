@@ -667,6 +667,11 @@ These are built once, in the building-blocks PR, and every page uses them
   44px wide too: a short one, such as a mobile number of a few digits, is
   tapped 22px each way from its middle. A client's mobile number, on its
   page, is one.
+- **The Archive button** on Tasks and Obligations (§5.4): a secondary button
+  in the waiting status's yellow, nearly white (34% of `--status-waiting-bg`
+  on `--panel`) with `--status-waiting-fg` words, and an archive icon. While
+  the archive shows it has all of `--status-waiting-bg` and the filled icon.
+  Its words, size and place are the same either way, and it's `aria-pressed`.
 - **Busy and disabled states** follow the existing rules from the buttons
   work (global CSS, and a confirmation showing its work under way, §5.5,
   Dialog).
@@ -986,6 +991,30 @@ These are built once, in the building-blocks PR, and every page uses them
   statuses, and finds the same ones, then Due in the next 7 days («مستحقة
   خلال ٧ أيام»). Someone who sees only their own work has the search alone,
   and the status filter only while a link put it on, to say so and be cleared.
+- **The archive** of Tasks and Obligations (`UI_PLAN.md` §4.9): work that's
+  over, its rating included, on the same page in the list's place.
+  - **The button** Archive («الأرشيف», §5.2) is after the one that adds, and
+    under it on phones, for everyone who has the list. Pressed, the page shows
+    the archive, and pressed again the list. It doesn't move: the line under
+    the title changes in the room of the longer of the two. The address keeps
+    which one shows (`archive=1`), and a status or a period only the archive
+    has opens it.
+  - **In it:** what's Completed or Rejected. Approved work still to be paid and
+    all that's Awaiting rating stay in the list, so in neither is anything
+    missing. A task group moves as one card, once it's finished and everything
+    in it is completed and rated, or rejected.
+  - **The status filter** has each view's own: the list Overdue, Due in the
+    next 7 days and the five statuses up to Awaiting rating, and the archive
+    Completed, Rejected and, on Tasks, Finished (nested tasks), under All
+    archived statuses. A status finds every task that shows it, one in a group
+    that's still open too, so a number opens all it counted.
+  - **The orders** are the list's, without In progress first: it opens on
+    Newest. The period work was completed in is a filter here alone.
+  - **A search that finds nothing** in one while the other has some says so,
+    "No results in the current list" («لا توجد نتائج في القائمة الحالية»),
+    with a button to them and how many: "Search the archive (3)" («البحث في
+    الأرشيف (٣)»). With nothing left in the list and nothing looked for, it
+    says the rest is in the archive.
 
 ### 5.5 The other blocks
 
@@ -1393,6 +1422,8 @@ These are built once, in the building-blocks PR, and every page uses them
     end. The row opens the list that holds what it counted.
   - A row with none isn't there. With nothing to decide, or nothing overdue,
     one row says so.
+  - The month's has what was completed and, under it, what waits for its
+    rating now, whenever it was finished, opening the list on it.
   - The month's has its work and the expenses approved beside client records,
     top performers and, under Now, how many items wait for a decision, which
     opens the week's. The small line has the month before's, "month before:
@@ -2206,39 +2237,6 @@ These are built once, in the building-blocks PR, and every page uses them
   - When it didn't load, the section's place says so, with Try again (A
     list that didn't load). So does a page of its claims that didn't
     load: the claims kept up from another page don't stand in for it.
-  - **The responsible accountant** (`CLIENT_PORTAL_PLAN.md` §7), at the
-    section's foot in a panel of its own, under the claims, as the
-    owner's mockup draws it. It's there before the first file too.
-    - For whoever may manage clients, on a client that isn't archived: a
-      select, Responsible accountant, up to 320px wide. Its hint says the
-      client sees this name on their page, and the contact button opens
-      WhatsApp on this accountant's own number. Its options are No one,
-      then the company's people whose contracts haven't ended, by name.
-    - Picking one saves it at once. The select is off while it's sent,
-      and a toast says it's saved, or removed for No one. One that
-      couldn't be saved says so in a toast, and the select shows what's
-      kept.
-    - For anyone else, and on an archived client, the label and the name,
-      or No one, as text.
-    - Beside it, under it on phones, where the client's people can write
-      to them: "{name}'s WhatsApp number", the number left to right as
-      it's kept, and a link to their profile in `--text-sm`, Change it on
-      their profile, for whoever may edit it.
-    - Otherwise, in the number's place and across the section's width, a
-      note on `--status-waiting-bg` in `--status-waiting-fg` says why the
-      client's people can't write to anyone, with the way to fix it:
-      - no one picked: "This client has no responsible accountant, so its
-        people can't contact anyone on WhatsApp. Pick a responsible
-        accountant.";
-      - no number on their profile: "There's no WhatsApp number on
-        {name}'s profile, so the client's people can't contact them.",
-        then Add the number, a link to their profile, for whoever may
-        edit it;
-      - their contract has ended: "{name}'s contract has ended, so the
-        client's people can't contact them. Pick another responsible
-        accountant."
-    - What's beside the select, the number or the note, is read out when
-      a pick changes it.
 - **From the Tax Authority, for the company's people:** a section of its own
   under Tax position on a client's page (`TAX_SERVER_PLAN.md`), where the
   company's claims come from the office's server, or once anything has come.
@@ -2443,15 +2441,77 @@ These are built once, in the building-blocks PR, and every page uses them
     in either language.
 - **A client's own page, its lists,** come five to a page, so every section
   stays in reach: tax claims, people who can sign in, locations, charges,
-  records and sections, and issued statements on its statement's page. Each
+  sections of records, and issued statements on its statement's page. Each
   has the pager at its foot (§5.4) once there's a second page. The same
   lists' own pages, such as Locations and Records, keep 20.
+- **Who's responsible for this client** (`CLIENTS_PLAN.md` §9.2): a section
+  on a client's page under its details, for whoever sees the client, in one
+  panel: its responsible accountant (`CLIENT_PORTAL_PLAN.md` §7), as the
+  owner's mockup draws it, then the others who work on it.
+  - For whoever may pick them, on a client that isn't archived: a
+    select, Responsible accountant, up to 320px wide. Its hint says the
+    client sees this name on their page, and the contact button opens
+    WhatsApp on this accountant's own number. Its options are No one,
+    then the company's people whose contracts haven't ended, by name.
+  - Picking one saves it at once. The select is off while it's sent,
+    and a toast says it's saved, or removed for No one. One that
+    couldn't be saved says so in a toast, and the select shows what's
+    kept.
+  - For anyone else, and on an archived client, the label and the name,
+    or No one, as text.
+  - Beside it, under it on phones, where the client's people can write
+    to them: "{name}'s WhatsApp number", the number left to right as
+    it's kept, and a link to their profile in `--text-sm`, Change it on
+    their profile, for whoever may edit it.
+  - Otherwise, in the number's place and across the section's width, a
+    note on `--status-waiting-bg` in `--status-waiting-fg` says why the
+    client's people can't write to anyone, with the way to fix it:
+    - no one picked: "This client has no responsible accountant, so its
+      people can't contact anyone on WhatsApp. Pick a responsible
+      accountant.";
+    - no number on their profile: "There's no WhatsApp number on
+      {name}'s profile, so the client's people can't contact them.",
+      then Add the number, a link to their profile, for whoever may
+      edit it;
+    - their contract has ended: "{name}'s contract has ended, so the
+      client's people can't contact them. Pick another responsible
+      accountant."
+  - What's beside the select, the number or the note, is read out when
+    a pick changes it.
+  - In a company without the client portal the client's people write to no
+    one there, so the hint, the number and the notes aren't shown.
+  - Under a line across the panel, Other employees: a row each by name, with
+    Remove at its end, and Add employees beside the title, both for whoever
+    may pick them on a client that isn't archived. None says so in a line.
+  - Add employees opens a dialog with the company's people who aren't on the
+    client yet, found by name, as many as are ticked. A line says they'll see
+    the client and its records.
+  - Someone who takes themselves off a client, and doesn't see every client,
+    goes back to the Clients page.
+- **The Clients page** names each client's people in a Responsible column, its
+  accountant first: an avatar and the name, or the first and "+2" for more,
+  and No one where there's none. On a phone it's a line of the card. Whoever
+  sees every client also has a filter for the ones with no responsible
+  accountant.
+- **A client's records** (`CLIENTS_PLAN.md` §9.1): its page shows the latest
+  5, added, edited or renewed, a row each with its section and expiry date,
+  and no search, filters or pager. "View all records" beside the title opens
+  Records on that client alone.
+  - Its sections come under them, a row each: the name, what it holds as a
+    badge (Documents, or Text records), and how many records. The whole row
+    but its menu opens the section's own page, and an arrow at its end says so.
+  - A section's page has the name with that badge, the client as the way
+    back, Add record, and its records with the search and the expiry filter.
+  - A section of documents asks for a file with each record, and one of text
+    records has no file field. What a section holds is chosen as it's added,
+    and in Edit section while it's empty. After its first record the menu has
+    Rename section alone.
 - **People who can sign in:** a section on a client's page, for whoever
   may manage them, where the company's package has the client portal
   (`CLIENT_PORTAL_PLAN.md` §5.2). It comes right after Tax position, as
   they're who it's for.
-  - A line under its title says who they are: from the client, and they
-    see its tax position only.
+  - A line under its title says who they are: from the client, and all
+    they see, as Add person's note says it.
   - Add person is a secondary button on the end of its heading. An
     archived client hasn't it: its people can't sign in (§5.3), and are
     still listed, to be removed.
@@ -2472,8 +2532,11 @@ These are built once, in the building-blocks PR, and every page uses them
       knows its client. A line under them: the invitation is
       sent in it, and the page that sets the password opens in it.
     - A line above the buttons: an invitation is emailed with a link to
-      set a password, which works for 72 hours, and the account shows
-      this client's tax position only.
+      set a password, which works for 72 hours, and all the account
+      shows, as the privacy policy says it: this client's tax position,
+      approved statements, shared documents, what the Tax Authority sent
+      that's shown to it, and its responsible accountant's name and
+      WhatsApp number.
     - Send invitation is its main button, with Cancel. A mistake that's
       one field's is under that field, an email someone has already
       under Email; anything else is said above the buttons.
@@ -3018,6 +3081,13 @@ These are built once, in the building-blocks PR, and every page uses them
   - **Waiting for your rating:** Home tells whoever may rate how many are
     waiting for them, under Needs your decision, opening Tasks or
     Obligations on Awaiting rating. Both lists' status filters have it.
+  - **Completed is rated** (`UI_PLAN.md` §4.9, the owner, 31 December):
+    everywhere a status or a number shows it, work completed without a rating
+    while its company let it is Awaiting rating, once the company asks for
+    ratings again: Home's chart, both lists, the work's page, Costs, the
+    company reports and their emails. Rated, it's completed in the month it
+    was finished in. Work from before ratings, and work excluded from rating,
+    is completed.
   - **The ratings,** on the page once it's completed: for each person, the
     points "8 / 10" and their word, the ten segments filled up to them, a
     pill in good's colours "+8 points", the tags and the note, and "Rated
@@ -3063,10 +3133,11 @@ These are built once, in the building-blocks PR, and every page uses them
   as any required task payments are recorded. Turning it on completes work
   already awaiting a rating and clears its rating reminders. The person
   doing the work receives a completion notice.
-  - Completed work awaiting an optional rating shows “Not rated yet” in
-    lists and on its page. An assignee sees “Not rated yet, 0 points.”
-    The status filter finds these items even if the company later turns the
-    switch off.
+  - While the switch is on, completed work with no rating shows “Not rated
+    yet” in lists and on its page. An assignee sees “Not rated yet, 0
+    points.” Once the company turns it off, that work is Awaiting rating like
+    any other (Completed is rated, above). The status filter had a choice of
+    its own for it until 31 December.
   - The rating card is still available to an authorized rater. Points count
     in the company calendar month of completion. Unrated work contributes
     no appraisal score. Turning the setting off applies to later approvals.
@@ -5568,3 +5639,4 @@ changed:
 - **2026-12-31:** Installed from the browser, the site has the company's name and mark (§5.1), and the sign-in page has a line on a phone that says to sign in first (§5.5, Sign-in; `THIRD_CHANGES_PLAN.md` §1.4).
 - **2026-12-31:** The offer to install the site, a note above the first page that Not now moves to the bell (§5.1, §5.5, `THIRD_CHANGES_PLAN.md` §1.4).
 - **2026-12-31:** The phone's whole screen in one colour, in the app and on the home screen (§5.1, `UI_PLAN.md` §4.7), the side bar's drawer under the finger from the first third of the screen, round on the page's side, and the side bar floating on a computer (§4.2, §4.3, §5.1, §8, `UI_PLAN.md` §4.8), as the approved mockup draws them.
+- **2026-12-31:** The archive of Tasks and Obligations, its yellow button, and completed counting only what's rated everywhere (§5.2, §5.4, §5.5, `UI_PLAN.md` §4.9), as the approved mockup draws them.

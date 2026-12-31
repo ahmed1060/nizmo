@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterAll, vi } from "vitest"
 import { readFileSync, readdirSync } from "node:fs"
 import { Client } from "pg"
 import { withGrants } from "@/lib/permissions/test-actors"
+import { EVERYONE_ON_CLIENTS } from "@/lib/permissions/on-clients.harness"
 
 /**
  * Tasks done at locations (CLIENTS_PLAN.md §2.3, §2.5, §3.1, step 2),
@@ -72,6 +73,7 @@ describe.skipIf(!ADMIN_URL)("tasks at locations, in Postgres", () => {
             if (m === "20260920000000_team_leader") await db.query(PEOPLE)
         }
         await db.query(PLACES)
+        await db.query(EVERYONE_ON_CLIENTS)
         process.env.POSTGRES_PRISMA_URL = url.toString()
         Tasks = (await import("@/lib/services/task.service")).TaskService
     }, 180_000)

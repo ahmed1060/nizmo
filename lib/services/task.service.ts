@@ -16,6 +16,7 @@ import { checkAssignees } from "./assignee-guard"
 import { lockTaskRequest, mayMakeRequestedTask } from "./task-request.service"
 import { holdAssignees } from "./owner.service"
 import { clientFor, holdClientInUse } from "./client-in-use"
+import { seenClients, seesClient } from "./client-visibility"
 import { CreateTaskInput, UpdateTaskInput } from "../validations/task.schema"
 import { extractCoords, extractAccuracy, locationVerdict } from "@/lib/location"
 import { supabase } from "@/lib/storage"
@@ -244,7 +245,14 @@ export class TaskService {
         // The client, optional, and the location, its client's or a shared
         // one, each the task's company's.
         // An archived client takes no new work (CLIENTS_PLAN.md §4.3).
-        const resolvedClientId = clientId ? await clientFor(clientId, targetCompanyId) : null
+        // An approved request's own client, or the task's it's added under, came
+        // with the work, whether or not whoever makes this one is on it; that
+        // it's theirs to make is checked below.
+        const cameWith = clientId && targetCompanyId ? { clientId, companyId: targetCompanyId } : null
+        const given = !!cameWith && (
+            (!!sourceRequestId && !!await prisma.taskRequest.findFirst({ where: { id: sourceRequestId, ...cameWith }, select: { id: true } }))
+            || (!!nestedUnderTaskId && !!await prisma.task.findFirst({ where: { id: nestedUnderTaskId, ...cameWith }, select: { id: true } })))
+        const resolvedClientId = clientId ? await clientFor(clientId, targetCompanyId, given ? null : session.user) : null
 
         // 3. Database Transaction: for no owner, the Super Admin's too,
         // held so none is marked one meanwhile (§7.3, step 3b2, PR 428).
@@ -281,7 +289,9 @@ export class TaskService {
                 if (request.taskCreatedAt) throw new Error("TASK_REQUEST_ALREADY_CREATED")
                 if (request.status !== "APPROVED") throw new Error("TASK_REQUEST_NOT_READY")
                 if (request.closedAt) throw new Error("TASK_REQUEST_CLOSED")
-                if (resolvedClientId && resolvedClientId !== request.clientId && !can(session.user, "clients.view")) {
+                // Another in its place is one they see, as in the form's list.
+                if (resolvedClientId && resolvedClientId !== request.clientId
+                    && (!can(session.user, "clients.view") || !await seesClient(session.user, { clientId: resolvedClientId, companyId: targetCompanyId }, tx))) {
                     throw new Error("TASK_REQUEST_CLIENT")
                 }
                 const people = [...new Set(assigneeIds)]
@@ -419,6 +429,8 @@ export class TaskService {
             const client = newClientId ? await prisma.client.findUnique({ where: { id: newClientId }, select: { companyId: true, name: true, archivedAt: true } }) : null
             if (newClientId && !client) throw new Error("CLIENT_NOT_FOUND")
             if (client && client.companyId !== existingTask.companyId) throw new Error("CROSS_COMPANY_CLIENT_FORBIDDEN")
+            // Moved only to one they see; the one it has stays, whoever edits it.
+            if (newClientId && !await seesClient(session.user, { clientId: newClientId, companyId: existingTask.companyId })) throw new Error("CLIENT_NOT_FOUND")
             if (client?.archivedAt) throw new Error("CLIENT_ARCHIVED")
             changes.client = { from: existingTask.client?.name ?? null, to: client?.name ?? null }
         }
@@ -628,7 +640,7 @@ export class TaskService {
         if (renewal?.issued) {
             const owner = await prisma.task.findUnique({ where: { id }, select: { companyId: true, recordId: true } })
             if (!owner) throw new Error("TASK_NOT_FOUND")
-            if (!owner.recordId || !owner.companyId || !RecordService.mayRenew(session, owner.companyId)) throw new Error("ACCESS_DENIED")
+            if (!owner.recordId || !owner.companyId || !await RecordService.mayRenew(session, owner.companyId, owner.recordId)) throw new Error("ACCESS_DENIED")
             await RecordService.checkRenewal(session, owner.companyId, renewal)
         }
 
@@ -808,11 +820,11 @@ export class TaskService {
 
             // A renewal's task settles it as it's handed in (§7.62): the new
             // document saved on the record, or the record left awaiting it,
-            // as it is when whoever hands it in doesn't add and edit records.
+            // as it is when whoever hands it in may not renew it (RecordService.mayRenew).
             // Only one person's task offers the choice.
             if (readyForReview && currentTask.recordId && !currentTask.renewalSettledAt) {
                 if (renewal?.issued) {
-                    if (requiredAssigneeIds(currentTask.assignees).length !== 1 || !RecordService.mayRenew(session, currentTask.companyId)) throw new Error("ACCESS_DENIED")
+                    if (requiredAssigneeIds(currentTask.assignees).length !== 1 || !await RecordService.mayRenew(session, currentTask.companyId, currentTask.recordId, tx)) throw new Error("ACCESS_DENIED")
                     await RecordService.renewIn(tx, session, currentTask.recordId, currentTask.companyId!, renewal, { taskId: id })
                 } else {
                     await tx.clientRecord.updateMany({ where: { id: currentTask.recordId }, data: { awaitingIssueAt: now } })
@@ -1964,6 +1976,9 @@ export class TaskService {
                     select: { id: true, companyId: true, archivedAt: true }
                 })
                 clients.forEach(v => clientMap.set(v.id, v))
+                // One they don't see isn't there, as in the review's list.
+                const seen = new Set((await tx.client.findMany({ where: { AND: [{ id: { in: clientIds } }, seenClients(session.user)] }, select: { id: true } })).map(client => client.id))
+                for (const client of clients) if (client.companyId === userCompanyId && !seen.has(client.id)) clientMap.delete(client.id)
             }
 
             // An imported title is the saved one it names, ignoring capitals,

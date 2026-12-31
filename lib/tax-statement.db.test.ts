@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest"
 import { readFileSync, readdirSync } from "node:fs"
 import { Client } from "pg"
 import { withGrants } from "@/lib/permissions/test-actors"
+import { EVERYONE_ON_CLIENTS } from "@/lib/permissions/on-clients.harness"
 
 /**
  * What the tax position statement reads for the company's people
@@ -70,6 +71,7 @@ describe.skipIf(!ADMIN_URL)("the tax position statement for the company's people
             if (m === "20260920000000_team_leader") await db.query(PEOPLE)
         }
         await db.query(OFFICES)
+        await db.query(EVERYONE_ON_CLIENTS)
         process.env.POSTGRES_PRISMA_URL = url.toString()
         tax = await import("@/lib/services/tax-claim.service")
         prisma = (await import("@/lib/prisma")).prisma

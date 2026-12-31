@@ -71,7 +71,7 @@ const { HANA, OMAR, NOOR, asked, db } = vi.hoisted(() => {
         id: "r1", content: "Trade licence", attachment: null, expiryDate: null, reminderDays: null,
         createdAt: new Date("2026-11-01T09:00:00Z"), lastEditedAt: new Date("2026-11-20T09:00:00Z"),
         createdBy: HANA, lastEditedBy: OMAR, createdBySuperAdmin: false, lastEditedBySuperAdmin: false,
-        section: { id: "s1", title: "Licences", client: NOOR },
+        section: { id: "s1", title: "Licences", kind: "DOCUMENTS", client: NOOR },
         earlierFiles: null, awaitingIssueAt: null, renewalRequests: [], renewalTasks: [],
     }
     const asked: Record<string, any> = {}
@@ -101,7 +101,7 @@ const RECORD = {
     id: "r1", content: "Trade licence", files: [], earlierFiles: [], renewal: null, renewalRequestId: null, clientArchived: false, expiryDate: null, expiry: null, reminderDays: null,
     createdAt: "2026-11-01T09:00:00Z", lastEditedAt: "2026-11-20T09:00:00Z",
     createdBy: HANA, lastEditedBy: OMAR, createdBySuperAdmin: false, lastEditedBySuperAdmin: false,
-    section: { id: "s1", title: "Licences" }, client: NOOR,
+    section: { id: "s1", title: "Licences", kind: "DOCUMENTS" as const }, client: NOOR,
 }
 const SUPER_ADMIN = { user: { id: "sa", role: "SUPER_ADMIN" } }
 

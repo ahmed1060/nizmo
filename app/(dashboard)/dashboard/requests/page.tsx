@@ -9,6 +9,7 @@ import { can } from "@/lib/permissions/can"
 import { seenAt } from "@/lib/permissions/home"
 import { sessionHasModule } from "@/lib/features/require"
 import { usedDayOffCredit } from "@/lib/day-off-credit"
+import { carriedInto } from "@/lib/services/day-off-carry.service"
 import { AttendanceRequestService } from "@/lib/services/attendance-request.service"
 import { MissionRequestService } from "@/lib/services/mission-request.service"
 import { OwnerService } from "@/lib/services/owner.service"
@@ -97,7 +98,7 @@ export default async function RequestsPage(props: { searchParams: Promise<Record
     let credit: { remaining: number; used: number } | null = null
     if (mayAskDayOff && tab === "mine") {
         const balance = await prisma.user.findUnique({ where: { id: viewer.id }, select: { dayOffCredit: true, baseDayOffCredit: true } })
-        if (balance) credit = { remaining: balance.dayOffCredit, used: usedDayOffCredit(balance.baseDayOffCredit ?? balance.dayOffCredit, balance.dayOffCredit) }
+        if (balance) credit = { remaining: balance.dayOffCredit, used: usedDayOffCredit(balance.baseDayOffCredit ?? balance.dayOffCredit, balance.dayOffCredit, await carriedInto(prisma, viewer.id)) }
     }
     // What asking offers (LATER_CHANGES_PLAN.md §7.4, 4a): the days it may be asked for, as the
     // server reads them, and the balance, under the dates on any tab.

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest"
 import { readFileSync } from "node:fs"
 import { stripComments } from "@/lib/strip-comments"
+import { obligationsIn } from "@/lib/work-archive"
 import { withGrants } from "./test-actors"
 
 /**
@@ -83,8 +84,9 @@ describe("record screens offer only what the server allows", () => {
         expect(PAGE).toContain("action={can('records.contribute') && <Button")
         expect(PAGE).toContain("adding={adding && can('records.contribute')} onAddingChange={setAdding}")
         expect(LIST).toContain("action={canEdit && onAddingChange ? <Button")
-        // The form opens on the Records page itself, with no client given, and the record is added there.
-        expect(LIST).toContain("<RecordForm open={adding} onClose={() => onAddingChange?.(false)} clientId={clientId} sections={clientId ? sections : undefined} onSaved={changed} />")
+        // The form opens on the Records page itself, with no client given but the one it's filtered to, and the record is added there.
+        expect(LIST).toContain("<RecordForm open={adding} onClose={() => onAddingChange?.(false)} clientId={only?.archived ? undefined : ofClient} sections={clientId ? sections : undefined} sectionId={section?.id} onSaved={changed} />")
+        expect(LIST).toContain("const ofClient = clientId ?? only?.id")
         expect(FORM).toContain("const choosing = !clientId && !editing")
         expect(FORM).not.toContain("router.push")
         // And never for an archived client, which takes nothing new (CLIENTS_PLAN.md §4.3).
@@ -187,7 +189,7 @@ describe("the obligations page shows a Team Leader their team's", () => {
     })
 
     it("leaves a Super Admin every company unless one is picked", async () => {
-        expect(await obligationsWhereFor({ id: "sa", role: "SUPER_ADMIN", companyId: null })).not.toContain("companyId")
+        expect(await obligationsWhereFor({ id: "sa", role: "SUPER_ADMIN", companyId: null })).toBe(JSON.stringify({ AND: [obligationsIn(false)] }))
     })
 
     it("keeps the team scope when filtered to one employee", async () => {

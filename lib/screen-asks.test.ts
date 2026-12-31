@@ -83,6 +83,8 @@ const LOCATION_COMPANY = "const pickCompany = choosing && sharedChosen && superA
 const CHARGE_FEE = ["const canSet = can('charges.set')", ": !canSet ? [] : c.notCharged"]
 const CHARGE_COLLECT = ["const canCollect = can('charges.collect')", "{canCollect && offer && <Button"]
 const CHARGE_UNCOLLECT = ["const canCollect = can('charges.collect')", "? (canCollect ? [{ key: 'uncollect'"]
+// Days off carried into the year after, or taken back, offered on each row where the server says so.
+const CARRIES: Gate = { in: "lib/services/day-off-carry.service.ts", code: 'action: !opensInto(user, year) || !can(session.user, "dayoff.adjust_credit", target(user)) ? null' }
 // A client's people: seen with client_accounts.view, each change with its own part (PR 381).
 const PEOPLE_MAY = "const may = { invite: can('client_accounts.invite'), remove: can('client_accounts.remove') }"
 const LOCATION_CHANGE = ["const canEdit = can('locations.edit')", "const canArchive = can('locations.archive')", "locationActions(l, { edit: canEdit, archive: canArchive, delete: canDelete })"]
@@ -189,7 +191,7 @@ function rateWork(permission: "tasks.rate" | "obligations.rate"): Ask {
     const service = "lib/services/rating.service.ts"
     return whenIn(service, permission,
         { in: service, code: 'const PERMISSION = { TASK: "tasks.rate", OBLIGATION: "obligations.rate" } as const' },
-        { in: service, code: 'const rateNow = waiting || (may && unrated)' })
+        { in: service, code: 'const rateNow = may && (leftUnrated || work.status === "AWAITING_RATING")' })
 }
 const LATE_ASKING = notHere("import { AskPermissionDialog } from '../attendance/RequestsTab'")
 
@@ -944,7 +946,11 @@ const SCREENS: Record<string, Screen> = {
         asks: {
             "GET /api/clients": when("clients.view", "const seesClient = can('clients.view')", "(seesClient ? `/api/clients?id="),
             "PUT /api/clients": when("clients.delete", "? can('clients.delete') && <Button variant=\"primary\" icon={ArrowCounterClockwiseIcon}"),
-            "GET /api/clients/accountant": when("clients.pick_accountant", "picks={can('clients.pick_accountant')}", "if (picks && !archived) return <AccountantPicker"),
+            // Who's responsible for it (CLIENTS_PLAN.md §9.2): shown to whoever sees the client, changed by whoever may pick them.
+            "GET /api/clients/staff": when("clients.view", "const seesClient = can('clients.view')", "{client && <ClientTeam"),
+            "POST /api/clients/staff": when("clients.pick_accountant", "picks={can('clients.pick_accountant')}", "const changes = picks && !archived", "{changes && <Button size=\"sm\" icon={UserPlusIcon}"),
+            "DELETE /api/clients/staff": when("clients.pick_accountant", "picks={can('clients.pick_accountant')}", "const changes = picks && !archived", "end={changes && ("),
+            "GET /api/clients/accountant": when("clients.pick_accountant", "picks={can('clients.pick_accountant')}", "if (picks && !archived) return <AccountantPicker", "{changes && <Button size=\"sm\" icon={UserPlusIcon}"),
             "PUT /api/clients/accountant": when("clients.pick_accountant", "picks={can('clients.pick_accountant')}", "if (picks && !archived) return <AccountantPicker"),
             // Who signs in for it (lib/client-people.ts, found since PR 394).
             "GET /api/client-accounts": when("client_accounts.view", "const seesPeople = features.has('TAX_POSITION') && can('client_accounts.view')", "{seesPeople && <ClientPeople"),
@@ -981,6 +987,22 @@ const SCREENS: Record<string, Screen> = {
             "GET /api/realtime/token": ANYONE,
         },
     },
+    // One section of its records, on a page of its own (CLIENTS_PLAN.md §9.1).
+    "clients/[id]/sections/[sectionId]": {
+        opens: ["records.view"],
+        asks: {
+            "GET /api/records/sections": needs("records.view"),
+            "GET /api/records": needs("records.view"),
+            "POST /api/records": when("records.contribute", "adding={!archived && adding && can('records.contribute')}"),
+            "PUT /api/records": when("records.contribute", "const canEdit = can('records.contribute')", "...(canEdit ? [{ key: 'edit'"),
+            "DELETE /api/records": when("records.delete", "const canDelete = can('records.delete')", "...(canDelete ? [{ key: 'delete', label: t('records_delete')"),
+            // A record's form, open only to add or change one; its client is this one, not chosen.
+            "GET /api/records/clients": when("records.contribute", "adding={!archived && adding && can('records.contribute')}", "const clients = useClients(choosing)"),
+            "DELETE /api/records/uploads": when("records.contribute", "adding={!archived && adding && can('records.contribute')}"),
+            "POST /api/records/renewal": when("records.contribute", "const canEdit = can('records.contribute')", "const canComplete = !superAdmin && canEdit"),
+            "POST /api/upload": ANYONE,
+        },
+    },
     "clients/[id]/statement": {
         opens: ["charges.view"],
         asks: {
@@ -1013,6 +1035,15 @@ const SCREENS: Record<string, Screen> = {
             "POST /api/users/[x]/unlock-sign-in": when("employees.reset_password",
                 { in: "app/api/users/route.ts", code: 'const locks = can(session.user, "employees.reset_password") ? await lockedUntil(' }),
             "GET /api/realtime/token": ANYONE,
+        },
+    },
+    // Everyone's leave credit by year (LATER_CHANGES_PLAN.md §7.82): each row says who may carry it.
+    "employees/day-off-years": {
+        opens: ["dayoff.view"],
+        asks: {
+            "GET /api/day-off-years": needs("dayoff.view"),
+            "POST /api/day-off-years": when("dayoff.adjust_credit", CARRIES),
+            "DELETE /api/day-off-years": when("dayoff.adjust_credit", CARRIES),
         },
     },
     // The company's owners (LATER_CHANGES_PLAN.md §7.3, step 3c, PR 429), for whoever sees the whole company's people.

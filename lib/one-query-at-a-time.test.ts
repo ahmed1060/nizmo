@@ -30,7 +30,7 @@ vi.mock("@/lib/prisma", () => {
             company: model("company"), user: model("user"), task: model("task"), client: model("client"), auditLog: model("auditLog"),
             $transaction: async (ops: unknown[]) => {
                 sent.batches.push(ops)
-                return [3, 11, 4, 2, [{ status: "PENDING", _count: 4 }], 1, [], 0]
+                return [3, 11, 4, 2, [{ status: "PENDING", _count: 1 }, { status: "COMPLETED", _count: 3 }], 2, 1, [], 0]
             },
         },
     }
@@ -109,16 +109,17 @@ describe("the Super Admin's overview", () => {
         expect(stats).not.toMatch(/unstable_cache\(|revalidate:/)
     })
 
-    it("reads its eight figures in one batch transaction: one connection, one snapshot", async () => {
+    it("reads its nine figures in one batch transaction: one connection, one snapshot", async () => {
         const { getSuperAdminOverviewStats } = await import("@/lib/services/dashboard-stats.service")
         const stats = await getSuperAdminOverviewStats()
         expect(sent.batches).toHaveLength(1)
         expect((sent.batches[0] as { op: string }[]).map(c => c.op)).toEqual([
-            "company.count", "user.count", "task.count", "client.count", "task.groupBy", "auditLog.count", "company.findMany", "company.count",
+            "company.count", "user.count", "task.count", "client.count", "task.groupBy", "task.count", "auditLog.count", "company.findMany", "company.count",
         ])
         expect(stats).toEqual({
             totalCompanies: 3, totalUsers: 11, totalTasks: 4, totalClients: 2,
-            taskStats: [{ status: "PENDING", _count: 4 }], systemErrors24h: 1, expiringSubscriptions: 0, bannedCompanies: 0,
+            // Two of the three completed were left unrated, and await their rating.
+            taskStats: [{ status: "PENDING", _count: 1 }, { status: "AWAITING_RATING", _count: 2 }, { status: "COMPLETED", _count: 1 }], systemErrors24h: 1, expiringSubscriptions: 0, bannedCompanies: 0,
         })
     })
 })

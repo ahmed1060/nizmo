@@ -260,9 +260,18 @@ describe.skipIf(!ADMIN_URL)("attendance requests, in Postgres", () => {
             const approved = await Requests.decideOvertime("c1", { userId: "e1", date: "2026-10-18", status: "APPROVED", minutes: 60 }, "a1")
             // An hour of a 420-minute paid day at 300.00 a day, times 1.35.
             expect(await day("e1", "2026-10-18")).toMatchObject({ overtimeStatus: "APPROVED", overtimeMinor: Math.round(30000 * 60 / 420 * 1.35) })
+            // Whose it is hears out of how many, and why where it was said (ATTENDANCE_PLAN.md §13.1).
+            const answered = async (key: string) => (await db.query(`SELECT "messageParams" FROM "Notification" WHERE "userId" = 'e1' AND "messageKey" = $1`, [key])).rows.map(r => r.messageParams)
+            expect(await answered("notice_att_overtime_part_approved")).toMatchObject([{ minutes: 60, total: 90 }])
+            // The day says how much was approved, and no more than it had can be.
+            const { AttendanceEngineService } = await import("@/lib/services/attendance-engine.service")
+            const listed = async () => (await AttendanceEngineService.days("c1", { from: "2026-10-18", to: "2026-10-18", userId: "e1" }, { kind: "COMPANY" }))[0]
+            expect(await listed()).toMatchObject({ overtimeMinutes: 90, overtimeApprovedMinutes: 60 })
+            await expect(Requests.decideOvertime("c1", { userId: "e1", date: "2026-10-18", status: "APPROVED", minutes: 91 }, "a1")).rejects.toEqual(refusal("OVERTIME_MORE_THAN_WORKED"))
             // Without minutes, all of it.
             await Requests.decideOvertime("c1", { userId: "e1", date: "2026-10-18", status: "APPROVED" }, "a1")
             expect(await day("e1", "2026-10-18")).toMatchObject({ overtimeMinor: Math.round(30000 * 90 / 420 * 1.35) })
+            expect(await answered("notice_att_overtime_approved")).toMatchObject([{ minutes: 90 }])
 
             await Requests.decideOvertime("c1", { userId: "e1", date: "2026-10-18", status: "REJECTED", note: "Not asked for" }, "a1")
             expect(await day("e1", "2026-10-18")).toMatchObject({ overtimeStatus: "REJECTED", overtimeMinor: 0 })

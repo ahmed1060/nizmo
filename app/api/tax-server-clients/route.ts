@@ -13,7 +13,7 @@ import { matchClient } from "@/lib/services/tax-server-receive.service"
 export const GET = withStandardHandler(async (req, session) => {
     const companyId = messagesCompanyId(session.user as any, new URL(req.url).searchParams.get("companyId"))
     if (!companyId) return ApiResponse.badRequest("companyId is required")
-    const [sent, clients] = await Promise.all([notMatched(companyId), clientsToMatch(companyId)])
+    const [sent, clients] = await Promise.all([notMatched(companyId), clientsToMatch(session.user as any, companyId)])
     return ApiResponse.success({ sent, clients })
 }, { permission: "tax.manage" })
 

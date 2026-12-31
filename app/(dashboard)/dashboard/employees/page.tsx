@@ -6,7 +6,7 @@ import Link from 'next/link'
 import {
     ClockCounterClockwiseIcon, EnvelopeSimpleIcon, IdentificationBadgeIcon, MinusCircleIcon,
     LockIcon, PauseCircleIcon, PencilSimpleIcon, PlayCircleIcon, PlusCircleIcon, ShieldIcon, SortAscendingIcon, TrashIcon,
-    UserPlusIcon, UsersIcon, UsersThreeIcon, CircleHalfIcon, HourglassIcon, WarningCircleIcon, TranslateIcon,
+    UserPlusIcon, UsersIcon, UsersThreeIcon, CircleHalfIcon, HourglassIcon, WarningCircleIcon, TranslateIcon, UmbrellaIcon,
 } from '@phosphor-icons/react/ssr'
 import { useCompany } from '@/context/CompanyContext'
 import { useLanguage } from '@/context/LanguageContext'
@@ -110,6 +110,8 @@ export default function EmployeesPage() {
         || (features.has('SALARY_ADJUSTMENTS') && can('salary_adjustments.add'))
         || can('employees.delete')
     const teamOnly = can('employees.view') && !companyWide('employees.view')
+    // Everyone's day off credit by year (LATER_CHANGES_PLAN.md §7.82), for who sees their leave.
+    const seesLeave = features.has('DAY_OFF') && can('dayoff.view')
     // The names still missing a language, counted and listed for whoever may
     // edit people, who are asked for them (LATER_CHANGES_PLAN.md §3.1, step 5, PR 405).
     const editsNames = can('employees.edit')
@@ -406,7 +408,10 @@ export default function EmployeesPage() {
             <PageHeader
                 title={modules.label('employees')}
                 subtitle={t('employees_subtitle')}
-                action={can('employees.create') && <ButtonLink href="/dashboard/employees/new" variant="primary" icon={UserPlusIcon}>{t('add_employee')}</ButtonLink>}
+                action={(seesLeave || can('employees.create')) && <>
+                    {seesLeave && <ButtonLink href="/dashboard/employees/day-off-years" icon={UmbrellaIcon}>{t('dayoff_years_open')}</ButtonLink>}
+                    {can('employees.create') && <ButtonLink href="/dashboard/employees/new" variant="primary" icon={UserPlusIcon}>{t('add_employee')}</ButtonLink>}
+                </>}
             />
 
             {editsNames && missingNames > 0 && <ListNote icon={TranslateIcon} title={countOf(t, locale, missingNames, 'one_language')}>{t('names_missing_note_body')}</ListNote>}

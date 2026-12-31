@@ -92,7 +92,7 @@ function TaskFormAddress() {
 
 export function TaskForm({ source, nested }: {
     source?: TaskRequestPrefill
-    nested?: { id: string; companyId: string; clientId?: string; onClose: () => void }
+    nested?: { id: string; companyId: string; client?: { id: string; name: string; nameAr?: string | null } | null; onClose: () => void }
 }) {
     const { t, locale } = useLanguage()
     const modules = useModules()
@@ -110,7 +110,7 @@ export function TaskForm({ source, nested }: {
     const [expectedCost, setExpectedCost] = useState(taskReferenceAmountText(source?.expectedCost))
     const [assigneeIds, setAssigneeIds] = useState<string[]>([])
     const [deadline, setDeadline] = useState('')
-    const [place, setPlace] = useState<TaskPlace>({ clientId: source?.clientId ?? nested?.clientId ?? '', locationId: '' })
+    const [place, setPlace] = useState<TaskPlace>({ clientId: source?.clientId ?? nested?.client?.id ?? '', locationId: '' })
     const [isBulkModalOpen, setIsBulkModalOpen] = useState(false)
     const [isManageTemplatesOpen, setIsManageTemplatesOpen] = useState(false)
     const [bulkTasks, setBulkTasks] = useState<BulkRow[]>([])
@@ -332,7 +332,9 @@ export function TaskForm({ source, nested }: {
                             value={place}
                             onChange={next => { setPlace(next); clearError('locationId') }}
                             companyId={userRole === 'SUPER_ADMIN' ? selectedCompanyId : null}
-                            requestClient={source?.client}
+                            requestClient={source?.client ?? nested?.client}
+                            requestId={source?.id}
+                            under={nested?.id}
                             error={fieldErrors.locationId || undefined}
                             disabled={isSubmitting}
                         />

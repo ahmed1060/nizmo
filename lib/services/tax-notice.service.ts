@@ -13,6 +13,7 @@ import { statementsEnabled } from "@/lib/services/client-statement.service"
 import { newOfEach, type ToldClient } from "@/lib/services/tax-server-alerts"
 import { problemsOf, type NoticeDraft } from "@/lib/tax-server/received"
 import { CLIENT_TAX_NOTICE, NEW_FOR_MS, NOTICE_KINDS, type NoticeKind, type PortalTaxNotices, type TaxNotices } from "@/lib/tax-notices"
+import { seesClient } from "@/lib/services/client-visibility"
 
 /**
  * The Tax Authority's letters, alerts and bell notifications to a client
@@ -100,7 +101,7 @@ export async function setNoticeVisible(user: Actor, id: string, visible: boolean
         const notice = await tx.taxNotice.findUnique({
             where: { id }, select: { id: true, kind: true, title: true, visibleAt: true, client: { select: { id: true, name: true, companyId: true, archivedAt: true } } },
         })
-        if (!notice || !can(user, "tax.manage", { companyId: notice.client.companyId })) throw new Error("TAX_NOTICE_NOT_FOUND")
+        if (!notice || !can(user, "tax.manage", { companyId: notice.client.companyId }) || !await seesClient(user, { clientId: notice.client.id, companyId: notice.client.companyId }, tx)) throw new Error("TAX_NOTICE_NOT_FOUND")
         const { client } = notice
         if (visible && client.archivedAt) throw new Error("CLIENT_ARCHIVED")
         if (!!notice.visibleAt === visible) return { visible }
@@ -133,7 +134,7 @@ export async function taxNoticesOf(user: Actor, clientId: string | null, kind: N
     if (!clientId) throw new Error("TAX_CLIENT_REQUIRED")
     if (!can(user, "tax.view")) throw new Error("TAX_VIEW_REQUIRED")
     const client = await prisma.client.findUnique({ where: { id: clientId }, select: { id: true, companyId: true, archivedAt: true, taxNumberKey: true, company: { select: { taxClaimsSource: true } } } })
-    if (!client || (user.role !== "SUPER_ADMIN" && client.companyId !== user.companyId)) throw new Error("CLIENT_NOT_FOUND")
+    if (!client || (user.role !== "SUPER_ADMIN" && client.companyId !== user.companyId) || !await seesClient(user, { clientId: client.id, companyId: client.companyId })) throw new Error("CLIENT_NOT_FOUND")
 
     const where = { clientId: client.id, kind: kind ?? { in: [...NOTICE_KINDS] } }
     // What the last run said stands only while a run is expected to say it again.

@@ -1,10 +1,10 @@
 /**
  * Which leave years a reset still owes a snapshot for.
  *
- * Pure, and separate from the job, because the job runs once a year — on the
- * 1st of January, at one o'clock — and has never run in production. A rule that
- * gets one chance a year to be observed is a rule that has to be correct by
- * construction rather than by having been watched.
+ * Pure, and separate from the job, because the job has work to do once a
+ * year, on the 1st of January. A rule that gets one chance a year to be
+ * observed is a rule that has to be correct by construction rather than by
+ * having been watched.
  *
  * The bug this exists to remove: the reset assumed exactly one year had passed.
  * It wrote a single snapshot labelled with the year of the last reset and then
