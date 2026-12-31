@@ -31,11 +31,10 @@ export function shownAt(from: number, along: number, width: number): number {
 
 export type Sample = { along: number; at: number }
 
-/** The finger's speed as it lets go, in pixels a millisecond, opening above 0: over its last tenth of a second, so a finger that stopped first has none. */
+/** The finger's speed as it lets go, in pixels a millisecond, opening above 0: from its last place over a tenth of a second ago, or where it touched, so a finger that stopped first has none and a tap that slipped has little. */
 export function speedOf(samples: Sample[], now: number): number {
-    const recent = samples.filter(s => now - s.at <= 100)
-    const first = recent[0], last = recent[recent.length - 1]
-    return recent.length > 1 && last.at > first.at ? (last.along - first.along) / (last.at - first.at) : 0
+    const first = samples.filter(s => now - s.at > 100).pop() ?? samples[0]
+    return first && now > first.at ? (samples[samples.length - 1].along - first.along) / (now - first.at) : 0
 }
 
 /** Whether the side bar ends open once let go: past 40% of its width from where it was, or on a quick swipe. */

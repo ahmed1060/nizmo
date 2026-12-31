@@ -53,9 +53,11 @@ describe("the side bar under the finger", () => {
 
     it("measures the speed over the last tenth of a second, so a finger that stopped has none", () => {
         const samples = [{ along: 0, at: 0 }, { along: 10, at: 40 }, { along: 40, at: 80 }]
-        expect(speedOf(samples, 90)).toBe(0.5)
+        expect(speedOf(samples, 80)).toBe(0.5)
         expect(speedOf(samples, 300)).toBe(0)
         expect(speedOf([], 10)).toBe(0)
+        // One late move on a busy phone is still a quick one.
+        expect(speedOf([{ along: 0, at: 0 }, { along: 90, at: 120 }], 125)).toBe(0.72)
     })
 })
 
@@ -108,12 +110,12 @@ describe("the swipe on the page (components/useSidebarSwipe.ts)", () => {
         return {
             bar, scrim, ended, root,
             prevented: () => prevented,
-            /** From one point to another in ten steps of `step` ms, then let go, or taken by the phone. */
-            swipe([x0, y0]: [number, number], [x1, y1]: [number, number], { on = new FakeElement("div"), step = 40, last = "touchend" }: { on?: FakeElement; step?: number; last?: string } = {}) {
+            /** From one point to another in `steps` moves `step` ms apart, then let go `rest` ms later, or taken by the phone. */
+            swipe([x0, y0]: [number, number], [x1, y1]: [number, number], { on = new FakeElement("div"), steps = 10, step = 40, rest = 200, last = "touchend" }: { on?: FakeElement; steps?: number; step?: number; rest?: number; last?: string } = {}) {
                 send("touchstart", x0, y0, 0, on)
-                for (let i = 1; i <= 10; i++) send("touchmove", x0 + (x1 - x0) * i / 10, y0 + (y1 - y0) * i / 10, i * step, on)
+                for (let i = 1; i <= steps; i++) send("touchmove", x0 + (x1 - x0) * i / steps, y0 + (y1 - y0) * i / steps, i * step, on)
                 const under = { transform: bar.style.transform, opacity: scrim.style.opacity, held: bar.hasAttribute("data-held") }
-                send(last, x1, y1, 10 * step + 200, on)
+                send(last, x1, y1, steps * step + rest, on)
                 return under
             },
         }
@@ -122,16 +124,33 @@ describe("the swipe on the page (components/useSidebarSwipe.ts)", () => {
     it("opens with a slow swipe past 40%, the side bar under the finger as it goes", async () => {
         const at = await phone()
         const under = at.swipe([100, 300], [270, 310])
-        // 153px of its 296 out: the swipe is counted from where it was found to be one.
+        // 170px of its 296 out, as far as the finger went from where it touched.
         expect(under.held).toBe(true)
-        expect(under.opacity).toBe(String(153 / 296))
-        expect(under.transform).toBe(`translateX(${(153 / 296 - 1) * 100}%)`)
+        expect(under.opacity).toBe(String(170 / 296))
+        expect(under.transform).toBe(`translateX(${(170 / 296 - 1) * 100}%)`)
         expect(at.prevented()).toBe(10)
         expect(at.ended).toEqual([true])
         // Let go: its own slide takes it from there.
         expect(at.bar.hasAttribute("data-held")).toBe(false)
         expect(at.bar.style.transform).toBeUndefined()
         expect(at.scrim.style.opacity).toBeUndefined()
+    })
+
+    it("opens and closes with a quick swipe that is a single move, either language", async () => {
+        const quick = { steps: 1, step: 30, rest: 5 }
+        for (const rtl of [false, true]) {
+            const [near, far] = rtl ? [290, 230] : [100, 160]
+            const opening = await phone({ rtl })
+            expect(opening.swipe([near, 300], [far, 300], quick).opacity).toBe(String(60 / 296))
+            expect(opening.ended).toEqual([true])
+            const closing = await phone({ rtl, open: true })
+            closing.swipe([far, 300], [near, 300], { on: closing.bar, ...quick })
+            expect(closing.ended).toEqual([false])
+        }
+        // A tap whose finger slipped isn't one.
+        const tap = await phone()
+        tap.swipe([100, 300], [109, 300], { steps: 1, step: 15, rest: 60 })
+        expect(tap.ended).toEqual([])
     })
 
     it("goes back when let go early, and back out of the way when the phone takes the finger", async () => {
@@ -148,7 +167,7 @@ describe("the swipe on the page (components/useSidebarSwipe.ts)", () => {
     it("opens from the right in Arabic, and closes back to it", async () => {
         const opening = await phone({ rtl: true })
         const under = opening.swipe([290, 300], [120, 300])
-        expect(under.transform).toBe(`translateX(${(1 - 153 / 296) * 100}%)`)
+        expect(under.transform).toBe(`translateX(${(1 - 170 / 296) * 100}%)`)
         expect(opening.ended).toEqual([true])
         const wrongSide = await phone({ rtl: true })
         expect(wrongSide.swipe([60, 300], [250, 300]).held).toBe(false)

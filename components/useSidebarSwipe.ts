@@ -22,7 +22,7 @@ const pickingText = (rested: number) => rested > HELD_MS && window.getSelection(
 
 type Swipe = {
     id: number
-    /** Where the finger is counted from: where it touched, then where it was found to be going sideways. */
+    /** Where the finger touched, which the whole swipe is counted from: a quick one may be all in its first move. */
     x: number
     y: number
     since: number
@@ -96,18 +96,16 @@ export function useSidebarSwipe(enabled: boolean, open: boolean, rtl: boolean, s
             if (!swipe) return
             const touch = event.touches[0]
             if (event.touches.length !== 1 || touch.identifier !== swipe.id) return letGo(open)
+            const along = (touch.clientX - swipe.x) * opening
             if (!swipe.held) {
-                const along = (touch.clientX - swipe.x) * opening
                 const way = wayOf(along, touch.clientY - swipe.y)
                 if (!way) return
                 if (way === 'page' || (!open && along < 0) || pickingText(event.timeStamp - swipe.since)) return letGo(open)
                 swipe.held = hold()
                 if (!swipe.held) return letGo(open)
-                swipe.x = touch.clientX
             }
             // The page doesn't scroll under a swipe, and what's under the finger isn't tapped.
             if (event.cancelable) event.preventDefault()
-            const along = (touch.clientX - swipe.x) * opening
             swipe.samples.push({ along, at: event.timeStamp })
             if (swipe.samples.length > 20) swipe.samples.shift()
             show(swipe.held, shownAt(swipe.held.from, along, swipe.held.width))
@@ -129,7 +127,7 @@ export function useSidebarSwipe(enabled: boolean, open: boolean, rtl: boolean, s
                 if (!opensFrom(rtl ? screen - touch.clientX : touch.clientX, screen, kept)) return
             }
             if (movesSideways(target)) return
-            swipe = { id: touch.identifier, x: touch.clientX, y: touch.clientY, since: event.timeStamp, held: null, samples: [] }
+            swipe = { id: touch.identifier, x: touch.clientX, y: touch.clientY, since: event.timeStamp, held: null, samples: [{ along: 0, at: event.timeStamp }] }
             window.addEventListener('touchmove', move, { passive: false })
         }
 
