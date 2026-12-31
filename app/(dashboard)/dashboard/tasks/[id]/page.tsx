@@ -43,6 +43,8 @@ const taskDetails = {
     // after the page came, a cost added first wasn't checked.
     // Its clock, for the extend dialog's new date (§7.34, 34a-2).
     company: { select: { costNamesFromListOnly: true, timezone: true, reimbursementMethods: true } },
+    // The record it renews (LATER_CHANGES_PLAN.md §7.62), for the hand-in that renews it.
+    record: { select: { content: true, section: { select: { kind: true } } } },
 } satisfies Prisma.TaskInclude
 
 /** Who wrote a line of its log, where it keeps their id. */
@@ -191,6 +193,9 @@ async function TaskOnPage({ task, session, now, nested }: {
     // plain serializable values to Client Components.
     const serializedTask = {
         ...task,
+        record: undefined,
+        // Only for whoever may renew it, whose hand-in asks for a file or its text by what its section holds (CLIENTS_PLAN.md §9.1).
+        renews: task.record && can(viewer, 'records.contribute') ? { kind: task.record.section.kind, content: task.record.content } : null,
         nestedUnderTaskId: undefined,
         nestedFinishedAt: undefined,
         totalCost: Number(task.totalCost),

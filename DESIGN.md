@@ -2443,9 +2443,22 @@ These are built once, in the building-blocks PR, and every page uses them
     in either language.
 - **A client's own page, its lists,** come five to a page, so every section
   stays in reach: tax claims, people who can sign in, locations, charges,
-  records and sections, and issued statements on its statement's page. Each
+  sections of records, and issued statements on its statement's page. Each
   has the pager at its foot (§5.4) once there's a second page. The same
   lists' own pages, such as Locations and Records, keep 20.
+- **A client's records** (`CLIENTS_PLAN.md` §9.1): its page shows the latest
+  5, added, edited or renewed, a row each with its section and expiry date,
+  and no search, filters or pager. "View all records" beside the title opens
+  Records on that client alone.
+  - Its sections come under them, a row each: the name, what it holds as a
+    badge (Documents, or Text records), and how many records. The whole row
+    but its menu opens the section's own page, and an arrow at its end says so.
+  - A section's page has the name with that badge, the client as the way
+    back, Add record, and its records with the search and the expiry filter.
+  - A section of documents asks for a file with each record, and one of text
+    records has no file field. What a section holds is chosen as it's added,
+    and in Edit section while it's empty. After its first record the menu has
+    Rename section alone.
 - **People who can sign in:** a section on a client's page, for whoever
   may manage them, where the company's package has the client portal
   (`CLIENT_PORTAL_PLAN.md` §5.2). It comes right after Tax position, as

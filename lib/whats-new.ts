@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-31",
+        en: "A client's page now shows its latest 5 records, and each section opens on a page of its own, with search and a filter by expiry. A section holds either documents, each with at least one file, or text records, such as notes, with none. You choose which as you add the section, and can change it until its first record. The sections you have hold documents.",
+        ar: "أصبحت صفحة العميل تعرض آخر ٥ سجلات، ويُفتح كل قسم في صفحة خاصة به، مع بحث وتصفية حسب الانتهاء. والقسم إما للمستندات، ولكل سجل فيه ملف واحد على الأقل، أو للسجلات النصية، مثل الملاحظات، دون ملفات. ويُختار النوع عند إضافة القسم، ويمكن تغييره حتى إضافة أول سجل. والأقسام الموجودة الآن للمستندات.",
+    },
+    {
+        on: "2026-12-31",
         en: "Leave credit by year, on the Employees page, shows what every employee had in each year that ended, what was taken and what was left. Whoever may adjust leave balances can carry days left into the new year from there, for one employee or several at once, and undo it. Nothing is carried over by itself.",
         ar: "تعرض «أرصدة الإجازات» في صفحة الموظفين رصيد كل موظف في كل سنة انتهت، وما خُصم منه وما تبقى. ويمكن لمن له تعديل أرصدة الإجازات ترحيل الأيام المتبقية إلى السنة الجديدة، لموظف واحد أو لعدة موظفين معًا، والتراجع عن ذلك. ولا يُرحَّل شيء تلقائيًا.",
     },

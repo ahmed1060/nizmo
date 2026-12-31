@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-31",
+        prs: [659],
+        en: "Sections of client records have a kind (ClientSection.kind), Documents or Text records. RecordService asks for a file, or refuses one, as a record is added, edited, moved or renewed, and the kind changes only while the section is empty. The migration only adds the column, with Documents for every section there. An older record with no file opens as before, and is asked for one when it's edited or renewed. No new permission.",
+        ar: "أصبح لأقسام سجلات العملاء نوع (ClientSection.kind): مستندات أو سجلات نصية. ويطلب RecordService ملفًا أو يرفضه عند إضافة السجل أو تعديله أو نقله أو تجديده، ولا يتغير النوع إلا والقسم فارغ. ويضيف الترحيل العمود فقط، وقيمته «مستندات» لكل الأقسام الموجودة. والسجل القديم الذي ليس له ملف يُفتح كما كان، ويُطلب له ملف عند تعديله أو تجديده. بلا صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-31",
         prs: [673],
         en: "Leave credit by year, from Employees, lists everyone in a closed year and carries what was left into the year after, by hand: for one person or up to 100 at once, with undo (lib/services/day-off-carry.service.ts). The annual reset still carries nothing by itself, and days carried end with the year they went into. Seen with See leave requests and changed with Adjust leave balances, never one's own. One migration adds a column: the days carried out of each closed year. No new permission.",
         ar: "تعرض صفحة أرصدة الإجازات، من صفحة الموظفين، أرصدة الجميع في كل سنة منتهية، ومنها يُرحَّل المتبقي إلى السنة التالية يدويًا: لموظف واحد أو لما يصل إلى ١٠٠ موظف معًا، مع إمكان التراجع (lib/services/day-off-carry.service.ts). ولا يزال التجديد السنوي لا يرحّل شيئًا تلقائيًا، وتنتهي الأيام المرحّلة بنهاية السنة التي رُحّلت إليها. يراها من يملك صلاحية عرض طلبات الإجازة، ويرحّل من يملك صلاحية تعديل أرصدة الإجازات، ولا يرحّل أحد لنفسه. ترحيل واحد لقاعدة البيانات يضيف عمودًا: الأيام المرحّلة من كل سنة منتهية. بلا صلاحية جديدة.",

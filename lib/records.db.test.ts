@@ -50,6 +50,14 @@ vi.mock("@/lib/email", async importOriginal => ({
     sendOfficeEmail: sendReminderEmail,
 }))
 
+// Most cases here are of locks, reminders and files, and add records with no file to whichever section:
+// a section's kind is checked only where a case is of it (CLIENTS_PLAN.md §9.1).
+const kinds = vi.hoisted(() => ({ checked: false }))
+vi.mock("@/lib/record-sections", async importOriginal => {
+    const real = await importOriginal<typeof import("@/lib/record-sections")>()
+    return { ...real, checkRecordFiles: (...args: Parameters<typeof real.checkRecordFiles>) => { if (kinds.checked) real.checkRecordFiles(...args) } }
+})
+
 const PEOPLE = `
 INSERT INTO "Company"(id, name, "updatedAt") VALUES ('c1', 'One', now()), ('c2', 'Two', now());
 INSERT INTO "User"(id, email, password, "firstName", "lastName", role, "lastDayOffResetYear", username, "companyId", "teamLeaderId") VALUES
@@ -1521,6 +1529,45 @@ describe.skipIf(!ADMIN_URL)("records on clients, in Postgres", () => {
         expect(logs).toContainEqual(expect.objectContaining({
             action: "END_CLIENT_PORTAL_PREVIEW", superAdminId: "sa1", details: expect.objectContaining({ reason: "sign-out" }),
         }))
+    })
+
+    describe("a section's kind (CLIENTS_PLAN.md §9.1)", () => {
+        const none = { expiryDate: null, reminderDays: null }
+        beforeAll(async () => {
+            kinds.checked = true
+            await db.query(`INSERT INTO "Client"(id, name, "ownerName", "mobileNumber", "locationName", "companyId", "updatedAt") VALUES ('kinds', 'Kinds', 'O', '0100', 'Cairo', 'c1', now())`)
+        })
+        afterAll(() => { kinds.checked = false })
+
+        it("is documents for one from before, and changes only until its first record, one being added included", async () => {
+            await db.query(`INSERT INTO "ClientSection"(id, title, "clientId", "updatedAt") VALUES ('before', 'From before', 'kinds', now())`)
+            expect((await db.query(`SELECT kind FROM "ClientSection" WHERE id = 'before'`)).rows).toEqual([{ kind: "DOCUMENTS" }])
+            await Records.renameSection(admin, { id: "before", title: "Notes", kind: "TEXT" })
+            await db.query(`CREATE FUNCTION test_slow() RETURNS trigger AS $$ BEGIN PERFORM pg_sleep(0.5); RETURN NEW; END $$ LANGUAGE plpgsql`)
+            await db.query(`CREATE TRIGGER test_slow AFTER INSERT ON "ClientNote" FOR EACH ROW WHEN (NEW.content = 'First note') EXECUTE FUNCTION test_slow()`)
+            try {
+                const adding = Records.create(admin, { content: "First note", files: [], ...none, sectionId: "before" })
+                await new Promise(r => setTimeout(r, 100))
+                await expect(Records.renameSection(admin, { id: "before", title: "Papers", kind: "DOCUMENTS" })).rejects.toThrow("RECORD_SECTION_KIND_LOCKED")
+                await adding
+            } finally {
+                await db.query(`DROP TRIGGER test_slow ON "ClientNote"; DROP FUNCTION test_slow()`)
+            }
+            await Records.renameSection(admin, { id: "before", title: "Call notes", kind: "TEXT" })
+            expect((await Records.sectionsOf(admin, "kinds")).sections).toMatchObject([{ id: "before", title: "Call notes", kind: "TEXT", records: 1 }])
+        })
+
+        it("lists the latest added or edited first", async () => {
+            const at = async (id: string, created: string, edited: string | null) => db.query(`INSERT INTO "ClientNote"(id, content, "sectionId", "updatedAt", "createdAt", "lastEditedAt") VALUES ($1, $1, 'before', now(), $2, $3)`, [id, created, edited])
+            await db.query(`DELETE FROM "ClientNote" WHERE "sectionId" = 'before'`)
+            await at("oldest-edited-last", "2026-01-01", "2026-06-01")
+            await at("newest", "2026-05-01", null)
+            await at("older", "2026-02-01", "2026-03-01")
+            await at("never-edited", "2026-01-15", null)
+            const { data, total } = await Records.list(admin, { clientId: "kinds", recent: true, page: 1, limit: 3 })
+            expect(data.map(r => r.id)).toEqual(["oldest-edited-last", "newest", "older"])
+            expect(total).toBe(4)
+        })
     })
 
 })

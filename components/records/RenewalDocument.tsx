@@ -4,30 +4,39 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
 import DatePickerSingle from '@/components/DatePickerSingle'
-import { Button, Choice, Dialog, FileChip, FileChips, FilePicker } from '@/components/ui'
+import { Button, Choice, Dialog, Field, FileChip, FileChips, FilePicker, TextArea } from '@/components/ui'
 import { RECORD_FILES_FOLDER, RECORD_FILES_MAX, RECORD_FILE_ACCEPT, type RecordFile } from '@/lib/record-files'
 import { discardUploads as discard } from './discard-uploads'
 import type { RecordItem } from './types'
+import type { RecordSectionKind } from '@/lib/record-sections'
+import { RECORD_TEXT_MAX } from '@/lib/validations/record.schema'
 import { shownFileName } from '@/lib/file-kind'
 import { fileToSend, pickMaxBytes, pickMaxText } from '@/lib/smaller-file'
 
 const KINDS = RECORD_FILE_ACCEPT.split(',')
 
-/** A renewed document as it's sent: its new expiry date and its files. */
-export type RenewalDocument = { expiryDate: string; files: RecordFile[] }
+/** A renewed record as it's sent: its new expiry date and its files, or, for a text record, its text (CLIENTS_PLAN.md §9.1). */
+export type RenewalDocument = { expiryDate: string; files: RecordFile[]; content?: string }
+
+/** The record being renewed: what its section holds, and its text now. */
+export type RenewedRecord = { kind: RecordSectionKind; content: string }
 
 /**
  * The new expiry date and file of a renewed document (LATER_CHANGES_PLAN.md
  * §7.62), both needed, for completing a renewal and for finishing its task.
  * The files upload once it's sent, and what it uploaded that wasn't saved is
- * removed again when it closes, as a record's form does.
+ * removed again when it closes, as a record's form does. A text record has
+ * its new date and its text, to change where it needs to, and no file
+ * (CLIENTS_PLAN.md §9.1).
  */
-export function useRenewalDocument(busy: boolean) {
+export function useRenewalDocument(busy: boolean, record: RenewedRecord) {
+    const isText = record.kind === 'TEXT'
+    const [content, setContent] = useState(record.content)
     const { t, locale } = useLanguage()
     const [expiryDate, setExpiryDate] = useState('')
     const [uploaded, setUploaded] = useState<RecordFile[]>([])
     const [picked, setPicked] = useState<File[]>([])
-    const [errors, setErrors] = useState<{ date?: string; files?: string }>({})
+    const [errors, setErrors] = useState<{ date?: string; files?: string; content?: string }>({})
     const unsaved = useRef<string[]>([])
     // A save on its way, and whether it has closed since it began, as a
     // record's form keeps them (Codex on PR 558).
@@ -74,10 +83,12 @@ export function useRenewalDocument(busy: boolean) {
     const collect = async (): Promise<RenewalDocument | null> => {
         const found = {
             date: expiryDate ? undefined : t('records_renewal_date_required'),
-            files: uploaded.length + picked.length ? undefined : t('records_renewal_file_required'),
+            files: isText || uploaded.length + picked.length ? undefined : t('records_renewal_file_required'),
+            content: isText && !content.trim() ? t('records_text_required') : undefined,
         }
         setErrors(found)
-        if (found.date || found.files) return null
+        if (found.date || found.files || found.content) return null
+        if (isText) return { expiryDate, files: [], content: content.trim() }
         // Each upload is kept at once, so a failed save isn't uploaded again.
         let files = uploaded
         for (const file of picked) {
@@ -109,7 +120,11 @@ export function useRenewalDocument(busy: boolean) {
 
     const fields = <>
         <DatePickerSingle label={t('records_new_expiry_date')} value={expiryDate} onChange={setExpiryDate} disabled={busy} error={errors.date} />
-        <div className="ui-field">
+        {isText ? (
+            <Field label={t('records_text')} error={errors.content}>{p => (
+                <TextArea {...p} value={content} onChange={e => setContent(e.target.value)} maxLength={RECORD_TEXT_MAX} rows={4} disabled={busy} />
+            )}</Field>
+        ) : <div className="ui-field">
             <span className="ui-label">{t('records_new_file')}</span>
             {(uploaded.length > 0 || picked.length > 0) && (
                 <FileChips label={t('records_new_file')}>
@@ -120,7 +135,7 @@ export function useRenewalDocument(busy: boolean) {
             )}
             <FilePicker label={t('records_attach_file')} hint={t('records_renewal_file_hint')} accept={RECORD_FILE_ACCEPT} onFiles={addFiles} disabled={busy || uploaded.length + picked.length >= RECORD_FILES_MAX} />
             {errors.files && <span className="ui-error" role="alert">{errors.files}</span>}
-        </div>
+        </div>}
     </>
 
     return { fields, collect, saved, run }
@@ -141,7 +156,7 @@ function Complete({ record, onClose, onSaved }: { record: RecordItem; onClose: (
     const { showToast } = useToast()
     const formId = useId()
     const [saving, setSaving] = useState(false)
-    const doc = useRenewalDocument(saving)
+    const doc = useRenewalDocument(saving, { kind: record.section.kind, content: record.content })
     const client = locale === 'ar' && record.client.nameAr ? record.client.nameAr : record.client.name
 
     const save = async (e: React.FormEvent) => {
@@ -203,23 +218,26 @@ export type RenewalChoiceSent = { issued: false } | ({ issued: true } & RenewalD
  * it. Someone who can't renew the record hands the task in as any other, and
  * the record waits for its document.
  */
-export function FinishRenewalDialog({ open, onClose, onFinish }: {
+export function FinishRenewalDialog({ open, record, onClose, onFinish }: {
     open: boolean
+    /** The record it renews. */
+    record: RenewedRecord
     onClose: () => void
     /** The hand-in with the choice; true once it's done. */
     onFinish: (renewal: RenewalChoiceSent) => Promise<boolean>
 }) {
     if (!open) return null
-    return <Finish onClose={onClose} onFinish={onFinish} />
+    return <Finish record={record} onClose={onClose} onFinish={onFinish} />
 }
 
-function Finish({ onClose, onFinish }: { onClose: () => void; onFinish: (renewal: RenewalChoiceSent) => Promise<boolean> }) {
+function Finish({ record, onClose, onFinish }: { record: RenewedRecord; onClose: () => void; onFinish: (renewal: RenewalChoiceSent) => Promise<boolean> }) {
     const { t } = useLanguage()
     const { showToast } = useToast()
     const formId = useId()
     const [issued, setIssued] = useState<'yes' | 'no'>('yes')
     const [saving, setSaving] = useState(false)
-    const doc = useRenewalDocument(saving)
+    const doc = useRenewalDocument(saving, record)
+    const isText = record.kind === 'TEXT'
 
     const finish = async (e: React.FormEvent) => {
         e.preventDefault()
@@ -257,8 +275,8 @@ function Finish({ onClose, onFinish }: { onClose: () => void; onFinish: (renewal
             </>}
         >
             <form id={formId} onSubmit={finish} className="ui-dialog-body" noValidate>
-                <Choice legend={t('renewal_document_state')} name={`${formId}-issued`} value={issued} onChange={setIssued}
-                    options={[{ value: 'yes', label: t('renewal_issued'), disabled: saving }, { value: 'no', label: t('renewal_not_issued'), disabled: saving }]} />
+                <Choice legend={t(isText ? 'renewal_text_state' : 'renewal_document_state')} name={`${formId}-issued`} value={issued} onChange={setIssued}
+                    options={[{ value: 'yes', label: t(isText ? 'renewal_text_done' : 'renewal_issued'), disabled: saving }, { value: 'no', label: t(isText ? 'renewal_text_not_done' : 'renewal_not_issued'), disabled: saving }]} />
                 {issued === 'yes' ? doc.fields : <p className="ui-hint">{t('renewal_not_issued_hint')}</p>}
             </form>
         </Dialog>
