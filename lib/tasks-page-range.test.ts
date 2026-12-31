@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from "vitest"
 import { withGrants } from "@/lib/permissions/test-actors"
 import { dueWeekTasks } from "@/lib/due-week"
 import { resolveTimeZone } from "@/lib/timezone"
+import { tasksIn } from "@/lib/work-archive"
 
 /**
  * The Tasks list on a page past its last, as when its last task is deleted
@@ -32,7 +33,7 @@ vi.mock("@/lib/prisma", () => ({
             }
             if (args.select?.place) state.rows = args
             return []
-        } },
+        }, count: async () => 0 },
     },
 }))
 
@@ -100,13 +101,13 @@ describe("the Tasks list's order (LATER_CHANGES_PLAN.md §7.33, 33c-3)", () => {
 
     it("by deadline, goes by the date that counts: the page's rows fetched by their ids (§7.34, 34a-2)", async () => {
         expect(await open({ sortBy: "deadline", sortOrder: "desc" }, 1)).toBe("shown")
-        expect(state.rows.where.AND).toEqual([{ companyId: "c1" }, { id: { in: ["r1"] } }])
+        expect(state.rows.where.AND).toEqual([{ companyId: "c1", AND: [tasksIn(false)] }, { id: { in: ["r1"] } }])
         expect(state.rows.orderBy).toBeUndefined()
     })
 
     it("In progress first, the page's rows fetched by their ids", async () => {
         expect(await open({}, 1)).toBe("shown")
-        expect(state.rows.where.AND).toEqual([{ companyId: "c1" }, { id: { in: ["r1"] } }])
+        expect(state.rows.where.AND).toEqual([{ companyId: "c1", AND: [tasksIn(false)] }, { id: { in: ["r1"] } }])
         expect(state.rows.orderBy).toBeUndefined()
     })
 })

@@ -4,10 +4,10 @@ import { accountantCandidates, setClientAccountant } from "@/lib/services/client
 
 /**
  * A client's responsible accountant (CLIENT_PORTAL_PLAN.md §7, §12 step 9b;
- * PR 343), for whoever holds Pick a client's responsible accountant
- * (LATER_CHANGES_PLAN.md §7.43), in a company whose package has
- * the client portal: the path is the tax position's module's in
- * lib/features/routes.ts.
+ * PR 343), for whoever holds Pick who's responsible for a client
+ * (LATER_CHANGES_PLAN.md §7.43). The accountant sees the client, whether or
+ * not its people can write to them (CLIENTS_PLAN.md §9.2), so it's the
+ * clients' own, and not the client portal's.
  *
  * GET lists the client's company's people who may be picked. PUT picks one,
  * `{ clientId, userId }`, or no one with `userId: null`, and says who the

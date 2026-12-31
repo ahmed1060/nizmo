@@ -92,7 +92,7 @@ export type DayOffFacts = {
     deducted: number
     deductedFrom: "CREDIT" | "SALARY"
     rejectionReason: string | null
-    /** The asker's balance, for whoever may decide it: what approving can take from. */
+    /** What the asker has left in the year its days are in, for whoever may decide it: what approving can take from. */
     credit: number | null
 }
 
@@ -134,8 +134,9 @@ export type OvertimeFacts = {
     companyId: string
     userId: string
     date: string
-    /** A day waiting: its overtime, and when they came and left, as the clock on the wall read. */
+    /** The day's overtime: on a day waiting, and on an approval, to say out of how many. */
     minutes: number | null
+    /** A day waiting: when they came and left, as the clock on the wall read. */
     firstIn: string | null
     lastOut: string | null
     /** A decision: what was approved, and the note it was made with. */

@@ -102,10 +102,10 @@ describe.skipIf(!ADMIN_URL)("an obligation's client, in Postgres", () => {
     it("is checked before anything is held, as a task's is: there, the work's company's, not archived", async () => {
         // The shared check, before the transaction; the hold inside it catches one archived meanwhile.
         const { clientFor } = await import("@/lib/services/client-in-use")
-        expect(await clientFor("k1", "c1")).toBe("k1")
-        expect(await refusal(clientFor("gone", "c1"))).toBe("CLIENT_NOT_FOUND")
-        expect(await refusal(clientFor("k3", "c1"))).toBe("CROSS_COMPANY_CLIENT_FORBIDDEN")
-        expect(await refusal(clientFor("k2", "c1"))).toBe("CLIENT_ARCHIVED")
+        expect(await clientFor("k1", "c1", null)).toBe("k1")
+        expect(await refusal(clientFor("gone", "c1", null))).toBe("CLIENT_NOT_FOUND")
+        expect(await refusal(clientFor("k3", "c1", null))).toBe("CROSS_COMPANY_CLIENT_FORBIDDEN")
+        expect(await refusal(clientFor("k2", "c1", null))).toBe("CLIENT_ARCHIVED")
     })
 
     it("is the first person's company's for the Super Admin", async () => {

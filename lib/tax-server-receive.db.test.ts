@@ -784,7 +784,7 @@ describe.skipIf(!ADMIN_URL)("what the tax server sends, in Postgres", () => {
         beforeEach(() => post("clients", one({ taxNumber: "0999", name: "Nile on the portal" })))
 
         it("saves the number on the client, once, and the next run brings its figures", async () => {
-            expect((await runs.clientsToMatch("c1")).map(c => c.id)).toEqual(["k2"])
+            expect((await runs.clientsToMatch(admin, "c1")).map(c => c.id)).toEqual(["k2"])
             await receive.matchClient(admin, "c1", { taxNumber: "999", clientId: "k2" })
             await receive.matchClient(admin, "c1", { taxNumber: "999", clientId: "k2" })
             expect((await db.query(`SELECT "taxNumber", "taxNumberKey" FROM "Client" WHERE id = 'k2'`)).rows).toEqual([{ taxNumber: "0999", taxNumberKey: "999" }])

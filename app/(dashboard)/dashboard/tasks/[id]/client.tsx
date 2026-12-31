@@ -37,7 +37,7 @@ import { fetchRetrying } from '@/lib/swr-fetcher'
 import { decidedByName } from '@/lib/decided-by'
 import { logAuthor } from '@/lib/task-authors'
 import { countOf } from '@/lib/plural'
-import { holdsTypedPoints, isApproved, type RatingPage } from '@/lib/rating'
+import { holdsTypedPoints, isApproved, shownStatus, type RatingPage } from '@/lib/rating'
 import WorkRating from '@/components/rating/WorkRating'
 import { locationLabel } from '@/lib/locations'
 import { parseTaskLocation } from '@/lib/task-place'
@@ -486,7 +486,7 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
     // A record's renewal task, handed in by its one assignee who can renew
     // the record: they say whether the new document came (§7.62). Anyone
     // else hands it in as any task, and the record waits for its document.
-    const asksRenewal = !!task.recordId && !task.renewalSettledAt && userRole !== 'SUPER_ADMIN'
+    const asksRenewal = !!task.recordId && !!initialTask.renews && !task.renewalSettledAt && userRole !== 'SUPER_ADMIN'
         && can('records.contribute') && requiredAssigneeIds(task.assignees ?? []).length === 1
 
     const handleUploadRequest = () => {
@@ -871,6 +871,8 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
         }
     }
 
+    // As the lists show it, completed without the rating its company asks for.
+    const status = shownStatus(task, initialTask.company?.taskRatingOptional)
     const decidedBy = DECIDED.includes(task.status) && task.lastStatusUpdateBy
         ? t('list_status_by').replace('{name}', decidedByName(task.lastStatusUpdateBy, locale))
         : undefined
@@ -926,7 +928,7 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
                     title={(
                         <span className="ui-title-with-badge">
                             <bdi>{task.title}</bdi>
-                            <StatusBadge tone={taskStatusTone(task.status)}>{t(`status_${task.status.toLowerCase()}` as TranslationKey)}</StatusBadge>
+                            <StatusBadge tone={taskStatusTone(status)}>{t(`status_${status.toLowerCase()}` as TranslationKey)}</StatusBadge>
                             {owesCosts && (
                                 <StatusBadge tone={task.paymentStatus === 'PAID' ? 'good' : 'waiting'}>{task.paymentStatus === 'PAID' ? t('task_payment_paid') : t('task_payment_pending')}</StatusBadge>
                             )}
@@ -1196,7 +1198,7 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
                 onTransfer={handleTransfer}
             />
 
-            <FinishRenewalDialog open={finishingRenewal} onClose={() => setFinishingRenewal(false)} onFinish={renewal => handleUpload(false, false, renewal)} />
+            {initialTask.renews && <FinishRenewalDialog open={finishingRenewal} record={initialTask.renews} onClose={() => setFinishingRenewal(false)} onFinish={renewal => handleUpload(false, false, renewal)} />}
             <TaskConfirmModals
                 showDeleteConfirm={showDeleteConfirm}
                 setShowDeleteConfirm={setShowDeleteConfirm}

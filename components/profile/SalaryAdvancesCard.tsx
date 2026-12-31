@@ -198,7 +198,8 @@ function SettleDialog({ advance: a, onClose, onDone }: { advance: AdvanceBalance
     )
 }
 
-function MoveDialog({ advance: a, onClose, onDone }: { advance: AdvanceBalance; onClose: () => void; onDone: () => void }) {
+/** Moving the next installment: opened here, and on Payroll from its warning of debts over the limit. */
+export function MoveDialog({ advance: a, onClose, onDone }: { advance: AdvanceBalance; onClose: () => void; onDone: () => void }) {
     const { t, locale } = useLanguage()
     const options = a.moveTo.map(m => ({ value: payrollMonthKey(m), label: t('salary_advance_month_payroll').replace('{month}', payrollMonthName(locale, m)) }))
     const [to, setTo] = useState(options[0]?.value ?? '')

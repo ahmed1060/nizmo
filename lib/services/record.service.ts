@@ -1,5 +1,6 @@
 import { hasModule, resolveBundles } from "@/lib/features/bundles"
-import { PACKAGE_FACTS } from "./company-package"
+import { companyHasModule, PACKAGE_FACTS } from "./company-package"
+import { andSeenClient, ofSeenClients, seenClients, seersOf, seesClient } from "./client-visibility"
 import { addDocumentReminder, notifyDocumentChange, remindOfMovedRecord } from "./portal-documents.service"
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
@@ -9,6 +10,7 @@ import { supabase } from "@/lib/storage"
 import { calendarDateStr, endOfDayIn } from "@/lib/time"
 import { resolveTimeZone } from "@/lib/timezone"
 import { can } from "@/lib/permissions/can"
+import { holdersOf } from "@/lib/permissions/holders"
 import { changesOf } from "@/lib/audit-changes"
 import { mayOpenWaitingTaskRequest, type TaskRequestViewer } from "@/lib/task-request-access"
 import type { Permission } from "@/lib/permissions/catalogue"
@@ -17,10 +19,13 @@ import { ownFilePath, parseEarlierFiles, parseRecordFiles, storeEarlierFiles, st
 import type { CreateRecordInput, CreateSectionInput, RenameSectionInput, RenewalInput, UpdateRecordInput } from "@/lib/validations/record.schema"
 import type { PersonNames } from "@/lib/names"
 import { lockNotAvailable } from "@/lib/postgres-lock"
+import { checkRecordFiles, type RecordSectionKind } from "@/lib/record-sections"
 
 /**
  * A client's records (CLIENTS_PLAN.md §0.2): sections of records, each with
- * text, files, and an optional expiry date with a reminder before it.
+ * text, files, and an optional expiry date with a reminder before it. A
+ * section holds documents, each with at least one file, or text records,
+ * which have none (§9.1).
  *
  * Records are the company's, not any one person's, so every check is
  * company-wide: see them with records.view; add a section or a record, and
@@ -28,8 +33,10 @@ import { lockNotAvailable } from "@/lib/postgres-lock"
  * records.edit; delete with records.delete, which the route confirms with a
  * code first.
  *
- * Another company's record is "not found", never "not allowed", so its
- * existence isn't confirmed to anyone outside it.
+ * They're the clients' the person sees (client-visibility.ts), listed,
+ * counted, searched and opened. Another company's record, or one of a client
+ * they aren't on, is "not found", never "not allowed", so its existence isn't
+ * confirmed to anyone who doesn't see it.
  */
 
 type Session = { user: { id: string; role: string; companyId?: string | null; [key: string]: unknown } }
@@ -97,7 +104,7 @@ const ROW = (withCompany: boolean) => ({
     createdBy: PERSON, lastEditedBy: PERSON, createdBySuperAdmin: true, lastEditedBySuperAdmin: true,
     section: {
         select: {
-            id: true, title: true,
+            id: true, title: true, kind: true,
             client: { select: { id: true, name: true, nameAr: true, archivedAt: true, ...(withCompany ? { company: { select: { name: true, nameAr: true, timezone: true } } } : {}) } },
         },
     },
@@ -127,7 +134,7 @@ export type RecordRow = {
     /** Whoever's missing above was a Super Admin; otherwise a user since deleted. */
     createdBySuperAdmin: boolean
     lastEditedBySuperAdmin: boolean
-    section: { id: string; title: string }
+    section: { id: string; title: string; kind: RecordSectionKind }
     client: { id: string; name: string; nameAr: string | null; company?: string }
 }
 
@@ -154,7 +161,7 @@ function shape(r: Row, today: string, viewer: TaskRequestViewer): RecordRow {
         lastEditedBy: r.lastEditedBy,
         createdBySuperAdmin: r.createdBySuperAdmin,
         lastEditedBySuperAdmin: r.lastEditedBySuperAdmin,
-        section: { id: r.section.id, title: r.section.title },
+        section: { id: r.section.id, title: r.section.title, kind: r.section.kind },
         client: { id: client.id, name: client.name, nameAr: client.nameAr, ...("company" in client && client.company ? { company: (client.company as { name: string }).name, companyAr: (client.company as { nameAr: string | null }).nameAr } : {}) },
     }
 }
@@ -172,13 +179,14 @@ function actor(session: Session) {
 }
 
 /**
- * The company a record, section or client belongs to, checked against the
- * person: another company's is not found, and one in their own company
- * without the permission is refused.
+ * The client a record or section belongs to, checked against the person:
+ * another company's is not found, one in their own company without the
+ * permission is refused, and one they don't see isn't found either.
  */
-function allow(session: Session, permission: Permission, companyId: string, notFound: string) {
-    if (!isSuperAdmin(session) && session.user.companyId !== companyId) throw new Error(notFound)
-    if (!can(session.user as any, permission, { companyId })) throw new Error("RECORD_FORBIDDEN")
+async function allow(session: Session, permission: Permission, of: { companyId: string; clientId: string }, notFound: string) {
+    if (!isSuperAdmin(session) && session.user.companyId !== of.companyId) throw new Error(notFound)
+    if (!can(session.user, permission, { companyId: of.companyId })) throw new Error("RECORD_FORBIDDEN")
+    if (!await seesClient(session.user, of)) throw new Error(notFound)
 }
 
 /**
@@ -269,27 +277,46 @@ async function removeFiles(files: readonly RecordFile[], companyId: string) {
 }
 
 /**
+ * Who a record's notices go to: everyone at work who sees its client and may
+ * open its records, whoever added it (the owner, 31 December;
+ * CLIENTS_PLAN.md §9.2). That's the client's responsible accountant, the
+ * others who work on it, whoever has an open task or obligation for it, and
+ * whoever sees every client; each once, however many ways they see it. Null
+ * in a company whose package has no records: its people aren't owed one, as
+ * its link opens for nobody there.
+ */
+async function toldOf(tx: Prisma.TransactionClient, clientId: string): Promise<string[] | null> {
+    const client = await tx.client.findUnique({ where: { id: clientId }, select: { companyId: true } })
+    if (!client || !await companyHasModule(client.companyId, "RECORDS", tx)) return null
+    const people = await tx.user.findMany({
+        where: { companyId: client.companyId, status: { in: ["ACTIVE", "OFFLINE"] }, AND: [seersOf(clientId), holdersOf("records.view")] },
+        select: { id: true },
+    })
+    return people.map(person => person.id)
+}
+
+/**
  * A record's notice, in its own transaction, with the record held and
  * whoever it goes to held too, so they can't be deleted while it's sent.
  * The record is held first, as an edit and its company's deletion hold it
  * before the people its company deletes. A user's own deletion holds them
  * before their records, so they're asked for without waiting: one being
- * deleted means letting go, and going again once they are, when the record
- * no longer names them (Codex on #82). A Super Admin who added it is held
- * the same way. Null for nobody to send it to.
+ * deleted means letting go, and going again once they are (Codex on #82).
+ *
+ * With nobody at work who sees the client, it isn't sent, and not marked as
+ * sent either, nor is the client reminded yet: it's still owed, and goes once
+ * somebody does, while its day lasts.
  */
-type Recipient = { userId: string } | { superAdminId: string } | null
-
-async function withNotice(recordId: string, send: (tx: Prisma.TransactionClient, to: Recipient) => Promise<void>) {
+async function withNotice(recordId: string, send: (tx: Prisma.TransactionClient, to: string[]) => Promise<void>) {
     for (let attempt = 1; ; attempt++) {
         try {
             return await prisma.$transaction(async tx => {
-                const [held] = await tx.$queryRaw<{ createdById: string | null; createdBySuperAdminId: string | null }[]>`SELECT "createdById", "createdBySuperAdminId" FROM "ClientNote" WHERE id = ${recordId} FOR NO KEY UPDATE`
-                if (!held) return
-                let to: Recipient = null
-                if (held.createdById && (await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "User" WHERE id = ${held.createdById} FOR KEY SHARE NOWAIT`).length) to = { userId: held.createdById }
-                else if (held.createdBySuperAdminId && (await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "SuperAdmin" WHERE id = ${held.createdBySuperAdminId} FOR KEY SHARE NOWAIT`).length) to = { superAdminId: held.createdBySuperAdminId }
-                await send(tx, to)
+                const [held] = await tx.$queryRaw<{ clientId: string | null }[]>`SELECT (SELECT s."clientId" FROM "ClientSection" s WHERE s.id = "ClientNote"."sectionId") AS "clientId" FROM "ClientNote" WHERE id = ${recordId} FOR NO KEY UPDATE`
+                if (!held?.clientId) return
+                const people = await toldOf(tx, held.clientId)
+                if (!people) return await send(tx, [])
+                const there = people.length ? await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "User" WHERE id = ANY(${people}) ORDER BY id FOR KEY SHARE NOWAIT` : []
+                if (there.length) await send(tx, there.map(person => person.id))
             })
         } catch (error) {
             if (attempt >= 5 || !lockNotAvailable(error)) throw error
@@ -335,12 +362,15 @@ export type RecordListQuery = {
     search?: string | null
     /** On one client's page, Expiring soon and Expired are that client's, archived or not. */
     expiry?: RecordsFilter | null
+    /** The latest added, edited or renewed first, as a client's page lists them (§9.1): one page of them, never filtered by expiry. */
+    recent?: boolean
     page: number
     limit: number
 }
 
-/** Distances from each active client's local day, shared by counts and linked lists. */
+/** Distances from each active client's local day, of the clients they see, shared by counts and linked lists. */
 function expiryAlertRows(
+    user: Session["user"],
     companyId: string | null,
     days: { timezone: string | null; today: string }[],
     query: Pick<RecordListQuery, "clientId" | "sectionId" | "search"> = {},
@@ -359,6 +389,7 @@ function expiryAlertRows(
         JOIN (VALUES ${localDays}) AS d(zone, today) ON (d.zone IS NULL OR co.timezone = d.zone)
         WHERE c."archivedAt" IS NULL AND n."expiryDate" IS NOT NULL
             ${companyId ? Prisma.sql`AND c."companyId" = ${companyId}` : Prisma.empty}
+            ${andSeenClient(user)}
             ${query.clientId ? Prisma.sql`AND c.id = ${query.clientId}` : Prisma.empty}
             ${query.sectionId ? Prisma.sql`AND s.id = ${query.sectionId}` : Prisma.empty}
             ${pattern ? Prisma.sql`AND (n.content ILIKE ${pattern} OR s.title ILIKE ${pattern}
@@ -388,7 +419,7 @@ export class RecordService {
         const [counts] = await prisma.$queryRaw<{ soon: number; expired: number }[]>`
             SELECT COUNT(*) FILTER (WHERE ${EXPIRY_FILTERS.soon})::int AS soon,
                 COUNT(*) FILTER (WHERE ${EXPIRY_FILTERS.expired})::int AS expired
-            FROM (${expiryAlertRows(companyId, days)}) AS records
+            FROM (${expiryAlertRows(session.user, companyId, days)}) AS records
         `
         return counts
     }
@@ -408,7 +439,7 @@ export class RecordService {
         const days = companyId ? null : await companyDays()
         const zone = companyId ? await companyZone(companyId) : null
         const today = companyId ? recordsToday(zone) : recordsToday()
-        const { expiry } = query
+        const expiry = query.recent ? null : query.expiry
         if (expiry && expiry !== "archived" && (expiry === "alert-soon" || !query.clientId)) {
             const localDays = days ?? [{ timezone: null, today }]
             const dayEnd = dayEndsAt(days ? days.map(d => d.timezone) : [zone])
@@ -421,7 +452,7 @@ export class RecordService {
                     page: { id: string; daysLeft: number }[]
                 }[]>`
                     WITH matching AS (
-                        SELECT * FROM (${expiryAlertRows(companyId ?? null, localDays, query)}) AS records
+                        SELECT * FROM (${expiryAlertRows(session.user, companyId ?? null, localDays, query)}) AS records
                         WHERE ${EXPIRY_FILTERS[expiry]}
                     )
                     SELECT (SELECT COUNT(*)::int FROM matching) AS total,
@@ -457,7 +488,7 @@ export class RecordService {
             section: {
                 ...(query.clientId ? { clientId: query.clientId } : {}),
                 ...(query.sectionId ? { id: query.sectionId } : {}),
-                ...(companyId || archived ? { client: { ...(companyId ? { companyId } : {}), ...(archived ? { archivedAt: { not: null } } : {}) } } : {}),
+                ...(companyId || archived ? { client: { ...(companyId ? { companyId } : {}), ...(archived ? { archivedAt: { not: null } } : {}), ...ofSeenClients(session.user).client } } : {}),
             },
             ...(state && !days ? { expiryDate: expiryRange(state, today) } : {}),
             ...(state && days ? {
@@ -473,7 +504,7 @@ export class RecordService {
             } : {}),
         }
         const [rows, total] = await Promise.all([
-            prisma.clientRecord.findMany({
+            query.recent ? RecordService.latest(where, ROW(sa && !companyId), query.limit) : prisma.clientRecord.findMany({
                 where,
                 select: ROW(sa && !companyId),
                 // The id last, so a page never shows a row the next one does too.
@@ -490,10 +521,25 @@ export class RecordService {
         return { data: rows.map(r => shape(r, dayOf(r), session.user as TaskRequestViewer)), total, today, dayEndsAt: dayEndsAt(days ? days.map(d => d.timezone) : [zone]) }
     }
 
+    /**
+     * The latest added, edited or renewed of these records (§9.1). The latest
+     * by either date are among the latest added and the latest edited, a
+     * renewal being an edit.
+     */
+    private static async latest(where: Prisma.ClientRecordWhereInput, select: ReturnType<typeof ROW>, take: number): Promise<Row[]> {
+        const [added, edited] = await Promise.all([
+            prisma.clientRecord.findMany({ where, select, orderBy: [{ createdAt: "desc" }, { id: "asc" }], take }),
+            prisma.clientRecord.findMany({ where: { AND: [where, { lastEditedAt: { not: null } }] }, select, orderBy: [{ lastEditedAt: "desc" }, { id: "asc" }], take }),
+        ])
+        const at = (r: Row) => Math.max(r.createdAt.getTime(), r.lastEditedAt?.getTime() ?? 0)
+        const rows = [...new Map([...added, ...edited].map(r => [r.id, r])).values()]
+        return rows.sort((a, b) => at(b) - at(a) || (a.id < b.id ? -1 : 1)).slice(0, take)
+    }
+
     /** One record, for the link in its reminder. */
     static async get(session: Session, id: string) {
         const found = await recordWithCompany(id)
-        allow(session, "records.view", found.companyId, "RECORD_NOT_FOUND")
+        await allow(session, "records.view", found, "RECORD_NOT_FOUND")
         // With its company for a Super Admin, who sees every company's: two
         // may have clients of the same name (Codex on #82).
         const row = await prisma.clientRecord.findUnique({ where: { id }, select: ROW(isSuperAdmin(session)) })
@@ -523,6 +569,8 @@ export class RecordService {
             where: {
                 archivedAt: null,
                 ...(company ? { companyId: company } : {}),
+                // Those they see, beside the name's own OR.
+                AND: [seenClients(session.user)],
                 ...(name ? { OR: [{ name: { contains: name, mode: "insensitive" as const } }, { nameAr: { contains: name, mode: "insensitive" as const } }] } : {}),
             },
             select: { id: true, name: true, nameAr: true, ...(company ? {} : { company: { select: { name: true, nameAr: true } } }) },
@@ -536,15 +584,15 @@ export class RecordService {
         }
     }
 
-    /** A client's sections, with how many records each holds, and the client's name for the page, in both languages. */
+    /** A client's sections, with what each holds and how many records, and the client's name for the page, in both languages. */
     static async sectionsOf(session: Session, clientId: string) {
         const client = await prisma.client.findUnique({ where: { id: clientId }, select: { id: true, name: true, nameAr: true, companyId: true, archivedAt: true, company: { select: { package: PACKAGE_FACTS } } } })
         if (!client) throw new Error("CLIENT_NOT_FOUND")
-        allow(session, "records.view", client.companyId, "CLIENT_NOT_FOUND")
+        await allow(session, "records.view", { companyId: client.companyId, clientId: client.id }, "CLIENT_NOT_FOUND")
         const sharingEnabled = !!client.company?.package && hasModule(resolveBundles(client.company.package), "TAX_POSITION")
         const sections = await prisma.recordSection.findMany({
             where: { clientId },
-            select: { id: true, title: true, sharedWithClientAt: true, _count: { select: { records: true } } },
+            select: { id: true, title: true, kind: true, sharedWithClientAt: true, _count: { select: { records: true } } },
             orderBy: { title: "asc" },
         })
         return {
@@ -552,16 +600,18 @@ export class RecordService {
             // page says to whoever may add records but not see clients.
             client: { id: client.id, name: client.name, nameAr: client.nameAr, archived: client.archivedAt !== null },
             ...(sharingEnabled ? { sharingEnabled } : {}),
-            sections: sections.map(s => ({ id: s.id, title: s.title, records: s._count.records,
+            sections: sections.map(s => ({ id: s.id, title: s.title, kind: s.kind, records: s._count.records,
                 ...(sharingEnabled ? { shared: !!s.sharedWithClientAt } : {}),
             })),
         }
     }
 
+    /** A new section, of documents unless it says text records. */
     static async createSection(session: Session, input: CreateSectionInput) {
+        const kind = input.kind ?? "DOCUMENTS"
         const client = await prisma.client.findUnique({ where: { id: input.clientId }, select: { companyId: true } })
         if (!client) throw new Error("CLIENT_NOT_FOUND")
-        allow(session, "records.contribute", client.companyId, "CLIENT_NOT_FOUND")
+        await allow(session, "records.contribute", { companyId: client.companyId, clientId: input.clientId }, "CLIENT_NOT_FOUND")
         const who = actor(session)
         try {
             return await prisma.$transaction(async tx => {
@@ -572,11 +622,11 @@ export class RecordService {
                 // An archived client takes nothing new (CLIENTS_PLAN.md §4.3).
                 if (locked[0].archived) throw new Error("CLIENT_ARCHIVED")
                 const section = await tx.recordSection.create({
-                    data: { title: input.title, clientId: input.clientId, createdById: who.byUser },
-                    select: { id: true, title: true },
+                    data: { title: input.title, kind, clientId: input.clientId, createdById: who.byUser },
+                    select: { id: true, title: true, kind: true },
                 })
                 const { AuditLogService } = await import("./audit-log.service")
-                await AuditLogService.log("CREATE_SECTION", "SECTION", section.id, { tx, ...who.audit, details: { title: input.title, clientId: input.clientId } })
+                await AuditLogService.log("CREATE_SECTION", "SECTION", section.id, { tx, ...who.audit, details: { title: input.title, sectionKind: kind, clientId: input.clientId } })
                 return section
             })
         } catch (error) {
@@ -585,9 +635,14 @@ export class RecordService {
         }
     }
 
+    /**
+     * A section's new name, and what it holds while it has no records: once
+     * it has one its kind stays, so no document is left without a file and no
+     * text record with one (§9.1, the owner on 31 December 2026).
+     */
     static async renameSection(session: Session, input: RenameSectionInput) {
         const section = await sectionWithCompany(input.id)
-        allow(session, "records.edit", section.companyId, "RECORD_SECTION_NOT_FOUND")
+        await allow(session, "records.edit", section, "RECORD_SECTION_NOT_FOUND")
         const who = actor(session)
         try {
             return await prisma.$transaction(async tx => {
@@ -597,15 +652,21 @@ export class RecordService {
                 // And the section, which may have been deleted since it was
                 // found (deleteSection), or renamed: its title now is the one
                 // this renames, and audits.
-                const [held] = await tx.$queryRaw<{ id: string; title: string }[]>`SELECT id, title FROM "ClientSection" WHERE id = ${input.id} FOR NO KEY UPDATE`
+                const [held] = await tx.$queryRaw<{ id: string; title: string; kind: RecordSectionKind }[]>`SELECT id, title, kind FROM "ClientSection" WHERE id = ${input.id} FOR NO KEY UPDATE`
                 if (!held) throw new Error("RECORD_SECTION_NOT_FOUND")
+                // A record being added or moved here holds it first (create, update), so it's counted.
+                const kind = input.kind ?? held.kind
+                if (kind !== held.kind && await tx.clientRecord.count({ where: { sectionId: input.id } })) throw new Error("RECORD_SECTION_KIND_LOCKED")
                 const renamed = await tx.recordSection.update({
                     where: { id: input.id },
-                    data: { title: input.title, lastEditedById: who.byUser },
-                    select: { id: true, title: true },
+                    data: { title: input.title, kind, lastEditedById: who.byUser },
+                    select: { id: true, title: true, kind: true },
                 })
                 const { AuditLogService } = await import("./audit-log.service")
-                await AuditLogService.log("UPDATE_SECTION", "SECTION", input.id, { tx, ...who.audit, details: { before: { title: held.title }, after: { title: input.title } } })
+                await AuditLogService.log("UPDATE_SECTION", "SECTION", input.id, { tx, ...who.audit, details: {
+                    before: { title: held.title, ...(kind !== held.kind && { sectionKind: held.kind }) },
+                    after: { title: input.title, ...(kind !== held.kind && { sectionKind: kind }) },
+                } })
                 return renamed
             })
         } catch (error) {
@@ -617,7 +678,7 @@ export class RecordService {
     /** A section and every record in it, with their files. */
     static async deleteSection(session: Session, id: string) {
         const section = await sectionWithCompany(id)
-        allow(session, "records.delete", section.companyId, "RECORD_SECTION_NOT_FOUND")
+        await allow(session, "records.delete", section, "RECORD_SECTION_NOT_FOUND")
         const who = actor(session)
         const records = await prisma.$transaction(async tx => {
             // Its client held first, as adding a record, renaming a section and
@@ -658,12 +719,12 @@ export class RecordService {
             const found = await sectionWithCompany(input.sectionId)
             companyId = found.companyId
             section = found
-            allow(session, "records.contribute", companyId, "RECORD_SECTION_NOT_FOUND")
+            await allow(session, "records.contribute", found, "RECORD_SECTION_NOT_FOUND")
         } else {
             const client = await prisma.client.findUnique({ where: { id: input.clientId! }, select: { companyId: true } })
             if (!client) throw new Error("CLIENT_NOT_FOUND")
             companyId = client.companyId
-            allow(session, "records.contribute", companyId, "CLIENT_NOT_FOUND")
+            await allow(session, "records.contribute", { companyId, clientId: input.clientId! }, "CLIENT_NOT_FOUND")
         }
         checkFiles(session, input.files, companyId)
         await checkStored(input.files, companyId)
@@ -671,6 +732,7 @@ export class RecordService {
         return prisma.$transaction(async tx => {
             const { AuditLogService } = await import("./audit-log.service")
             let sectionId: string
+            let kind: RecordSectionKind
             if (section) {
                 sectionId = section.id
                 // Holds the client while the record is written, so it isn't
@@ -680,8 +742,9 @@ export class RecordService {
                 // An archived client takes nothing new (CLIENTS_PLAN.md §4.3).
                 if (locked[0].archived) throw new Error("CLIENT_ARCHIVED")
                 // And the section, which isn't deleted meanwhile either (deleteSection).
-                const held = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "ClientSection" WHERE id = ${section.id} FOR SHARE`
-                if (!held.length) throw new Error("RECORD_SECTION_NOT_FOUND")
+                const [held] = await tx.$queryRaw<{ id: string; kind: RecordSectionKind }[]>`SELECT id, kind FROM "ClientSection" WHERE id = ${section.id} FOR SHARE`
+                if (!held) throw new Error("RECORD_SECTION_NOT_FOUND")
+                kind = held.kind
             } else {
                 // One at a time per client, so two people naming the same new
                 // section at once start it once: the second finds the first's.
@@ -690,14 +753,18 @@ export class RecordService {
                 if (!locked.length) throw new Error("CLIENT_NOT_FOUND")
                 if (locked[0].archived) throw new Error("CLIENT_ARCHIVED")
                 // A section of that name already there is the one meant, held as above.
-                const [existing] = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "ClientSection" WHERE "clientId" = ${input.clientId!} AND title = ${input.sectionTitle!} FOR SHARE`
-                if (existing) sectionId = existing.id
-                else {
-                    const made = await tx.recordSection.create({ data: { title: input.sectionTitle!, clientId: input.clientId!, createdById: who.byUser }, select: { id: true } })
-                    await AuditLogService.log("CREATE_SECTION", "SECTION", made.id, { tx, ...who.audit, details: { title: input.sectionTitle, clientId: input.clientId } })
+                const [existing] = await tx.$queryRaw<{ id: string; kind: RecordSectionKind }[]>`SELECT id, kind FROM "ClientSection" WHERE "clientId" = ${input.clientId!} AND title = ${input.sectionTitle!} FOR SHARE`
+                if (existing) {
+                    sectionId = existing.id
+                    kind = existing.kind
+                } else {
+                    kind = input.sectionKind ?? "DOCUMENTS"
+                    const made = await tx.recordSection.create({ data: { title: input.sectionTitle!, kind, clientId: input.clientId!, createdById: who.byUser }, select: { id: true } })
+                    await AuditLogService.log("CREATE_SECTION", "SECTION", made.id, { tx, ...who.audit, details: { title: input.sectionTitle, sectionKind: kind, clientId: input.clientId } })
                     sectionId = made.id
                 }
             }
+            checkRecordFiles(kind, input.files)
             await claimFiles(tx, input.files, companyId)
             const record = await tx.clientRecord.create({
                 data: {
@@ -724,7 +791,7 @@ export class RecordService {
 
     static async update(session: Session, input: UpdateRecordInput) {
         const record = await recordWithCompany(input.id)
-        allow(session, "records.contribute", record.companyId, "RECORD_NOT_FOUND")
+        await allow(session, "records.contribute", record, "RECORD_NOT_FOUND")
         if (input.sectionId && input.sectionId !== record.sectionId) {
             // Another of the same client's sections; never another client's.
             const target = await sectionWithCompany(input.sectionId)
@@ -744,14 +811,16 @@ export class RecordService {
             // changed the date it's compared with.
             const locked = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "ClientNote" WHERE id = ${input.id} FOR UPDATE`
             if (!locked.length) throw new Error("RECORD_NOT_FOUND")
-            const current = await tx.clientRecord.findUniqueOrThrow({ where: { id: input.id }, select: { content: true, attachment: true, expiryDate: true, reminderDays: true, sectionId: true } })
+            const current = await tx.clientRecord.findUniqueOrThrow({ where: { id: input.id }, select: { content: true, attachment: true, earlierFiles: true, expiryDate: true, reminderDays: true, sectionId: true, section: { select: { kind: true } } } })
             // The section it moves to, held until it's there, so it isn't
             // deleted meanwhile (deleteSection) with nowhere for the record to
             // go. Not the one it's in: that deletion holds its section, then
-            // waits for this record.
+            // waits for this record. Nor does its kind change with this record in it.
+            let kind: RecordSectionKind = current.section.kind
             if (input.sectionId && input.sectionId !== current.sectionId) {
-                const held = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "ClientSection" WHERE id = ${input.sectionId} FOR SHARE`
-                if (!held.length) throw new Error("RECORD_SECTION_NOT_FOUND")
+                const [held] = await tx.$queryRaw<{ id: string; kind: RecordSectionKind }[]>`SELECT id, kind FROM "ClientSection" WHERE id = ${input.sectionId} FOR SHARE`
+                if (!held) throw new Error("RECORD_SECTION_NOT_FOUND")
+                kind = held.kind
             }
             // Made from the record as it was before someone else changed its
             // files: refused, or a file they took off, and that's removed from
@@ -759,6 +828,9 @@ export class RecordService {
             const now = new Set(parseRecordFiles(current.attachment).map(f => f.url))
             const seen = new Set(input.filesBefore)
             if (now.size !== seen.size || [...now].some(url => !seen.has(url))) throw new Error("RECORD_CHANGED")
+            checkRecordFiles(kind, input.files)
+            // Moved among text records, a document's files, those a renewal replaced too, would have nowhere to show.
+            if (kind === "TEXT" && (now.size || parseEarlierFiles(current.earlierFiles).length)) throw new Error("RECORD_TEXT_NO_FILES")
             await claimFiles(tx, input.files.filter(f => !now.has(f.url)), record.companyId)
             // A new date or reminder is a new deadline: its reminders are owed again.
             const datesChanged = (current.expiryDate?.getTime() ?? null) !== (expiryDate?.getTime() ?? null) || current.reminderDays !== reminderDays
@@ -810,37 +882,45 @@ export class RecordService {
 
     /**
      * Whether someone may record a renewed document (LATER_CHANGES_PLAN.md
-     * §7.62): they add and edit their company's records. Never a Super Admin,
-     * who sends no renewal.
+     * §7.62): they add and edit their company's records, and see the client
+     * it's of (CLIENTS_PLAN.md §9.2), as whoever has its task does while it's
+     * open. One who doesn't hands it in as one who can't renew it does, and
+     * the record waits. Never a Super Admin, who sends no renewal. A record
+     * deleted since is left to renewIn.
      */
-    static mayRenew(session: Session, companyId: string | null | undefined) {
-        return !isSuperAdmin(session) && !!companyId && session.user.companyId === companyId
-            && can(session.user as any, "records.contribute", { companyId })
+    static async mayRenew(session: Session, companyId: string | null | undefined, recordId: string, db: Prisma.TransactionClient = prisma) {
+        if (isSuperAdmin(session) || !companyId || session.user.companyId !== companyId || !can(session.user, "records.contribute", { companyId })) return false
+        const record = await db.clientRecord.findUnique({ where: { id: recordId }, select: { section: { select: { clientId: true } } } })
+        return !record || seesClient(session.user, { clientId: record.section.clientId, companyId }, db)
     }
 
-    /** A renewed document's files, checked before the transaction that saves them. */
+    /** A renewed record's files, checked before the transaction that saves them. */
     static async checkRenewal(session: Session, companyId: string, input: RenewalInput) {
         checkFiles(session, input.files, companyId)
         await checkStored(input.files, companyId)
     }
 
     /**
-     * Saves a renewed document in the caller's transaction (§7.62): its new
+     * Saves a renewed record in the caller's transaction (§7.62): its new
      * date and file, the file it replaces kept as an earlier one and never
-     * removed, its reminders owed again, and nothing awaiting issue. False
-     * when the record is gone.
+     * removed, its reminders owed again, and nothing awaiting issue. A text
+     * record's has its new date, and its text as it reads now, and no file
+     * (CLIENTS_PLAN.md §9.1). False when the record is gone.
      */
     static async renewIn(tx: Prisma.TransactionClient, session: Session, recordId: string, companyId: string, input: RenewalInput, opts: { awaiting?: boolean; taskId?: string } = {}) {
         const locked = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "ClientNote" WHERE id = ${recordId} FOR UPDATE`
         if (!locked.length) return false
-        const current = await tx.clientRecord.findUniqueOrThrow({ where: { id: recordId }, select: { attachment: true, earlierFiles: true, awaitingIssueAt: true, expiryDate: true } })
+        const current = await tx.clientRecord.findUniqueOrThrow({ where: { id: recordId }, select: { content: true, attachment: true, earlierFiles: true, awaitingIssueAt: true, expiryDate: true, section: { select: { kind: true } } } })
         if (opts.awaiting && !current.awaitingIssueAt) throw new Error("RECORD_NOT_AWAITING_ISSUE")
+        checkRecordFiles(current.section.kind, input.files)
+        const content = current.section.kind === "TEXT" ? input.content ?? current.content : current.content
         await claimFiles(tx, input.files, companyId)
         const at = new Date()
         const who = actor(session)
         const renewed = await tx.clientRecord.update({
             where: { id: recordId },
             data: {
+                content,
                 attachment: storeRecordFiles(input.files),
                 earlierFiles: storeEarlierFiles(parseRecordFiles(current.attachment), parseEarlierFiles(current.earlierFiles), at),
                 expiryDate: parseExpiryDay(input.expiryDate),
@@ -855,8 +935,8 @@ export class RecordService {
         await AuditLogService.log("RENEW_NOTE", "NOTE", recordId, {
             tx, ...who.audit,
             ...changesOf(
-                { expiryDate: current.expiryDate, filenames: parseRecordFiles(current.attachment).map(f => f.name) },
-                { expiryDate: parseExpiryDay(input.expiryDate), filenames: input.files.map(f => f.name) },
+                { content: current.content, expiryDate: current.expiryDate, filenames: parseRecordFiles(current.attachment).map(f => f.name) },
+                { content, expiryDate: parseExpiryDay(input.expiryDate), filenames: input.files.map(f => f.name) },
             ),
             details: { files: input.files.length, ...(opts.taskId ? { taskId: opts.taskId } : {}) },
         })
@@ -869,8 +949,8 @@ export class RecordService {
      */
     static async completeRenewal(session: Session, input: RenewalInput & { id: string }) {
         const record = await recordWithCompany(input.id)
-        allow(session, "records.contribute", record.companyId, "RECORD_NOT_FOUND")
-        if (!RecordService.mayRenew(session, record.companyId)) throw new Error("RECORD_FORBIDDEN")
+        await allow(session, "records.contribute", record, "RECORD_NOT_FOUND")
+        if (!await RecordService.mayRenew(session, record.companyId, input.id)) throw new Error("RECORD_FORBIDDEN")
         await RecordService.checkRenewal(session, record.companyId, input)
         await prisma.$transaction(async tx => {
             if (!await RecordService.renewIn(tx, session, input.id, record.companyId, input, { awaiting: true })) throw new Error("RECORD_NOT_FOUND")
@@ -880,7 +960,7 @@ export class RecordService {
 
     static async delete(session: Session, id: string) {
         const record = await recordWithCompany(id)
-        allow(session, "records.delete", record.companyId, "RECORD_NOT_FOUND")
+        await allow(session, "records.delete", record, "RECORD_NOT_FOUND")
         const who = actor(session)
         const files = await prisma.$transaction(async tx => {
             // The record as it's deleted: an edit just before may have added files.
@@ -944,10 +1024,10 @@ export class RecordService {
     }
 
     /**
-     * The daily reminder (vercel.json): whoever added a record hears about
-     * it the day it expires, and the chosen number of days before, each day
-     * counted where the record's company is. Each is sent once per deadline;
-     * changing the date owes them again.
+     * The daily reminder (vercel.json): everyone who sees a record's client and
+     * its records (toldOf) hears about it the day it expires, and the chosen
+     * number of days before, each day counted where the record's company is.
+     * Each is sent once per deadline; changing the date owes them again.
      */
     static async checkExpiries() {
         let expiringToday = 0
@@ -979,16 +1059,8 @@ export class RecordService {
                 const claimed = await tx.clientRecord.updateMany({ where: { id: record.id, expiryDate: record.expiryDate, notifiedOnExpiry: false }, data: { notifiedOnExpiry: true } })
                 if (!claimed.count) return
                 expiring++
-                if (to) {
-                    await tx.notification.create({
-                        data: {
-                            ...to,
-                            type: "NOTE_EXPIRING",
-                            ...noticeRow({ key: "notice_note_expiring_today", params: { snippet: record.content.slice(0, 20), client: clientParam(record.section.client!) } }),
-                            relatedId: link(record.id),
-                        },
-                    })
-                }
+                const notice = { type: "NOTE_EXPIRING", ...noticeRow({ key: "notice_note_expiring_today", params: { snippet: record.content.slice(0, 20), client: clientParam(record.section.client!) } }), relatedId: link(record.id) }
+                await tx.notification.createMany({ data: to.map(userId => ({ userId, ...notice })) })
             })
         }
 
@@ -1007,16 +1079,8 @@ export class RecordService {
                 })
                 if (!claimed.count) return
                 reminded++
-                if (to) {
-                    await tx.notification.create({
-                        data: {
-                            ...to,
-                            type: "NOTE_REMINDER",
-                            ...noticeRow({ key: "notice_note_expiring", params: { snippet: record.content.slice(0, 20), client: clientParam(record.section.client!), days: daysBetween(today, expires) } }),
-                            relatedId: link(record.id),
-                        },
-                    })
-                }
+                const notice = { type: "NOTE_REMINDER", ...noticeRow({ key: "notice_note_expiring", params: { snippet: record.content.slice(0, 20), client: clientParam(record.section.client!), days: daysBetween(today, expires) } }), relatedId: link(record.id) }
+                await tx.notification.createMany({ data: to.map(userId => ({ userId, ...notice })) })
                 // Not from the section as read above: the helper reads whether it's shared now. A share in
                 // progress locks the section's records before its catch-up, so it waits for this claim, or
                 // this waits for it (PR 576). No section lock here: deleting one locks it before its records.

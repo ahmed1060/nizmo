@@ -17,6 +17,61 @@ export const WHATS_NEW: WhatsNewItem[] = [
     },
     {
         on: "2026-12-31",
+        en: "While you have an open task or obligation for a client, you now see that client and its records, even if you weren't added to it. What you can open and change there is what your role allows. Its records' expiry reminders reach you too. Once that work is approved or rejected, or given to someone else, only the client's name on it stays.",
+        ar: "أصبح يظهر لك العميل وسجلاته ما دام لديك مهمة مفتوحة أو التزام مفتوح له، حتى إن لم تكن مضافًا إليه. ويبقى ما يمكنك فتحه وتعديله بحسب دورك، وتصلك تنبيهات انتهاء سجلاته أيضًا. وبعد قبول هذا العمل أو رفضه أو نقله إلى غيرك، يبقى اسم العميل فقط ظاهرًا عليه.",
+    },
+    {
+        on: "2026-12-31",
+        en: "An absent day can now be turned into leave from Attendance's Exceptions, for someone who was on leave and didn't record it: pick the type, and whether its days come out of the leave balance or the salary. If they've already asked for leave on that day, their request is approved from there. The balance is that of the year the day is in. It's for whoever both corrects attendance and approves leave, and it can be undone until the month's payroll is approved.",
+        ar: "أصبح من الممكن تحويل يوم الغياب إلى إجازة من الاستثناءات في صفحة الحضور، لمن كان في إجازة ولم يسجّلها: يُختار نوعها، وخصم أيامها من رصيد الإجازات أو من الراتب. وإذا كان للموظف طلب إجازة في ذلك اليوم، تتم الموافقة عليه من المكان نفسه. والرصيد هو رصيد السنة التي يقع فيها اليوم. ويظهر ذلك لمن يصحّح الحضور ويوافق على الإجازات معًا، ويمكن التراجع عنه حتى اعتماد راتب الشهر.",
+    },
+    {
+        on: "2026-12-31",
+        en: "While a month's payroll is a draft, the Payroll page now warns of anyone whose salary advance installments and other debts together take more of their pay than the limit set for debts, and shows how much over. An installment can be moved to a later month from there. The month can still be approved as it is.",
+        ar: "أثناء كون رواتب الشهر مسودة، أصبحت صفحة كشف الرواتب تنبّه إلى من تأخذ أقساط سلفته وديونه الأخرى معًا من راتبه أكثر من الحد المحدد للديون، وتوضح مقدار الزيادة. ويمكن نقل القسط إلى شهر لاحق من المكان نفسه. ويبقى اعتماد الشهر كما هو ممكنًا.",
+    },
+    {
+        on: "2026-12-31",
+        en: "Attendance's Exceptions can now be filtered by employee, as Days and Punches can. Every list there, and the number beside its name, is then that employee's alone, what's already decided included.",
+        ar: "أصبح من الممكن تصفية الاستثناءات في صفحة الحضور حسب الموظف، كما في الأيام والبصمات. وتعرض كل قوائمها عندئذ، والعدد بجوار اسم كل منها، ما يخص هذا الموظف وحده، ومنه ما تم البت فيه.",
+    },
+    {
+        on: "2026-12-31",
+        en: "Part of a day's overtime can now be approved, such as one hour of two, from Attendance's Exceptions and from Requests: the rest isn't paid. Whoever worked it sees how much was approved, and why where a reason was given.",
+        ar: "أصبح من الممكن اعتماد جزء من العمل الإضافي في يوم، مثل ساعة من ساعتين، من الاستثناءات في صفحة الحضور ومن صفحة الطلبات، ولا يُدفع الباقي. ويظهر للموظف القدر المعتمد، والسبب إن ذُكر.",
+    },
+    {
+        on: "2026-12-31",
+        en: "You now see the clients you're responsible for or were added to, and their records, unless your role has See all clients. A task for another client still shows its name. A client's page says who's responsible for it: the accountant, and any other employees, who can be added and removed there. The Clients page names them in a column, and whoever sees every client can list the ones with no responsible accountant. A record's expiry reminder now reaches everyone who sees its client, and not only whoever added it.",
+        ar: "أصبح يظهر لك العملاء المسؤول عنهم أو المضاف إليهم فقط، وسجلاتهم، ما لم يكن في دورك «عرض جميع العملاء». والمهمة الخاصة بعميل آخر يبقى اسمه ظاهرًا عليها. وتوضح صفحة العميل المسؤولين عنه: المحاسب، وأي موظفين آخرين، وتمكن إضافتهم وإزالتهم منها. وتعرض صفحة العملاء أسماءهم في عمود، ولمن يظهر له كل العملاء تصفية لمن ليس لهم محاسب مسؤول. وأصبح تذكير انتهاء السجل يصل إلى كل من يظهر له العميل، لا إلى من أضاف السجل فقط.",
+    },
+    {
+        on: "2026-12-31",
+        en: "Tasks and Obligations now have an Archive, with a button beside the one that adds new work. Work moves there once it's completed and rated, or rejected, so the list keeps only what still needs something. A group of tasks moves together, after it's finished. If what you search for is in the archive, the page says so, with a button to it.",
+        ar: "أصبح للمهام والالتزامات أرشيف، بزر بجوار زر الإضافة. ينتقل إليه العمل بعد اكتماله وتقييمه، أو عند رفضه، فلا يبقى في القائمة إلا ما يحتاج إلى إجراء. وتنتقل مجموعة المهام معًا بعد إنهائها. وإذا كان ما تبحث عنه في الأرشيف، توضح الصفحة ذلك مع زر للوصول إليه.",
+    },
+    {
+        on: "2026-12-31",
+        en: "Completed now counts only work that has been rated, on the Dashboard, in the lists and in the reports. Work that's finished and not rated yet is under Awaiting rating, older work included, and can be rated from its page.",
+        ar: "أصبحت «مكتملة» تشمل الأعمال التي تم تقييمها فقط، في لوحة التحكم والقوائم والتقارير. أما الأعمال المنتهية التي لم تُقيّم بعد، ومنها القديمة، فتظهر ضمن «بانتظار التقييم»، ويمكن تقييمها من صفحتها.",
+    },
+    {
+        on: "2026-12-31",
+        en: "A client's page now shows its latest 5 records, and each section opens on a page of its own, with search and a filter by expiry. A section holds either documents, each with at least one file, or text records, such as notes, with none. You choose which as you add the section, and can change it until its first record. The sections you have hold documents.",
+        ar: "أصبحت صفحة العميل تعرض آخر ٥ سجلات، ويُفتح كل قسم في صفحة خاصة به، مع بحث وتصفية حسب الانتهاء. والقسم إما للمستندات، ولكل سجل فيه ملف واحد على الأقل، أو للسجلات النصية، مثل الملاحظات، دون ملفات. ويُختار النوع عند إضافة القسم، ويمكن تغييره حتى إضافة أول سجل. والأقسام الموجودة الآن للمستندات.",
+    },
+    {
+        on: "2026-12-31",
+        en: "Leave credit by year, on the Employees page, shows what every employee had in each year that ended, what was taken and what was left. Whoever may adjust leave balances can carry days left into the new year from there, for one employee or several at once, and undo it. Nothing is carried over by itself.",
+        ar: "تعرض «أرصدة الإجازات» في صفحة الموظفين رصيد كل موظف في كل سنة انتهت، وما خُصم منه وما تبقى. ويمكن لمن له تعديل أرصدة الإجازات ترحيل الأيام المتبقية إلى السنة الجديدة، لموظف واحد أو لعدة موظفين معًا، والتراجع عن ذلك. ولا يُرحَّل شيء تلقائيًا.",
+    },
+    {
+        on: "2026-12-31",
+        en: "Each day off now comes out of the credit of the year it falls in. Days in January approved before the new year are taken from the new year's credit, and the year that ended keeps its own. Time off over the new year is listed under both years, with each year's days.",
+        ar: "أصبح كل يوم إجازة يُخصم من رصيد السنة التي يقع فيها. فأيام يناير المعتمدة قبل بداية السنة الجديدة تُخصم من رصيدها، وتحتفظ السنة المنتهية برصيدها كما هو. وتظهر الإجازة الممتدة بين سنتين تحت السنتين، ومع كل سنة أيامها.",
+    },
+    {
+        on: "2026-12-31",
         en: "Give custody now shows what it comes to right under the amount, as you type it. A balance below zero is shown as the amount still owed to that person, in place of a number with a minus. Given for a task or a client, it says how much is held for that task or client alone.",
         ar: "أصبحت نافذة صرف العهدة تعرض النتيجة أسفل المبلغ مباشرةً أثناء كتابته. ويظهر الرصيد الأقل من الصفر على أنه المبلغ المستحق لصاحب العهدة، بدلًا من رقم بعلامة سالب. وعند صرفها لمهمة أو لعميل، يظهر المبلغ على أنه المخصّص لهذه المهمة أو لهذا العميل وحده.",
     },

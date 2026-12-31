@@ -1,7 +1,7 @@
 import type { Prisma } from "@prisma/client"
 import NestedTaskPage from "./NestedTaskPage"
 import { mayAddNestedTask, mayFinishNestedTask, mayViewNestedTask, reachesAsFormer } from "@/lib/nested-task-access"
-import { isApproved } from "@/lib/rating"
+import { isApproved, shownStatus } from "@/lib/rating"
 import { getServerSession, type Session } from "next-auth"
 import { authOptions } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
@@ -15,6 +15,7 @@ import { shapeTask } from '@/lib/permissions/shape'
 import type { CostRow } from '@/lib/task-costs'
 import { arabicNames } from "@/lib/names/arabic"
 import { RatingService } from '@/lib/services/rating.service'
+import { RecordService } from '@/lib/services/record.service'
 
 const taskDetails = {
     // Select, not `assignees: true` — the latter fetches every User
@@ -31,7 +32,7 @@ const taskDetails = {
         select: { id: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true, status: true, role: true, teamLeaderId: true }
     },
     // In Arabic too, for Edit details' client picker (PR 412).
-    client: { select: { name: true, nameAr: true } },
+    client: { select: { name: true, nameAr: true, archivedAt: true } },
     // Where it's done (CLIENTS_PLAN.md §2.3): its name and pin as they
     // are now, a pin corrected since included. A task from before
     // locations has none, and shows its own text.
@@ -42,7 +43,9 @@ const taskDetails = {
     // (CLIENTS_PLAN.md §6.9), for Add cost, with the task: asked
     // after the page came, a cost added first wasn't checked.
     // Its clock, for the extend dialog's new date (§7.34, 34a-2).
-    company: { select: { costNamesFromListOnly: true, timezone: true, reimbursementMethods: true } },
+    company: { select: { costNamesFromListOnly: true, timezone: true, reimbursementMethods: true, taskRatingOptional: true } },
+    // The record it renews (LATER_CHANGES_PLAN.md §7.62), for the hand-in that renews it.
+    record: { select: { content: true, section: { select: { kind: true } } } },
 } satisfies Prisma.TaskInclude
 
 /** Who wrote a line of its log, where it keeps their id. */
@@ -105,7 +108,8 @@ export default async function TaskDetailPage(props: { params: Promise<{ id: stri
     const hasFinished = !!original.nestedFinishedAt
     const mayFinish = grouped && !hasFinished && canSeeAll && all.every(item => mayFinishNestedTask(viewer, item))
     const addTo = !hasFinished && original.companyId && seesOriginal && mayAddNestedTask(viewer, original)
-        ? { id: originalId, companyId: original.companyId, clientId: can(viewer, "clients.view") ? original.clientId ?? undefined : undefined }
+        ? { id: originalId, companyId: original.companyId, client: can(viewer, "clients.view") && original.clientId && original.client && !original.client.archivedAt
+            ? { id: original.clientId, name: original.client.name, nameAr: original.client.nameAr } : null }
         : null
 
     // Open assigned tasks before rendering so their cards and details use the same status.
@@ -115,7 +119,7 @@ export default async function TaskDetailPage(props: { params: Promise<{ id: stri
         finishedAt: original.nestedFinishedAt?.toISOString() ?? null,
     } : null}
         tasks={openedTasks.map(item => ({
-            id: item.id, title: item.title, status: item.status, original: item.id === originalId, mine: item.assignees.some(person => person.id === viewer.id),
+            id: item.id, title: item.title, status: shownStatus(item, item.company?.taskRatingOptional), original: item.id === originalId, mine: item.assignees.some(person => person.id === viewer.id),
             content: <TaskOnPage task={item} session={session} now={now} nested={grouped ? {
                 finished: hasFinished,
                 original: item.id === originalId,
@@ -191,6 +195,9 @@ async function TaskOnPage({ task, session, now, nested }: {
     // plain serializable values to Client Components.
     const serializedTask = {
         ...task,
+        record: undefined,
+        // Only for whoever may renew it, whose hand-in asks for a file or its text by what its section holds (CLIENTS_PLAN.md §9.1).
+        renews: task.record && task.recordId && await RecordService.mayRenew({ user: viewer }, task.companyId, task.recordId) ? { kind: task.record.section.kind, content: task.record.content } : null,
         nestedUnderTaskId: undefined,
         nestedFinishedAt: undefined,
         totalCost: Number(task.totalCost),

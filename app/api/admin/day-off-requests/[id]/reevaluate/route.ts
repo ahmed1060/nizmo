@@ -18,6 +18,7 @@ export const POST = withStandardHandler(async (req, session, json, { params }) =
         if (error.message === 'INVALID_STATE') {
             return ApiResponse.badRequest("Only approved credit-deducted requests can be re-evaluated")
         }
+        if (error.message === 'INSUFFICIENT_CREDIT') return ApiResponse.badRequest("Insufficient credit")
         // Days taken out of salary: fewer than an approved month already deducted, or not a number of days.
         if (error.message === 'MONTH_CLOSED') return ApiResponse.badRequest("This payroll month has already been approved")
         if (error.message === 'LEAVE_SETTLED') return ApiResponse.badRequest("A final settlement has already taken this leave")

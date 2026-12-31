@@ -10,6 +10,7 @@ import { PRODUCTION_ORIGIN } from "@/lib/app-origin"
 import { sendOfficeEmail } from "@/lib/email"
 import { defaultBrandColour } from "@/lib/page-brand-colour"
 import { statementsEnabled } from "./client-statement.service"
+import { seesClient } from "./client-visibility"
 
 /**
  * A client's people who sign in to the client portal (CLIENT_PORTAL_PLAN.md
@@ -47,14 +48,14 @@ const personOf = (row: GivenRow): ClientPerson => ({
 /**
  * The client whose people are asked about: by whoever may see them, or
  * invite one (PR 381), in the client's own company, so another company's
- * reads as not there whatever the address says. The Super Admin's are any
- * company's.
+ * reads as not there whatever the address says, and so does one they don't
+ * see. The Super Admin's are any company's.
  */
 async function clientOf(user: Actor, clientId: string | null | undefined, permission: "client_accounts.view" | "client_accounts.invite") {
     if (!can(user, permission)) throw new Error("CLIENT_ACCOUNTS_MANAGE_REQUIRED")
     if (!clientId) throw new Error("CLIENT_PERSON_CLIENT_REQUIRED")
     const client = NIZMO_ID.test(clientId) ? await prisma.client.findUnique({ where: { id: clientId }, select: { id: true, name: true, nameAr: true, companyId: true, archivedAt: true, company: { select: { name: true, nameAr: true } } } }) : null
-    if (!client || (user.role !== "SUPER_ADMIN" && client.companyId !== user.companyId)) throw new Error("CLIENT_NOT_FOUND")
+    if (!client || (user.role !== "SUPER_ADMIN" && client.companyId !== user.companyId) || !await seesClient(user, { clientId: client.id, companyId: client.companyId })) throw new Error("CLIENT_NOT_FOUND")
     return client
 }
 
@@ -272,7 +273,7 @@ export async function resendClientInvitation(user: Actor, id: string | null | un
     const account = id && NIZMO_ID.test(id)
         ? await prisma.clientAccount.findUnique({ where: { id }, select: { id: true, clientId: true, companyId: true, company: { select: { name: true, nameAr: true } } } })
         : null
-    if (!account || (user.role !== "SUPER_ADMIN" && account.companyId !== user.companyId)) throw new Error("CLIENT_PERSON_NOT_FOUND")
+    if (!account || (user.role !== "SUPER_ADMIN" && account.companyId !== user.companyId) || !await seesClient(user, { clientId: account.clientId, companyId: account.companyId })) throw new Error("CLIENT_PERSON_NOT_FOUND")
     const sender = await senderOf(user)
     const brand = await defaultBrandColour()
 
@@ -347,7 +348,7 @@ export async function removeClientPerson(user: Actor, id: string | null | undefi
     const account = id && NIZMO_ID.test(id)
         ? await prisma.clientAccount.findUnique({ where: { id }, select: { id: true, name: true, email: true, clientId: true, companyId: true, client: { select: { name: true } } } })
         : null
-    if (!account || (user.role !== "SUPER_ADMIN" && account.companyId !== user.companyId)) throw new Error("CLIENT_PERSON_NOT_FOUND")
+    if (!account || (user.role !== "SUPER_ADMIN" && account.companyId !== user.companyId) || !await seesClient(user, { clientId: account.clientId, companyId: account.companyId })) throw new Error("CLIENT_PERSON_NOT_FOUND")
 
     const superAdmin = user.role === "SUPER_ADMIN"
     const { AuditLogService } = await import("./audit-log.service")

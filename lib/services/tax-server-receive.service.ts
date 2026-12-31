@@ -16,6 +16,7 @@ import { AUTOMATIC_COLUMNS, automaticOf } from "@/lib/tax-notice-settings"
 import type { NoticeKind } from "@/lib/tax-notices"
 import { TaxServerAlerts, toldInRun } from "@/lib/services/tax-server-alerts"
 import { AuditLogService } from "@/lib/services/audit-log.service"
+import { seesClient } from "@/lib/services/client-visibility"
 
 /**
  * What the office's tax server sends, saved (TAX_SERVER_BUILD_PLAN.md, Tasks
@@ -293,11 +294,11 @@ export async function matchClient(user: Actor, companyId: string, body: { taxNum
     return savingTaxNumber(() => prisma.$transaction(async tx => {
         await tx.$queryRaw`SELECT id FROM "Client" WHERE id = ${body.clientId} FOR NO KEY UPDATE`
         const was = await tx.client.findUnique({ where: { id: body.clientId } })
-        if (!was || was.companyId !== companyId) throw new Error("CLIENT_NOT_FOUND")
+        if (!was || was.companyId !== companyId || !await seesClient(user, { clientId: was.id, companyId: was.companyId }, tx)) throw new Error("CLIENT_NOT_FOUND")
         if (was.archivedAt) throw new Error("CLIENT_ARCHIVED")
         // Its own number is changed on the client, by whoever may edit it.
         if (was.taxNumberKey && was.taxNumberKey !== key) throw new Error("CLIENT_HAS_TAX_NUMBER")
-        await refuseTakenTaxNumber(tx, companyId, sent.taxNumber, was.id)
+        await refuseTakenTaxNumber(tx, user, companyId, sent.taxNumber, was.id)
         if (!was.taxNumberKey) {
             const saved = await tx.client.update({ where: { id: was.id }, data: { taxNumber: sent.taxNumber, taxNumberKey: key } })
             const superAdmin = user.role === "SUPER_ADMIN"
@@ -306,5 +307,5 @@ export async function matchClient(user: Actor, companyId: string, body: { taxNum
             })
         }
         return { client: { id: was.id, name: was.name } }
-    }), companyId, sent.taxNumber, body.clientId)
+    }), user, companyId, sent.taxNumber, body.clientId)
 }

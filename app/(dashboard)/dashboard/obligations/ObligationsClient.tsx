@@ -1,9 +1,7 @@
 'use client'
 
-import { NOT_RATED_YET } from '@/lib/rating'
 import { useEffect } from 'react'
-import { countingDeadline, isOverdue, OVERDUE } from '@/lib/deadline-extension'
-import { DUE_WEEK, DUE_WEEK_OR_LATE } from '@/lib/due-week'
+import { countingDeadline, isOverdue } from '@/lib/deadline-extension'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { CircleHalfIcon, ListChecksIcon, PlusIcon, RepeatIcon, SortAscendingIcon, StorefrontIcon, UserCheckIcon, UserIcon, UsersThreeIcon } from '@phosphor-icons/react/ssr'
@@ -15,7 +13,9 @@ import { countOf } from '@/lib/plural'
 import { RECURRENCE_STYLE } from '@/lib/recurrence'
 import { useFadingHighlight } from '@/lib/useFadingHighlight'
 import { useLive } from '@/components/LiveUpdates'
-import { LIST_SORTS, listSortOf, type ListSort } from '@/lib/list-sort'
+import { LIST_SORTS, listSortOf, sortsIn, type ListSort } from '@/lib/list-sort'
+import { archiveAt } from '@/lib/work-archive'
+import { ArchiveButton, ArchiveSubtitle, EmptyView, useStatusOptions } from '@/components/work/Archive'
 import { useArrivals } from '@/components/useArrivals'
 import type { TranslationKey } from '@/lib/translations'
 import { decidedByName } from '@/lib/decided-by'
@@ -57,6 +57,8 @@ type ObligationRow = {
 interface ObligationsClientProps {
     obligations: ObligationRow[]
     total: number
+    /** With nothing here: how many the list has while the archive shows, or the archive while the list does. */
+    inOtherView?: number
     page: number
     totalPages: number
     currentUserId: string
@@ -66,7 +68,6 @@ interface ObligationsClientProps {
     now: number
 }
 
-const STATUSES = ['PENDING', 'IN_PROGRESS', 'PENDING_CONFIRMATION', 'APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED']
 /** Statuses an obligation is decided in. */
 const DECIDED = ['COMPLETED', 'APPROVED', 'AWAITING_RATING', 'REJECTED']
 
@@ -75,7 +76,7 @@ const DECIDED = ['COMPLETED', 'APPROVED', 'AWAITING_RATING', 'REJECTED']
  * a table on computers and cards on phones. Its filters, order and page are
  * in the address, which the server reads, so a filtered list can be shared.
  */
-export default function ObligationsClient({ obligations, total, page, totalPages, currentUserId, view = 'my', now }: ObligationsClientProps) {
+export default function ObligationsClient({ obligations, total, inOtherView = 0, page, totalPages, currentUserId, view = 'my', now }: ObligationsClientProps) {
     const { t, locale } = useLanguage()
     const modules = useModules()
     const permissions = useCan()
@@ -100,6 +101,12 @@ export default function ObligationsClient({ obligations, total, page, totalPages
         search: picked.get('search') || '',
         clientId: picked.get('clientId') || '',
     }
+    // The archive in place of the list (UI_PLAN.md §4.9): what each shows is
+    // kept in the address, and a status or a period only the archive has opens it.
+    const archive = archiveAt(picked)
+    const stay = { archive: archive ? '1' : '' }
+    const switchView = () => go({ archive: archive ? '' : '1', status: '', completed: '' })
+    const statusOptions = useStatusOptions(archive, filters.status)
     // Its client, or none, for whoever may see clients (LATER_CHANGES_PLAN.md §7.7, 7a).
     const clientFilter = usePlaceFilters({ clientId: filters.clientId })
     // Their team's alone, opened from a number on Home that counted those (§7.74).
@@ -112,11 +119,11 @@ export default function ObligationsClient({ obligations, total, page, totalPages
     const filtersOn = ownObligationsOnly ? (filters.status ? 1 : 0) : (filters.employeeId ? 1 : 0) + (filters.status ? 1 : 0) + (filters.dateFrom || filters.dateTo ? 1 : 0) + (filters.completed ? 1 : 0) + extraFilters.filter(f => f.value).length
     const resetFilters = () => {
         clear()
-        go({ employeeId: '', status: '', dateFrom: '', dateTo: '', completed: '', search: '', clientId: '', sortBy: '', sortOrder: '', ...(whose.length ? { view: '' } : {}) })
+        go({ employeeId: '', status: '', dateFrom: '', dateTo: '', completed: '', search: '', clientId: '', sortBy: '', sortOrder: '', ...stay, ...(whose.length ? { view: '' } : {}) })
     }
 
     // Ordered by the server, across the whole list, not the page shown (LATER_CHANGES_PLAN.md §7.33, 33c-3).
-    const sortKey: ListSort = listSortOf(picked.get('sortBy'), picked.get('sortOrder'))
+    const sortKey: ListSort = listSortOf(picked.get('sortBy'), picked.get('sortOrder'), archive)
     const sorted = obligations
     // What someone else gave, changed or decided is shown for a moment
     // (DESIGN.md §8; REALTIME_PLAN.md, parts 5 and 7). Nothing on this list
@@ -181,8 +188,13 @@ export default function ObligationsClient({ obligations, total, page, totalPages
         { key: 'action', header: t('actions_label'), hideHeader: true, align: 'end', cell: action },
     ]
 
-    const empty = filtersOn > 0 || filters.search
-        ? <EmptyState icon={ListChecksIcon} title={t('obligations_empty_filters')} action={<Button variant="quiet" onClick={resetFilters}>{t('ui_reset_filters')}</Button>} />
+    // What's looked for is in the other view: by a search, or by filters both views have.
+    const searched = !!filters.search || (filtersOn > 0 && !filters.status && !filters.completed)
+    const otherView = <EmptyView archive={archive} icon={ListChecksIcon} searched={searched} inOtherView={inOtherView} onOther={switchView} />
+    const empty = searched && inOtherView > 0 ? otherView
+        : filtersOn > 0 || filters.search
+            ? <EmptyState icon={ListChecksIcon} title={t('obligations_empty_filters')} action={<Button variant="quiet" onClick={resetFilters}>{t('ui_reset_filters')}</Button>} />
+        : inOtherView > 0 || archive ? otherView
         // A Team Leader with nobody on their team sees why, and who can fix
         // it, as on Tasks: the leader can't assign their own team.
         : teamTabs && view === 'active'
@@ -195,8 +207,8 @@ export default function ObligationsClient({ obligations, total, page, totalPages
     // Someone who sees only their own has it only while a link on Home put it on (§7.74), to say so and be cleared.
     const statusFilter = (
         <Field label={t('status_label')} hideLabel>{p => (
-            <Select {...p} icon={CircleHalfIcon} value={filters.status} onChange={e => go({ status: e.target.value })}
-                options={[{ value: '', label: t('all_statuses') }, { value: OVERDUE, label: t('ui_overdue') }, { value: DUE_WEEK, label: t('list_due_week') }, ...(filters.status === DUE_WEEK_OR_LATE ? [{ value: DUE_WEEK_OR_LATE, label: t('list_due_week_or_late') }] : []), { value: NOT_RATED_YET, label: t('rating_not_rated_yet') }, ...STATUSES.map(s => ({ value: s, label: t(`status_${s.toLowerCase()}` as TranslationKey) }))]} />
+            <Select {...p} icon={CircleHalfIcon} value={filters.status} onChange={e => go({ status: e.target.value, ...stay })}
+                options={statusOptions} />
         )}</Field>
     )
 
@@ -204,10 +216,11 @@ export default function ObligationsClient({ obligations, total, page, totalPages
         <Page>
             <PageHeader
                 title={modules.label('obligations')}
-                subtitle={t('obligations_subtitle')}
-                action={permissions.can('obligations.create') && (
-                    <ButtonLink href="/dashboard/obligations/new" variant="primary" icon={PlusIcon}>{t('add_obligation')}</ButtonLink>
-                )}
+                subtitle={<ArchiveSubtitle archive={archive} list={t('obligations_subtitle')} archived={t('obligations_archive_subtitle')} />}
+                action={<>
+                    {permissions.can('obligations.create') && <ButtonLink href="/dashboard/obligations/new" variant="primary" icon={PlusIcon}>{t('add_obligation')}</ButtonLink>}
+                    <ArchiveButton on={archive} onPress={switchView} />
+                </>}
             />
 
             {/* A Team Leader's, not an employee's or an Admin's: the second
@@ -235,10 +248,10 @@ export default function ObligationsClient({ obligations, total, page, totalPages
                         {statusFilter}
                         <ExtraFilterSelects filters={extraFilters} onPick={pickFilter} />
                         <DateRangePicker hideLabel dateFrom={filters.dateFrom} dateTo={filters.dateTo} onChange={(dateFrom, dateTo) => go({ dateFrom, dateTo })} />
-                        <PeriodSelect about={t('completed_when')} value={filters.completed} onChange={completed => go({ completed })} />
+                        {archive && <PeriodSelect about={t('completed_when')} value={filters.completed} onChange={completed => go({ completed, ...stay })} />}
                         <Field label={t('sort_by')} hideLabel>{p => (
                             <Select {...p} icon={SortAscendingIcon} value={sortKey} onChange={e => { const [by, order] = e.target.value.split('_'); go({ sortBy: by, sortOrder: order }) }}
-                                options={(Object.keys(LIST_SORTS) as ListSort[]).map(k => ({ value: k, label: t(LIST_SORTS[k]) }))} />
+                                options={sortsIn(archive).map(k => ({ value: k, label: t(LIST_SORTS[k]) }))} />
                         )}</Field>
                     </>
                 )}
