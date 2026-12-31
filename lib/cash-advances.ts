@@ -120,6 +120,46 @@ export function balanceAfter(balance: number, amount: number): number | null {
     return next < 0 ? null : next
 }
 
+/**
+ * Whether money added to a balance can be taken back from it. Only what they
+ * were left holding has to be there still: the part that went to what the
+ * company already owed them, their balance being below zero as it was added,
+ * was never theirs to hold, and taking it back only has it owed again
+ * (LATER_CHANGES_PLAN.md §7.51).
+ */
+export function canTakeBack(balance: number, amount: number, owedBefore = 0): boolean {
+    const kept = cents(amount - owedBefore)
+    return kept <= 0 || balance >= kept
+}
+
+/**
+ * What the company owed someone as they were given custody, from what its
+ * audit entry kept under the hold on their balance: their running balance
+ * before it, where that was below zero. An entry from before that was kept
+ * has only all they held after it, for tasks and clients too, which never
+ * says more was owed than was.
+ */
+export function owedAsGiven(details: Record<string, unknown>): number {
+    const { runningBefore, balance, amount } = details
+    const before = typeof runningBefore === "number" ? runningBefore
+        : typeof balance === "number" && typeof amount === "number" ? cents(balance - amount) : 0
+    return Math.max(0, -before)
+}
+
+/**
+ * The same, from their other running custody entries, once the audit entry has
+ * been cleared after its 90 days. Entries within a minute of it may have been
+ * written on either side of it, so those count only where they'd have it owe
+ * less: this never says more was owed than was.
+ */
+export function owedFromEntries(others: readonly { amount: number; createdAt: Date }[], givenAt: Date): number {
+    const before = others.reduce((sum, e) => {
+        const apart = e.createdAt.getTime() - givenAt.getTime()
+        return apart < -60_000 || (apart <= 60_000 && e.amount > 0) ? cents(sum + e.amount) : sum
+    }, 0)
+    return Math.max(0, -before)
+}
+
 /** A settlement can reduce a negative running balance as far as zero. */
 export function settlementBalanceAfter(balance: number, amount: number): number | null {
     return balance < 0 && amount > 0 && amount <= -balance ? cents(balance + amount) : null

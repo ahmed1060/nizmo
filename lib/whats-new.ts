@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-31",
+        en: "Custody can be given to someone whose balance is below zero, even if it stays below zero after it. Given from a cash account by mistake, it can now be reversed too, and their balance goes back to what it was.",
+        ar: "يمكن إعطاء العهدة لمن رصيده أقل من الصفر، حتى إن بقي أقل من الصفر بعدها. وإذا أُعطيت بالخطأ من حساب نقدي، أصبح من الممكن عكس التحويل أيضًا، ويعود الرصيد كما كان.",
+    },
+    {
+        on: "2026-12-31",
         en: "The Dashboard, and the first page of the client's area, now offer to install the site on your device: with a button on Android and computers, and with the steps on an iPhone. Not now moves the offer to the bell, and Installed ends it on that browser.",
         ar: "أصبحت لوحة التحكم، والصفحة الأولى في بوابة العملاء، تعرضان تثبيت الموقع على جهازك: بزر على Android والكمبيوتر، وبالخطوات على iPhone. وينقل «ليس الآن» العرض إلى الجرس، وينهيه «تم التثبيت» في ذلك المتصفح.",
     },

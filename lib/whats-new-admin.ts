@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-31",
+        prs: [649, 654],
+        en: "Custody given to someone whose balance stays below zero can be rolled back from its entry in the audit log, as well as reversed on its cash account. Only what they were left holding has to be there still: the part that paid what the company owed them as it was recorded comes back as owed. No migration, no new permission.",
+        ar: "يمكن التراجع عن عهدة أُعطيت لمن بقي رصيده أقل من الصفر من إدخالها في سجل المراجعة، وكذلك عكسها في حسابها النقدي. ولا يُشترط أن يبقى معه إلا ما زاد على المستحق له: فالجزء الذي سدّد ما كان مستحقًا له على الشركة وقت التسجيل يعود مستحقًا كما كان. بلا ترحيل ولا صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-31",
         prs: [657],
         en: "The offer to install (components/install/InstallOffer.tsx): on the Dashboard and the client's area's first page, for companies' people, clients and the Super Admin, with nothing to turn on. Chrome and Edge are asked through beforeinstallprompt, and an iPhone gets steps. The choice is kept in the browser, in a cookie the server sets for 400 days (nizmo-install), so there is no migration.",
         ar: "عرض تثبيت الموقع (components/install/InstallOffer.tsx): في لوحة التحكم والصفحة الأولى في بوابة العملاء، لموظفي الشركات والعملاء والسوبر أدمن، دون إعداد يُشغَّل. يُطلب من Chrome وEdge عبر beforeinstallprompt، ويظهر على iPhone بالخطوات. ويُحفظ الاختيار في المتصفح، في ملف تعريف ارتباط يضعه الخادم لمدة ٤٠٠ يوم (nizmo-install)، فلا ترحيل لقاعدة البيانات.",

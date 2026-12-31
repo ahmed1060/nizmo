@@ -5,8 +5,8 @@ word, with a status for each point. New plans go in it too. It was put together
 on 31 December 2026, from `main` at `4b57c297`, and the 14 files it came from
 were then deleted.
 
-It holds 1791 points: 1373 done, and 162 pieces of work still open (§2).
-Of the ones done, 70 are verified and 1303 aren't yet.
+It holds 1791 points: 1374 done, and 161 pieces of work still open (§2).
+Of the ones done, 70 are verified and 1304 aren't yet.
 
 ## 1. How to read it
 
@@ -76,8 +76,8 @@ View raw, or in an editor.
 | `REALTIME_PLAN.md` | 32 | 17 | 0 | 5 | 7 | 3 | 3 |
 | `UI_PLAN.md` | 420 | 386 | 1 | 3 | 10 | 20 | 7 |
 | `mobile/RELEASE_PLAN.md` | 52 | 4 | 5 | 41 | 0 | 2 | 0 |
-| Everything else (§5.15) | 33 | 23 | 3 | 3 | 2 | 2 | 1 |
-| **All** | 1791 | 1373 | 36 | 178 | 120 | 84 | 70 |
+| Everything else (§5.15) | 33 | 24 | 2 | 3 | 2 | 2 | 1 |
+| **All** | 1791 | 1374 | 35 | 178 | 120 | 84 | 70 |
 
 ## 2. What's open now
 
@@ -227,11 +227,10 @@ is listed once. The first groups are in the owner's order.
 - **Not started** · ATTENDANCE_PLAN.md Phase 4 · later-plan-next: A plan PR for what comes next, from the first setup. Later item; fixes were made one by one (#355 to #366)
 - **Not started** · ATTENDANCE_PLAN.md Phase 4 · import-office-file: Check the import reads the file the office's PC software exports. Less needed now that the agent runs
 
-### Everything else that's open, or offered for later (46)
+### Everything else that's open, or offered for later (45)
 
 - **In progress** · CODEX_REVIEWS.md Waiting for Codex · catch-up: Bring the list of Codex reviews up to date after #535. Whether #547 and #550 were ever reviewed isn't recorded here
 - **In progress** · UI_PLAN.md log 2026-11-01 #145 · middle-dot: Follow-up: a middle dot between numbers reads as a zero in Arabic. Left for later in #145; most pages were moved off it since, one by one, but never all
-- **In progress** · Our records R10: Custody given by mistake to someone who stays below zero can be taken back. The fix started on the owner's word the same day, in a small PR of its own
 - **Not started** · LATER_CHANGES_PLAN.md §3.1 · rest-of-the-list: The other names of the planned 2,000 in Nizmo's list. Optional: "more can be added at any time"; learned spellings fill the gap
 - **Not started** · LATER_CHANGES_PLAN.md §3.1 · tax-update-email-names: The tax update email names everyone in the reader's language. Waits until the tax portal's work is over
 - **Not started** · LATER_CHANGES_PLAN.md §3.1 · tax-notices-names: The tax portal's own notices name the client and company in the reader's language. Waits until the tax portal's work is over
@@ -2361,7 +2360,7 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | R7 | Dropped | - | A run-now button for the tax agent, and an hour that moves by itself | the owner's word, 27 December 2026. 8:00 is fixed; one run by hand is the `check` command |
 | R8 | Not started | No | 46 stored files are exact copies of others, about 45 MB | found while measuring the stored files, 27 December 2026. a finding; nothing is decided |
 | R9 | Not started | No | On the Super Admin's Home, two numbers open the whole list of companies | expiring subscriptions and banned companies link to /dashboard/companies with no filter (app/(dashboard)/dashboard/page.tsx). a finding; nothing is decided |
-| R10 | In progress | No | Custody given by mistake to someone who stays below zero can be taken back | a gap found on 31 December 2026 while reviewing #649. the fix started on the owner's word the same day, in a small PR of its own |
+| R10 | Done | No | Custody given by mistake to someone who stays below zero can be taken back | #654; owedAsGiven and canTakeBack in lib/cash-advances.ts. found on 31 December 2026 while reviewing #649; the rule is in LATER_CHANGES_PLAN.md §7.51 and §7.66 |
 | PR #29 | Done | No | Mobile app workflow (APK + iPhone .ipa, by hand); sign-in lockout fixes | #29 merged 2026-10-03. from the PR's title; not compared again with today's code |
 | PR #30 | Done | No | Face check prototype: easier liveness, step retries, and feedback when a step counts | #30 merged 2026-10-04. from the PR's title; not compared again with today's code |
 | PR #32 | Done | No | Check-in reminder: say what actually calls it | #32 merged 2026-10-04. from the PR's title; not compared again with today's code |
@@ -7251,7 +7250,10 @@ role may hold custody are given it.
   account and takes it from what the person holds, for a task or client
   first, then running custody. It's refused if they no longer hold all of it:
   a balance below zero means the company owes them (§7.42), which a reversal
-  must not invent.
+  must not invent. What the company owed them already as they were given it is
+  the exception: that part paid the debt and was never held, so taking it back
+  only has it owed again. Rolling custody back (§7.66) follows the same rule.
+  Not once they've left: their final settlement has paid what was owed.
 - **Kept from before:** the check that a giver may give custody to that
   person, §7.42's rules for custody below zero and settling it, and §7.42's
   switch for custody for a task or a client.
@@ -7952,7 +7954,7 @@ task cost's payment is its own record and goes with it.
 | An expense paid in cash or from custody, by someone or by itself | Approved and due again, with what custody paid put back on its balance | It was paid again, or it was from custody and they've left or custody is turned off |
 | A task's cost paid in cash or from custody | Due again, its share and its task unpaid, custody put back | The same, or the task was rated since, whose rating goes first |
 | Either added to a payslip | Off the payslip, and due again | The month's payroll is approved |
-| Custody given | Taken off them, and back to the cash account or the custody it came from | They no longer hold that much, it was reversed, or either has left |
+| Custody given | Taken off them, and back to the cash account or the custody it came from | They no longer hold that much, but for what the company owed them already as it was given (§7.51), it was reversed, or either has left |
 | Custody returned | Back on theirs: for the task or the client it was for while that's open, else their running balance | They've left |
 | A custody balance corrected | Corrected the other way | They no longer hold that much, or they've left |
 | Negative custody settled | Below zero again | They've left |
@@ -7965,7 +7967,8 @@ task cost's payment is its own record and goes with it.
   paid only while it's paid. Where a company pays by itself, a payment rolled
   back isn't made again by itself: it's paid from Employee costs.
 - **Never below zero:** custody is taken back only as far as they still hold
-  it, first from what it was given for. A cash account may go below zero, as
+  it, first from what it was given for. Someone already below zero as they were
+  given it goes back to what they were owed, and no further (§7.51). A cash account may go below zero, as
   it may when it's used.
 - **No button** on what a final settlement paid or settled, on custody moved
   because its task was decided or its client archived, on money passed on with
@@ -10764,6 +10767,12 @@ No migration.
 - **2026-12-28:** Names, step 8t (#646), the last: the staff screens that still
   named people, clients or a company in English on an Arabic page. No
   migration. What's left in one language, and why, is in step 8t.
+- **2026-12-31:** A fix to §7.51 and §7.66 (#654), found reviewing #649:
+  custody given by mistake to someone who stayed below zero couldn't be taken
+  back, by reversing the transfer or from the audit log, as they held none of
+  it. Now what paid the company's debt to them comes back, and is owed again.
+  A correction or a return still never takes a balance below zero. No
+  migration.
 <!-- END LATER_CHANGES_PLAN.md -->
 
 <!-- BEGIN THIRD_CHANGES_PLAN.md -->

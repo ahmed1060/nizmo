@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { CASH_ADVANCE_MAX, balanceAfter, cashAdvancesInUse, dayOf, forOf, heldPartKey, partsToPick, paysFirst, recordedBalanceAfter, signedAmount, type HeldPart } from "./cash-advances"
+import { CASH_ADVANCE_MAX, balanceAfter, canTakeBack, cashAdvancesInUse, dayOf, forOf, heldPartKey, owedAsGiven, owedFromEntries, partsToPick, paysFirst, recordedBalanceAfter, signedAmount, type HeldPart } from "./cash-advances"
 
 /** Cash advances' rules as the screens and the server both take them (CLIENTS_PLAN.md §7). */
 describe("cash advances", () => {
@@ -44,6 +44,29 @@ describe("cash advances", () => {
         expect(recordedBalanceAfter("CORRECTION", 100, -101)).toBeNull()
         expect(recordedBalanceAfter("SETTLED", -155, 100)).toBe(-55)
         expect(recordedBalanceAfter("SETTLED", -155, 200)).toBeNull()
+    })
+
+    it("take money back while they still hold it, but for what they were owed as it was added", () => {
+        expect(canTakeBack(100, 100)).toBe(true)
+        expect(canTakeBack(99.99, 100)).toBe(false)
+        expect(canTakeBack(-2663, 882)).toBe(false)
+        expect(canTakeBack(-2663, 882, 3545)).toBe(true)
+        expect(canTakeBack(45, 200, 155)).toBe(true)
+        expect(canTakeBack(44.99, 200, 155)).toBe(false)
+        expect(owedAsGiven({ runningBefore: -3545, balance: -2663, amount: 882 })).toBe(3545)
+        expect(owedAsGiven({ balance: -2663, amount: 882 })).toBe(3545)
+        expect(owedAsGiven({ balance: 45, amount: 200 })).toBe(155)
+        expect(owedAsGiven({ balance: 300, amount: 200 })).toBe(0)
+        expect(owedAsGiven({})).toBe(0)
+    })
+
+    it("read what was owed from the entries once the audit entry is cleared, never more than was", () => {
+        const given = new Date("2026-09-01T10:00:00Z"), at = (seconds: number) => new Date(given.getTime() + seconds * 1000)
+        expect(owedFromEntries([{ amount: -200, createdAt: at(-3600) }, { amount: -50, createdAt: at(3600) }], given)).toBe(200)
+        expect(owedFromEntries([{ amount: 300, createdAt: at(-3600) }], given)).toBe(0)
+        expect(owedFromEntries([], given)).toBe(0)
+        // Written at about the same time, on whichever side: only what has it owe less counts.
+        expect(owedFromEntries([{ amount: -200, createdAt: at(-3600) }, { amount: 80, createdAt: at(2) }, { amount: -40, createdAt: at(-2) }], given)).toBe(120)
     })
 
     it("are for one task or one client, or neither (§7.9)", () => {
