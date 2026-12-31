@@ -8984,6 +8984,7 @@ closed year's record would have shown too little left, too.
 - **After it,** a day in a closed year is that year's: approving a late request,
   Reconsider, and rolling either back change that year's record and never go
   below what it had left. The rest is the balance's.
+  Approving shows what's left in the year the leave is in.
 - **Saving someone's profile** works their balance out again. It now comes to
   the same figure: it left out leave starting in another year whole, so a save
   in January would have given back every January day of leave begun in December.

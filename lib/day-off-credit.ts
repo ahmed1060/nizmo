@@ -42,3 +42,28 @@ export function creditMoves(leave: Parameters<typeof creditByYear>[0], from: num
     }
     return [...more].map(([year, days]) => ({ year, days: Math.round(days * 100) / 100 })).filter(m => m.days !== 0)
 }
+
+/** What someone has left: this year's balance, and each closed year's own by its year. */
+export type CreditLeft = { balance: number; closed: ReadonlyMap<number, number> }
+
+/** Whether every year has left what changing a leave's days would take from it. */
+export function creditCovers(leave: Parameters<typeof creditByYear>[0], from: number, to: number, left: CreditLeft): boolean {
+    return creditMoves(leave, from, to, new Set(left.closed.keys()))
+        .every(m => m.days <= 0 || m.days <= (m.year === null ? left.balance : left.closed.get(m.year)!))
+}
+
+/**
+ * The credit a leave not yet approved can draw on: what's left in the year
+ * its days are in. Over a closed year and this one, it's the most days, in
+ * halves, that both can cover together.
+ */
+export function creditFor(leave: Parameters<typeof creditByYear>[0], left: CreditLeft): number {
+    const lefts = new Set(creditByYear(leave, 1000).map(s => (left.closed.has(s.year) ? s.year : null)))
+    if (lefts.size === 1) {
+        const [year] = lefts
+        return year === null ? left.balance : left.closed.get(year)!
+    }
+    let most = Math.floor([...lefts].reduce<number>((sum, year) => sum + Math.max(0, year === null ? left.balance : left.closed.get(year)!), 0) * 2) / 2
+    while (most > 0 && !creditCovers(leave, 0, most, left)) most -= 0.5
+    return most
+}

@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma"
+import { creditFor } from "@/lib/day-off-credit"
 import { can, grantFor, type Actor, type Target } from "@/lib/permissions/can"
 import type { Permission } from "@/lib/permissions/catalogue"
 import { and, assignedToTeamWhere, teamMemberWhere } from "@/lib/team-scope"
@@ -238,7 +239,7 @@ type DayOffRequest = {
     daysDeducted: number | null
     deductionType: string
     rejectionReason: string | null
-    user: { firstName: string; lastName: string; teamLeaderId: string | null; companyId: string | null; dayOffCredit: number }
+    user: { firstName: string; lastName: string; teamLeaderId: string | null; companyId: string | null; dayOffCredit: number; dayOffCreditSnapshots?: { year: number; remainingCredit: number }[] }
 }
 
 /**
@@ -270,7 +271,8 @@ export function dayOffRow(v: Viewer, r: DayOffRequest): FeedRow {
             deducted: r.daysDeducted ?? 0,
             deductedFrom: r.deductionType === "SALARY" ? "SALARY" : "CREDIT",
             rejectionReason: r.rejectionReason,
-            credit: mayDecide ? r.user.dayOffCredit : null,
+            // Left in the year its days are in: a closed year's own, for one approved late.
+            credit: mayDecide ? creditFor(r, { balance: r.user.dayOffCredit, closed: new Map((r.user.dayOffCreditSnapshots ?? []).map(s => [s.year, s.remainingCredit])) }) : null,
         },
     }
 }
@@ -284,7 +286,7 @@ const dayOff: Source = {
                 where,
                 orderBy: feedOrder(q.show),
                 take,
-                include: { user: { select: { firstName: true, lastName: true, firstNameAr: true, lastNameAr: true, teamLeaderId: true, companyId: true, dayOffCredit: true } } },
+                include: { user: { select: { firstName: true, lastName: true, firstNameAr: true, lastNameAr: true, teamLeaderId: true, companyId: true, dayOffCredit: true, dayOffCreditSnapshots: { select: { year: true, remainingCredit: true } } } } },
             }),
             prisma.dayOffRequest.count({ where }),
         ]).then(([rows, total]) => ({ rows: rows.map(r => dayOffRow(v, r)), total }))

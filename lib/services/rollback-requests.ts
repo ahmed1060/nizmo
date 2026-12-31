@@ -1,6 +1,6 @@
 import type { Prisma } from "@prisma/client"
 import { changesOf } from "@/lib/audit-changes"
-import { creditMoves } from "@/lib/day-off-credit"
+import { creditCovers } from "@/lib/day-off-credit"
 import { countedDates } from "@/lib/day-off-months"
 import { nameInArabic, personName } from "@/lib/names"
 import type { RollbackClosed } from "@/lib/rollback"
@@ -102,8 +102,8 @@ export const LEAVES: RollbackKind<Leave> = {
         ])
         /** Whether each year the days would come out of again has them left, its own or this year's (Codex on PR 672). */
         const covers = (row: Leave, from: number, to: number) => {
-            const years = new Map(closedYears.filter(s => s.userId === row.userId).map(s => [s.year, Number(s.remainingCredit)]))
-            return creditMoves(row, from, to, new Set(years.keys())).every(m => m.days <= 0 || m.days <= (m.year === null ? Number(row.user.dayOffCredit) : years.get(m.year)!))
+            const closed = new Map(closedYears.filter(s => s.userId === row.userId).map(s => [s.year, Number(s.remainingCredit)]))
+            return creditCovers(row, from, to, { balance: Number(row.user.dayOffCredit), closed })
         }
         const byId = new Map(rows.map(r => [r.id, r]))
         return entry => {
