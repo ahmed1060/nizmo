@@ -5565,7 +5565,7 @@ export const en = {
         tax_export_know_sends: "The button reads the table on the screen and saves a file on the computer. It sends nothing to Nizmo or anywhere else, and keeps nothing in the browser once the portal's page is closed.",
         // People who can sign in, on a client's page (CLIENT_PORTAL_PLAN.md §5.2, step 6c-1, PR 326).
         client_people_title: "People who can sign in",
-        client_people_line: "People from this client. They see its tax position, the documents shared with it and its approved statements, and nothing else.",
+        client_people_line: "People from this client. They see its tax position, its approved account statements, the documents shared with it, and the Tax Authority's letters, alerts and notifications shown to it. They also see the name of its responsible accountant, and their WhatsApp number if their profile has one.",
         client_people_add: "Add person",
         client_people_loading: "Loading the people who can sign in…",
         client_people_failed: "The people who can sign in didn't load.",
@@ -5601,7 +5601,7 @@ export const en = {
         client_person_email_in_use: "Someone in Nizmo already uses this email.",
         client_person_language: "Language",
         client_person_language_hint: "The invitation is sent in it, and the page that sets the password opens in it.",
-        client_person_note: "An invitation is emailed with a link to set a password, which works for 72\u00a0hours. The account shows this client's tax position only.",
+        client_person_note: "An invitation is emailed with a link to set a password, which works for 72\u00a0hours. The account shows this client's tax position, its approved account statements, the documents shared with it, and the Tax Authority's letters, alerts and notifications shown to it. It also shows the name of its responsible accountant, and their WhatsApp number if their profile has one.",
         client_person_send: "Send invitation",
         client_person_sent: "Invitation sent to {email}.",
         client_person_not_sent: "The invitation couldn't be sent, so no one was added. Try again.",

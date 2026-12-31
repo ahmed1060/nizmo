@@ -2510,8 +2510,8 @@ These are built once, in the building-blocks PR, and every page uses them
   may manage them, where the company's package has the client portal
   (`CLIENT_PORTAL_PLAN.md` §5.2). It comes right after Tax position, as
   they're who it's for.
-  - A line under its title says who they are: from the client, and they
-    see its tax position only.
+  - A line under its title says who they are: from the client, and all
+    they see, as Add person's note says it.
   - Add person is a secondary button on the end of its heading. An
     archived client hasn't it: its people can't sign in (§5.3), and are
     still listed, to be removed.
@@ -2532,8 +2532,11 @@ These are built once, in the building-blocks PR, and every page uses them
       knows its client. A line under them: the invitation is
       sent in it, and the page that sets the password opens in it.
     - A line above the buttons: an invitation is emailed with a link to
-      set a password, which works for 72 hours, and the account shows
-      this client's tax position only.
+      set a password, which works for 72 hours, and all the account
+      shows, as the privacy policy says it: this client's tax position,
+      approved statements, shared documents, what the Tax Authority sent
+      that's shown to it, and its responsible accountant's name and
+      WhatsApp number.
     - Send invitation is its main button, with Cancel. A mistake that's
       one field's is under that field, an email someone has already
       under Email; anything else is said above the buttons.
