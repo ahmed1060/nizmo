@@ -151,6 +151,21 @@ describe("Custody, in the page's language", () => {
     })
 })
 
+describe("Give custody to someone the company owes", () => {
+    it("says what's owed under the amount, with no minus (§7.51)", async () => {
+        state.locale = "en"
+        state.swr["/api/cash-advances/u1/purposes"] = { data: { on: false, holds: true, tasks: [], clients: [], funding: { accounts: [], personal: 3000 } } }
+        state.swr["/api/cash-advances/u1?limit=1"] = { data: { balance: -1200, owed: null, running: -1200, held: [] } }
+        const { default: CashAdvanceDialog } = await import("@/components/cash-advances/CashAdvanceDialog")
+        const html = render(h(CashAdvanceDialog, { person: { id: "u1", name: "Mona Adel", balance: -1200 }, kind: "GIVEN", today: "2026-12-31", onClose: () => {}, onSaved: () => {} }))
+        expect(html).toContain("advances_company_owes")
+        expect(html).toContain("1,200.00")
+        expect(html).not.toContain("-1,200.00")
+        expect(html.indexOf('name="amount"')).toBeGreaterThan(-1)
+        expect(html.indexOf('name="amount"')).toBeLessThan(html.indexOf("advances_company_owes"))
+    })
+})
+
 describe("the clients money may be given for", () => {
     it("are each in the page's language, an Arabic page's in Arabic order", async () => {
         const { clientChoices } = await import("@/lib/cash-advances")

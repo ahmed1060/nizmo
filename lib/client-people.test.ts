@@ -124,12 +124,41 @@ describe("the section on a client's page", () => {
 })
 
 describe("the privacy policy", () => {
-    const privacy = () => readFileSync("app/(legal)/privacy/page.tsx", "utf8")
+    // As it reads, whatever line its words are on.
+    const privacy = () => readFileSync("app/(legal)/privacy/page.tsx", "utf8").replace(/\s+/g, " ").replaceAll("&rsquo;", "'")
+    const theirPart = () => {
+        const page = privacy()
+        const from = page.indexOf("<dt>A client's people</dt>")
+        return page.slice(from, page.indexOf("</dd>", from))
+    }
 
-    it("says what's kept of a client's people the office invites, and that they're emailed", () => {
-        const source = privacy()
-        expect(source).toContain("<dt>A client&rsquo;s people</dt>")
-        expect(source).toMatch(/name and email address[\s\S]*invitation[\s\S]*tax position/)
-        expect(source).toContain("invitations to a client&rsquo;s people")
+    it("says what's kept of a client's people the office invites, and that they're invited by email", () => {
+        const part = theirPart()
+        expect(part).toContain("name and email address, the language their emails are sent in, and when they last signed in.")
+        expect(part).toContain("emailed an invitation with a link to set it.")
+    })
+
+    it("says all they see in the portal, not the tax position alone", () => {
+        const part = theirPart()
+        for (const seen of ["tax position", "account statements the company has approved", "documents the company shares with them", "Tax Authority's letters, alerts and notifications that the company shows them", "client's responsible accountant", "WhatsApp number"]) {
+            expect(part, seen).toContain(seen)
+        }
+        expect(part).not.toContain("only.")
+    })
+
+    it("says which emails they get, that they can turn them off, and that security emails still come", () => {
+        const part = theirPart()
+        expect(part).toContain("emailed when that client's tax position is updated, when an account statement is approved, and when a document shared with them is about to expire.")
+        expect(part).toContain("each person can turn them off in the portal.")
+        expect(part).toMatch(/Emails about the security of their account, [^.]* are sent either way\./)
+        expect(privacy()).toContain("and invitations and updates to a client's people.")
+    })
+
+    it("tells the company's own people what of theirs a client's people see", () => {
+        const page = privacy()
+        expect(page).toContain("First and last name, email address, mobile phone number,")
+        expect(page).toContain("your own employer, with one exception: the people of your employer's clients who are invited to sign in.")
+        expect(page).toContain("they see your name, and your WhatsApp number if your profile has one.")
+        expect(page).toContain("gives your name and email address.")
     })
 })
