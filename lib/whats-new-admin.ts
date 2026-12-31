@@ -14,7 +14,7 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
-        on: "2026-12-28",
+        on: "2026-12-31",
         prs: [650],
         en: "The web app manifest is now by session (app/manifest.webmanifest): a company's name and icon for its people and clients, Nizmo's for the Super Admin, and none before sign-in, so a browser doesn't offer to install there. The icons are drawn as square PNGs from the logo, or the first letter on the brand colour, at a signed address that opens with no session (app/api/app-icon), as a phone may ask for one without it. sharp, which Next.js already brought, is now named in package.json. Its id is unchanged, so installed copies keep their notifications. No migration, no new permission.",
         ar: "أصبح ملف تعريف تطبيق الويب حسب الجلسة (app/manifest.webmanifest): اسم الشركة وأيقونتها لموظفيها وعملائها، وNizmo للسوبر أدمن، ولا شيء قبل تسجيل الدخول، فلا يعرض المتصفح التثبيت هناك. وتُرسم الأيقونات مربعة بصيغة PNG من الشعار، أو من أول حرف على لون الشركة، على عنوان موقّع يُفتح بلا جلسة (app/api/app-icon)، لأن الهاتف قد يطلبها بدونها. وأصبحت مكتبة sharp، التي يأتي بها Next.js أصلًا، مذكورة في package.json. ولم يتغير المعرّف id، فتحتفظ النسخ المثبّتة بتنبيهاتها. بلا ترحيل ولا صلاحية جديدة.",
