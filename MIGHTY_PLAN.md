@@ -2361,7 +2361,7 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | R8 | Not started | No | 46 stored files are exact copies of others, about 45 MB | found while measuring the stored files, 27 December 2026. a finding; nothing is decided |
 | R9 | Not started | No | On the Super Admin's Home, two numbers open the whole list of companies | expiring subscriptions and banned companies link to /dashboard/companies with no filter (app/(dashboard)/dashboard/page.tsx). a finding; nothing is decided |
 | R10 | Done | No | Custody given by mistake to someone who stays below zero can be taken back | #654; owedAsGiven and canTakeBack in lib/cash-advances.ts. found on 31 December 2026 while reviewing #649; the rule is in LATER_CHANGES_PLAN.md §7.51 and §7.66 |
-| R11 | Done | No | Give custody shows what it comes to under the amount, and says what the company owes with no minus | #PRNO; givenBalances in lib/cash-advances.ts, CashAdvanceDialog.tsx. the owner approved the drawing on 31 December 2026; not tried on a real account |
+| R11 | Done | No | Give custody shows what it comes to under the amount, and says what the company owes with no minus | #662; givenBalances in lib/cash-advances.ts, CashAdvanceDialog.tsx. the owner approved the drawing on 31 December 2026; not tried on a real account |
 | PR #29 | Done | No | Mobile app workflow (APK + iPhone .ipa, by hand); sign-in lockout fixes | #29 merged 2026-10-03. from the PR's title; not compared again with today's code |
 | PR #30 | Done | No | Face check prototype: easier liveness, step retries, and feedback when a step counts | #30 merged 2026-10-04. from the PR's title; not compared again with today's code |
 | PR #32 | Done | No | Check-in reminder: say what actually calls it | #32 merged 2026-10-04. from the PR's title; not compared again with today's code |
@@ -7247,7 +7247,7 @@ role may hold custody are given it.
   what's left at its source. A running balance below zero is said as what the
   company owes them, before and after, with no minus. For a task or a client
   it's named as what's held for that task or client, not as their balance
-  (#PRNO).
+  (#662).
 - **Hold custody** (a permission of its own, for one's own): only someone
   whose role has it can be given custody, and only a giver whose role has it
   can give from their own custody. Without it, a person never holds custody.
@@ -10778,7 +10778,7 @@ No migration.
   it. Now what paid the company's debt to them comes back, and is owed again.
   A correction or a return still never takes a balance below zero. No
   migration.
-- **2026-12-31:** Give custody's form (§7.51, #PRNO): what it comes to moved
+- **2026-12-31:** Give custody's form (§7.51, #662): what it comes to moved
   from above the amount to right under it, and a balance below zero is said as
   what the company owes, with no minus. Given for a task or a client, it says
   the balance is what's held for that alone. How it's worked out is as it

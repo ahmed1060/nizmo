@@ -15,7 +15,7 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-31",
-        prs: [PRNO],
+        prs: [662],
         en: "Give custody's form (CashAdvanceDialog) shows the recipient's balance before and after under the amount, then what's left at the source. A running balance below zero reads as what the company owes, with no minus (givenBalances in lib/cash-advances.ts). Custody for a task or a client reads as held for that alone. Nothing is worked out differently. No migration, no new permission.",
         ar: "تعرض نافذة صرف العهدة (CashAdvanceDialog) رصيد المستلم قبل التحويل وبعده أسفل المبلغ، ثم المتبقي في المصدر. ويظهر الرصيد العام الأقل من الصفر على أنه المستحق على الشركة، دون علامة سالب (givenBalances في lib/cash-advances.ts). وتظهر العهدة لمهمة أو لعميل على أنها المخصّص لها أو له وحده. ولم تتغير طريقة الحساب. بلا ترحيل ولا صلاحية جديدة.",
     },
