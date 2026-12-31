@@ -1,6 +1,6 @@
 import type { Prisma } from "@prisma/client"
 import type { prisma } from "@/lib/prisma"
-import { creditByYear } from "@/lib/day-off-credit"
+import { creditByYear, creditMoves } from "@/lib/day-off-credit"
 
 /**
  * What approved leave takes from someone's credit, each day from the year it
@@ -14,8 +14,6 @@ import { creditByYear } from "@/lib/day-off-credit"
 
 type Tx = Prisma.TransactionClient
 type Leave = { userId: string; date: Date; endDate: Date | null }
-
-const round = (n: number) => Math.round(n * 100) / 100
 
 async function closedYears(db: Tx | typeof prisma, userId: string): Promise<Set<number>> {
     return new Set((await db.dayOffCreditSnapshot.findMany({ where: { userId }, select: { year: true } })).map(s => s.year))
@@ -32,18 +30,7 @@ export const holdCredit = (tx: Tx, userId: string) => tx.$queryRaw`SELECT id FRO
 export async function moveCredit(tx: Tx, leave: Leave, from: number, to: number): Promise<boolean> {
     const { userId } = leave
     await holdCredit(tx, userId)
-    const closed = await closedYears(tx, userId)
-    // By closed year, or null for the balance.
-    const more = new Map<number | null, number>()
-    for (const [days, sign] of [[to, 1], [from, -1]]) {
-        for (const share of creditByYear(leave, days)) {
-            const year = closed.has(share.year) ? share.year : null
-            more.set(year, (more.get(year) ?? 0) + sign * share.days)
-        }
-    }
-    for (const [year, change] of more) {
-        const taken = round(change)
-        if (taken === 0) continue
+    for (const { year, days: taken } of creditMoves(leave, from, to, await closedYears(tx, userId))) {
         const { count } = year === null
             ? await tx.user.updateMany({ where: { id: userId, ...(taken > 0 && { dayOffCredit: { gte: taken } }) }, data: { dayOffCredit: { decrement: taken } } })
             : await tx.dayOffCreditSnapshot.updateMany({ where: { userId, year, ...(taken > 0 && { remainingCredit: { gte: taken } }) }, data: { remainingCredit: { decrement: taken } } })
@@ -52,10 +39,15 @@ export async function moveCredit(tx: Tx, leave: Leave, from: number, to: number)
     return true
 }
 
-/** The days approved leave has taken from the balance: all but those in a closed year. */
-export async function takenFromBalance(db: Tx | typeof prisma, userId: string): Promise<number> {
-    const [closed, leave] = await Promise.all([closedYears(db, userId), approvedCreditLeave(db, userId)])
-    return daysIn(leave, year => !closed.has(year))
+/**
+ * The days approved leave has taken from the balance: all but those in a
+ * closed year. Holds the person until the balance worked out from it is
+ * written, or the reset could renew it in between (Codex on PR 672).
+ */
+export async function takenFromBalance(tx: Tx, userId: string): Promise<number> {
+    await holdCredit(tx, userId)
+    const closed = await closedYears(tx, userId)
+    return daysIn(await approvedCreditLeave(tx, userId), year => !closed.has(year))
 }
 
 /** The days approved leave has taken in this year and any after it. */
@@ -67,4 +59,4 @@ const approvedCreditLeave = (db: Tx | typeof prisma, userId: string) =>
     db.dayOffRequest.findMany({ where: { userId, status: "APPROVED", deductionType: "CREDIT" }, select: { date: true, endDate: true, daysDeducted: true } })
 
 const daysIn = (leave: { date: Date; endDate: Date | null; daysDeducted: number | null }[], counts: (year: number) => boolean) =>
-    round(leave.flatMap(l => creditByYear(l, l.daysDeducted ?? 0)).filter(s => counts(s.year)).reduce((sum, s) => sum + s.days, 0))
+    Math.round(leave.flatMap(l => creditByYear(l, l.daysDeducted ?? 0)).filter(s => counts(s.year)).reduce((sum, s) => sum + s.days, 0) * 100) / 100

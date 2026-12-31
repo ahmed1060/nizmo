@@ -189,6 +189,15 @@ describe("leave from before the balance was renewed", () => {
         expect(await rollBack("l1")).toBeNull()
         expect(state.written.slice(1)).toEqual([{ on: "dayOffCreditSnapshot", where: { userId: "e1", year: 2026 }, data: { remainingCredit: { decrement: -1 } } }])
     })
+
+    it("reconsidered after it goes by what that year has left, not this one's balance", async () => {
+        const five = leave({ endDate: new Date("2026-12-26T00:00:00Z"), daysDeducted: 2, user: person("e1", { dayOffCredit: 0 }) })
+        state.rows = { dayOffRequest: [five], user: [person()], dayOffCreditSnapshot: [{ userId: "e1", year: 2026, remainingCredit: 3 }] }
+        state.logs = [log("l2", "REEVALUATE_DAY_OFF_REQUEST", "r1", { oldDays: 5, newDays: 2 }, { createdAt: later }), renewed(at)]
+        expect(await standing("l2")).toEqual({ state: "open" })
+        state.rows.dayOffCreditSnapshot[0].remainingCredit = 2
+        await closedAs("l2", "NO_CREDIT")
+    })
 })
 
 describe("a salary advance", () => {

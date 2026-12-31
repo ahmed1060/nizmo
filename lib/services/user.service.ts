@@ -561,16 +561,13 @@ export class UserService {
                 // below, in the same transaction as the rest of the update.
                 updateData.salary = salary
             }
+            let allowance: number | null = null
             if (can(session.user, "dayoff.adjust_credit", person) && sessionHasModule(session, "DAY_OFF")) {
                 if (dayOffCredit !== undefined) updateData.dayOffCredit = dayOffCredit
                 if (baseDayOffCredit !== undefined) {
                     updateData.baseDayOffCredit = baseDayOffCredit
-                    // Sent with every save of the profile, changed or not, so
-                    // it has to come to what approving their leave left: a day
-                    // in a closed year isn't this balance's, and one approved
-                    // early for next year is (LATER_CHANGES_PLAN.md §7.81).
-                    const { takenFromBalance } = await import("./day-off-credit.service")
-                    updateData.dayOffCredit = baseDayOffCredit - await takenFromBalance(prisma, id)
+                    // The balance is worked out again as it's written, below.
+                    allowance = baseDayOffCredit
                 }
             }
 
@@ -744,7 +741,7 @@ export class UserService {
             // An owner's role stays Admin (LATER_CHANGES_PLAN.md §7.3, step 3b2, PR 428).
             const leavesAdmin = regularUser.role === 'ADMIN' && updateData.role !== undefined && updateData.role !== 'ADMIN'
             let suspension: SuspensionAnswer | null = null
-            const updated = await (handOff || keepFrom || leavesAdmin || salaryPlan || lifting
+            const updated = await (handOff || keepFrom || leavesAdmin || salaryPlan || lifting || allowance !== null
                 ? prisma.$transaction(async (tx) => {
                     // First, as its months are locked in order, the salary's after them.
                     if (lifting) {
@@ -755,6 +752,14 @@ export class UserService {
                     if (leavesAdmin) await keepsOwnerAnAdmin(tx, id)
                     if (handOff) await TeamHandOff.apply(tx, id, handOff, { id: session.user.id, role: userRole })
                     const kept = keepFrom ? await keepAsWritten(tx, 'User', id, keepFrom) : null
+                    // Sent with every save of the profile, changed or not, so
+                    // it has to come to what approving their leave left: a day
+                    // in a closed year isn't this balance's, and one approved
+                    // early for next year is (LATER_CHANGES_PLAN.md §7.81).
+                    if (allowance !== null) {
+                        const { takenFromBalance } = await import("./day-off-credit.service")
+                        updateData.dayOffCredit = allowance - await takenFromBalance(tx, id)
+                    }
                     // With the salary: their page shows the salary set last, next
                     // month's too (DESIGN.md, A salary change's payroll); each
                     // month's payslip pays the salary for it, from the history.

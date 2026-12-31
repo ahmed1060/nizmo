@@ -26,3 +26,19 @@ export function creditByYear(leave: { date: Date | string; endDate?: Date | stri
     if (dates.every(d => yearOf(d) === yearOf(dates[0]))) return days > 0 ? [{ year: Number(yearOf(dates[0])), days }] : []
     return splitByMonth(days, dates, yearOf).map(({ month, days }) => ({ year: Number(month), days }))
 }
+
+/**
+ * What changing a leave's days does to each balance: more days taken, or
+ * fewer, from each closed year's own, or from this year's (null), which holds
+ * every day not in a closed year. A balance it leaves as it was isn't there.
+ */
+export function creditMoves(leave: Parameters<typeof creditByYear>[0], from: number, to: number, closed: ReadonlySet<number>): { year: number | null; days: number }[] {
+    const more = new Map<number | null, number>()
+    for (const [days, sign] of [[to, 1], [from, -1]]) {
+        for (const share of creditByYear(leave, days)) {
+            const year = closed.has(share.year) ? share.year : null
+            more.set(year, (more.get(year) ?? 0) + sign * share.days)
+        }
+    }
+    return [...more].map(([year, days]) => ({ year, days: Math.round(days * 100) / 100 })).filter(m => m.days !== 0)
+}

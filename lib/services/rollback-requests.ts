@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client"
 import { changesOf } from "@/lib/audit-changes"
+import { creditMoves } from "@/lib/day-off-credit"
 import { countedDates } from "@/lib/day-off-months"
 import { nameInArabic, personName } from "@/lib/names"
 import type { RollbackClosed } from "@/lib/rollback"
@@ -95,7 +96,15 @@ export const LEAVES: RollbackKind<Leave> = {
             standingLatest(db, ids, ["APPROVE_DAY_OFF_REQUEST", "REJECT_DAY_OFF_REQUEST", "REEVALUATE_DAY_OFF_REQUEST"]),
         ])
         const approved = rows.filter(r => r.status === "APPROVED")
-        const [counted, taken, old] = await Promise.all([countedLeave(db, approved), overlapped(db, rows.filter(r => r.status === "REJECTED")), beforeRenewal(db, entries, approved)])
+        const [counted, taken, old, closedYears] = await Promise.all([
+            countedLeave(db, approved), overlapped(db, rows.filter(r => r.status === "REJECTED")), beforeRenewal(db, entries, approved),
+            db.dayOffCreditSnapshot.findMany({ where: { userId: { in: [...new Set(approved.map(r => r.userId))] } }, select: { userId: true, year: true, remainingCredit: true } }),
+        ])
+        /** Whether each year the days would come out of again has them left, its own or this year's (Codex on PR 672). */
+        const covers = (row: Leave, from: number, to: number) => {
+            const years = new Map(closedYears.filter(s => s.userId === row.userId).map(s => [s.year, Number(s.remainingCredit)]))
+            return creditMoves(row, from, to, new Set(years.keys())).every(m => m.days <= 0 || m.days <= (m.year === null ? Number(row.user.dayOffCredit) : years.get(m.year)!))
+        }
         const byId = new Map(rows.map(r => [r.id, r]))
         return entry => {
             const row = byId.get(entry.entityId), action = entry.action as LeaveAction
@@ -105,7 +114,7 @@ export const LEAVES: RollbackKind<Leave> = {
                 : ["ARCHIVED", "DELETED"].includes(row.user.status) ? "LEFT"
                     : taken.has(row.id) ? "OVERLAPS" : counted.has(row.id) ? "MONTH_PAID"
                         : old.has(entry.id) && days !== (changed?.from ?? 0) ? "CREDIT_RENEWED"
-                            : changed && row.deductionType !== "SALARY" && Number(row.user.dayOffCredit) < changed.from - changed.to ? "NO_CREDIT" : null
+                            : changed && row.deductionType !== "SALARY" && !covers(row, changed.to, changed.from) ? "NO_CREDIT" : null
             return {
                 row, why,
                 item: {
