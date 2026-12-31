@@ -11,7 +11,7 @@ import { en } from "./translations/en"
  * item by its name, with no ID, no rollback and no company but theirs.
  */
 
-type Loaded = { data?: unknown; error?: unknown }
+type Loaded = { data?: unknown; error?: unknown; scope?: string }
 const state = {
     locale: "ar" as "en" | "ar",
     viewer: { id: "u1", role: "ADMIN", companyId: "c1" } as Record<string, unknown>,
@@ -34,7 +34,7 @@ vi.mock("swr", () => ({
         const url = Array.isArray(key) ? key[0] : key
         state.keys.push(url)
         const loaded: Loaded = url ? state.swr[url] ?? {} : {}
-        const data = loaded.data === undefined ? undefined : Array.isArray(key) ? { scope: key[1], url, body: loaded.data } : loaded.data
+        const data = loaded.data === undefined ? undefined : Array.isArray(key) ? { scope: loaded.scope ?? key[1], url, body: loaded.data } : loaded.data
         return { error: undefined, isValidating: false, mutate: async () => {}, ...loaded, data }
     },
 }))
@@ -113,6 +113,11 @@ describe("a company's audit log", () => {
     it("says when it's loading, when it failed and when there's nothing yet, in either language", async () => {
         expect(await render({}, { locale: "en" })).toContain('role="status"')
         expect(await render({ [LIST]: { error: Object.assign(new Error("x"), { info: { error: "Down" } }) } }, { locale: "en" })).toContain("Down")
+        // Asked again in another language and not loaded: the names kept are in the last one (Codex on PR 669).
+        const kept = await render({ [LIST]: { ...listed([entry()]), scope: "ar//////", error: Object.assign(new Error("x"), { info: { error: "Down" } }) } }, { locale: "en" })
+        expect(kept).toContain(en.audit_load_failed)
+        expect(kept).toContain(en.try_again)
+        expect(kept).not.toContain("إقرار القيمة المضافة")
         expect(await render({ [LIST]: listed([]) }, { locale: "en" })).toContain(`<p class="ui-empty-title">${en.audit_none}</p>`)
     })
 })

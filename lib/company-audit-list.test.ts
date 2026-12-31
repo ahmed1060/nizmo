@@ -185,6 +185,18 @@ describe("what the company's settings and its other items keep to themselves", (
         expect((await ask()).list.data[0].hidden).toBe(true)
     })
 
+    it("doesn't call a deleted record by the task it was renewed in, listed beside that task", async () => {
+        // Codex on PR 669.
+        db.auditLog.findMany.mockResolvedValue([row({}), row({ id: "a2", action: "RENEW_NOTE", entityType: "NOTE", entityId: id(8), details: { files: 1, taskId: id(3) } })])
+        const { list } = await ask("", { session: holding("clients.view_all", "records.view") })
+        expect(list.data.map(e => e.item.name)).toEqual([null, null])
+        expect(JSON.stringify(list)).not.toContain("VAT")
+        expect((await ask("?search=vat", { session: holding("clients.view_all", "records.view") })).list.total).toBe(0)
+        // More time is called by its work.
+        db.auditLog.findMany.mockResolvedValue([row({ action: "REQUEST_MORE_TIME", entityType: "DEADLINE_REQUEST", entityId: id(9), details: { taskId: id(3), days: 2 } })])
+        expect((await ask("", { session: holding("tasks.extend", "tasks.view") })).list.data[0].item.name).toBe("VAT return")
+    })
+
     it("names a renewal's task only to whoever may open tasks", async () => {
         db.auditLog.findMany.mockResolvedValue([row({ action: "RENEW_NOTE", entityType: "NOTE", entityId: id(8), details: { files: 1, taskId: id(3) } })])
         const { list } = await ask("", { session: holding("clients.view_all", "records.view") })

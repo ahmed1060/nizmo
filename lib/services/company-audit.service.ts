@@ -78,6 +78,16 @@ function filtered(companyId: string, filters: CompanyAuditFilters): Prisma.Audit
     }
 }
 
+/**
+ * What an item with no name of its own is called by: a client's cost by the
+ * client, and more time by the work it was asked on. No other is ever called
+ * by something else it mentions, which its reader may not be able to open.
+ */
+function calledBy(entityType: string, details: Record<string, unknown>): unknown {
+    if (["CLIENT_EXPENSE", "CLIENT_FEE", "CLIENT_STATEMENT"].includes(entityType)) return details.clientId
+    return entityType === "DEADLINE_REQUEST" ? details.obligationId || details.taskId : null
+}
+
 /** What each entry's item is called, in both languages; none for one with no name of its own. */
 async function itemsOf(companyId: string, entries: StoredEntry[]): Promise<{ names: Names; people: Map<string, string>; live: Set<string>; clientOf: Map<string, string>; taskCosts: Set<string> }> {
     const ids = (...types: string[]) => [...new Set(entries.filter(e => types.includes(e.entityType)).map(e => e.entityId))]
@@ -130,7 +140,7 @@ async function itemsOf(companyId: string, entries: StoredEntry[]): Promise<{ nam
         const name = month ? { en: monthTitle(month, "en"), ar: monthTitle(month, "ar") }
             : e.action.startsWith("DELETE_") && own && !byId.has(e.entityId) ? same(own)
                 : isPersonItem(e.entityType) ? byId.get(people.get(e.id) ?? "")
-                    : byId.get(e.entityId) ?? byId.get(String(details.clientId && ["CLIENT_EXPENSE", "CLIENT_FEE", "CLIENT_STATEMENT"].includes(e.entityType) ? details.clientId : details.taskId ?? details.obligationId ?? ""))
+                    : byId.get(e.entityId) ?? byId.get(String(calledBy(e.entityType, details) ?? ""))
         if (name) names.set(e.id, name)
         else if (own) names.set(e.id, same(own))
     }

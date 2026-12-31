@@ -457,7 +457,8 @@ export function personOf(entry: StoredEntry, rows: ReadonlyMap<string, string>):
 
 /** The name an entry kept of its own item, for one that's gone or has no row to read. A person's is only ever a person's. */
 export function keptName(entry: Pick<StoredEntry, "entityType" | "details" | "before" | "after">): string | null {
-    const keys = isPersonItem(entry.entityType) ? ["userName", "name"] : ["title", "name", "taskTitle", "fileName"]
+    const keys = isPersonItem(entry.entityType) ? ["userName", "name"]
+        : ["title", "name", ...(["TASK", "DEADLINE_REQUEST"].includes(entry.entityType) ? ["taskTitle"] : []), "fileName"]
     const details = isObject(entry.details) ? entry.details : {}
     const places = [entry.before, details, entry.after, details.before, details.after]
     for (const place of places) {

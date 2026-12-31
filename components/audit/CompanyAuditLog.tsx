@@ -44,7 +44,8 @@ export default function CompanyAuditLog() {
     // come in the page's language, so another language asks again.
     const scope = [locale, ...FILTERS.map(k => filters[k])].join('/')
     const { data, error, isValidating, mutate } = useSWR(scopedKey(listUrl, scope), scopedFetcher, { keepPreviousData: true })
-    const failed = loadFailed(data, error, listUrl)
+    // Another language asks at the same address, so what's kept from the last one doesn't count either.
+    const failed = loadFailed(data, error, listUrl) || (!!error && !forScope(data, scope))
     const listed: CompanyAuditList | null = failed ? null : forScope(data, scope)?.data ?? null
     // What the filters offer is the same whatever is picked, so they keep it while a list loads.
     const offered: CompanyAuditList['offered'] = data?.body?.data?.offered ?? { people: [], doneBy: [], items: [], actions: [] }
