@@ -5,8 +5,10 @@ import { and, assignedToTeamWhere, teamMemberWhere } from "@/lib/team-scope"
 import { sessionHasModule } from "@/lib/features/require"
 import { dayOffListFilters } from "@/lib/services/day-off-query"
 import { addDays, toDateString } from "@/lib/attendance/calendar"
+import { paysOnlyApproved } from "@/lib/attendance/policy"
 import { localToInstant } from "@/lib/attendance/punch-import"
 import { PLATFORM_REASON } from "@/lib/services/attendance-flag.service"
+import { AttendancePolicyService } from "@/lib/services/attendance-policy.service"
 import { missionKey, missionScans, type MissionDayScans } from "@/lib/attendance/missions"
 import { nameInArabic, type PersonNames } from "@/lib/names"
 import { calendarDateStr } from "@/lib/time"
@@ -755,16 +757,24 @@ export function overtimeDecisionRow(v: Viewer, a: OvertimeDecision): FeedRow {
 
 /**
  * An approval says out of how many (ATTENDANCE_PLAN.md §13.1): the overtime
- * its day has now. Read for the page shown alone, and only for approvals.
+ * its day has now. Read for the page shown alone, and only for approvals. Not
+ * where the day's policy has since come to pay all of its overtime, or none:
+ * what wasn't approved isn't what goes unpaid there (review on #666).
  */
 export async function withWorkedOvertime(rows: FeedRow[]): Promise<FeedRow[]> {
     const approved = rows.filter(r => r.status === "APPROVED" && r.overtime).map(r => r.overtime!)
     if (approved.length === 0) return rows
-    const days = await prisma.attendanceDay.findMany({
-        where: { OR: approved.map(o => ({ companyId: o.companyId, userId: o.userId, date: new Date(`${o.date}T00:00:00Z`) })) },
-        select: { userId: true, date: true, overtimeMinutes: true },
-    })
-    const worked = new Map(days.map(d => [`${d.userId}:${toDateString(d.date)}`, d.overtimeMinutes]))
+    const companies = [...new Set(approved.map(o => o.companyId))]
+    const [days, policies] = await Promise.all([
+        prisma.attendanceDay.findMany({
+            where: { overtimeStatus: "APPROVED", OR: approved.map(o => ({ companyId: o.companyId, userId: o.userId, date: new Date(`${o.date}T00:00:00Z`) })) },
+            select: { companyId: true, userId: true, date: true, overtimeMinutes: true },
+        }),
+        Promise.all(companies.map(async id => [id, await AttendancePolicyService.versions(id)] as const)).then(all => new Map(all)),
+    ])
+    const worked = new Map(days
+        .filter(d => paysOnlyApproved(policies.get(d.companyId) ?? [], toDateString(d.date)))
+        .map(d => [`${d.userId}:${toDateString(d.date)}`, d.overtimeMinutes]))
     return rows.map(r => r.status === "APPROVED" && r.overtime
         ? { ...r, overtime: { ...r.overtime, minutes: worked.get(`${r.overtime.userId}:${r.overtime.date}`) ?? null } } : r)
 }

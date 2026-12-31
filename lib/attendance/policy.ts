@@ -344,6 +344,10 @@ export function policyOn(versions: readonly PolicyVersion[], date: string): Poli
     return best
 }
 
+/** Whether a date's policy pays only the overtime approved: on any other, all of it is paid, whatever an older decision said. */
+export const paysOnlyApproved = (versions: readonly PolicyVersion[], date: string): boolean =>
+    policyOn(versions, date)?.body.overtime.requiresApproval ?? false
+
 /**
  * The versions a change saved from a date replaces: the one on that date and
  * every later one, as the change saved last wins from its date on

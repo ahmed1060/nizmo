@@ -148,12 +148,16 @@ describe("what Requests is given", () => {
     it("says out of how many on an approval, and leaves a rejection as it was", async () => {
         const { withWorkedOvertime } = await import("@/lib/requests/feed")
         const row = (id: string, status: string, date: string) => ({ id, status, kind: "overtime", overtime: { companyId: "c1", userId: "e1", date, minutes: null, firstIn: null, lastOut: null, approvedMinutes: status === "APPROVED" ? 60 : null, note: null } }) as unknown as FeedRow
-        state.days = [{ userId: "e1", date: new Date("2026-10-18T00:00:00Z"), overtimeMinutes: 120 }]
+        state.days = [{ companyId: "c1", userId: "e1", date: new Date("2026-10-18T00:00:00Z"), overtimeMinutes: 120 }]
         const rows = await withWorkedOvertime([row("a", "APPROVED", "2026-10-18"), row("b", "REJECTED", "2026-10-17"), row("c", "APPROVED", "2026-10-16")])
         expect(rows.map(r => r.overtime!.minutes)).toEqual([120, null, null])
+        expect(state.asked[0].where.overtimeStatus).toBe("APPROVED")
         expect(state.asked[0].where.OR).toEqual(["2026-10-18", "2026-10-16"].map(d => ({ companyId: "c1", userId: "e1", date: new Date(`${d}T00:00:00Z`) })))
         state.asked = []
         await withWorkedOvertime([row("b", "REJECTED", "2026-10-17")])
         expect(state.asked).toEqual([])
+        // The policy now pays all of the day's overtime: the rest of it isn't unpaid (review on #666).
+        state.requiresApproval = false
+        expect((await withWorkedOvertime([row("a", "APPROVED", "2026-10-18")])).map(r => r.overtime!.minutes)).toEqual([null])
     })
 })

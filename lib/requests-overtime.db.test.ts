@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterAll, vi } from "vitest"
 import { readFileSync, readdirSync } from "node:fs"
 import { Client } from "pg"
 import { withGrants } from "@/lib/permissions/test-actors"
+import { STANDARD_OFFICE } from "@/lib/attendance/policy"
 
 /**
  * Overtime on the one Requests page (UI_PLAN.md §2.3, part 4a), against a
@@ -61,6 +62,8 @@ describe.skipIf(!ADMIN_URL)("overtime on the Requests page, in Postgres", () => 
             if (m === "20260920000000_team_leader") await db.query(PEOPLE)
         }
         await db.query(DAYS)
+        // Only the overtime approved is paid, so an approval says out of how many.
+        await db.query(`INSERT INTO "AttendancePolicy"(id, "companyId", "effectiveFrom", body, "createdById") VALUES ('p1', 'c1', '2026-01-01', $1, 'a1')`, [JSON.stringify(STANDARD_OFFICE)])
         process.env.POSTGRES_PRISMA_URL = url.toString()
     }, 180_000)
 

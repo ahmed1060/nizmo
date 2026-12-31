@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma"
 import { Prisma } from "@prisma/client"
 import { calendarDateStr } from "@/lib/time"
 import { addDays, expectedDay, observedHolidays, scheduleIdOn, toDateString, versionOn, companyWeekOn, type ExpectedDay, type Schedule } from "@/lib/attendance/calendar"
-import { policyOn, type PolicyBody } from "@/lib/attendance/policy"
+import { paysOnlyApproved, policyOn, type PolicyBody } from "@/lib/attendance/policy"
 import { assignPunches, debounce, measureDay, priceMonth, paidMinutesOf, type DayMission, type DayStatus, type EnginePunch, type IncompleteSettled, type PricingInput } from "@/lib/attendance/engine"
 import { localToInstant } from "@/lib/attendance/punch-import"
 import { employmentSpans, suspensionSpans } from "@/lib/employment"
@@ -831,6 +831,6 @@ async function approvedMinutesOf(companyId: string, days: { userId: string; date
         AttendancePolicyService.versions(companyId),
     ])
     return new Map(decisions
-        .filter(d => policyOn(versions, toDateString(d.date))?.body.overtime.requiresApproval)
+        .filter(d => paysOnlyApproved(versions, toDateString(d.date)))
         .map(d => [`${d.userId}:${toDateString(d.date)}`, d.approvedMinutes]))
 }
