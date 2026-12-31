@@ -447,6 +447,7 @@ export const KNOWN_REFUSALS: Record<string, { status: 400 | 403 | 404 | 409; mes
     OVERTIME_OFF: { status: 400, message: "The attendance policy doesn't count overtime on that day." },
     OVERTIME_NEEDS_NO_APPROVAL: { status: 400, message: "The attendance policy pays overtime on that day without approval." },
     OVERTIME_MINUTES_REQUIRED: { status: 400, message: "Say how many minutes of overtime are approved." },
+    OVERTIME_MORE_THAN_WORKED: { status: 400, message: "No more than that day's overtime can be approved." },
     DECISION_NOT_FOUND: { status: 404, message: "Decision not found." },
     ATTENDANCE_PAYROLL_MONTH_PAID: { status: 409, message: "That month's payroll is already approved. Choose a month after the last approved payroll." },
     DISCREPANCY_NOT_FOUND: { status: 404, message: "Not found." },

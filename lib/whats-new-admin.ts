@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-31",
+        prs: [666],
+        en: "Overtime approved in part (components/OvertimePartDialog.tsx), where a company pays only approved overtime. The route already took minutes; now, once a day is over, more than its overtime is refused (OVERTIME_MORE_THAN_WORKED). The days list and the Requests page say how much of it was approved, and the notice says out of how many. No migration, no new permission: attendance.approve_overtime, as before.",
+        ar: "اعتماد جزء من العمل الإضافي (components/OvertimePartDialog.tsx) في الشركة التي لا تدفع إلا المعتمد منه. كان المسار يقبل الدقائق أصلًا، وأصبح يرفض ما يزيد على العمل الإضافي في يوم انتهى (OVERTIME_MORE_THAN_WORKED). وتعرض قائمة الأيام وصفحة الطلبات القدر المعتمد منه، ويذكر الإشعار من أصل كم. بلا ترحيل ولا صلاحية جديدة: attendance.approve_overtime كما كانت.",
+    },
+    {
+        on: "2026-12-31",
         prs: [649, 654],
         en: "Custody given to someone whose balance stays below zero can be rolled back from its entry in the audit log, as well as reversed on its cash account. Only what they were left holding has to be there still: the part that paid what the company owed them as it was recorded comes back as owed. No migration, no new permission.",
         ar: "يمكن التراجع عن عهدة أُعطيت لمن بقي رصيده أقل من الصفر من إدخالها في سجل المراجعة، وكذلك عكسها في حسابها النقدي. ولا يُشترط أن يبقى معه إلا ما زاد على المستحق له: فالجزء الذي سدّد ما كان مستحقًا له على الشركة وقت التسجيل يعود مستحقًا كما كان. بلا ترحيل ولا صلاحية جديدة.",

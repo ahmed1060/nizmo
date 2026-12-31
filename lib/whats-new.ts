@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-31",
+        en: "Part of a day's overtime can now be approved, such as one hour of two, from Attendance's Exceptions and from Requests: the rest isn't paid. Whoever worked it sees how much was approved, and why where a reason was given.",
+        ar: "أصبح من الممكن اعتماد جزء من العمل الإضافي في يوم، مثل ساعة من ساعتين، من الاستثناءات في صفحة الحضور ومن صفحة الطلبات، ولا يُدفع الباقي. ويظهر للموظف القدر المعتمد، والسبب إن ذُكر.",
+    },
+    {
+        on: "2026-12-31",
         en: "Custody can be given to someone whose balance is below zero, even if it stays below zero after it. Given from a cash account by mistake, it can now be reversed too, and their balance goes back to what it was.",
         ar: "يمكن إعطاء العهدة لمن رصيده أقل من الصفر، حتى إن بقي أقل من الصفر بعدها. وإذا أُعطيت بالخطأ من حساب نقدي، أصبح من الممكن عكس التحويل أيضًا، ويعود الرصيد كما كان.",
     },

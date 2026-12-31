@@ -5,8 +5,8 @@ word, with a status for each point. New plans go in it too. It was put together
 on 31 December 2026, from `main` at `4b57c297`, and the 14 files it came from
 were then deleted.
 
-It holds 1791 points: 1374 done, and 161 pieces of work still open (§2).
-Of the ones done, 70 are verified and 1304 aren't yet.
+It holds 1791 points: 1375 done, and 160 pieces of work still open (§2).
+Of the ones done, 70 are verified and 1305 aren't yet.
 
 ## 1. How to read it
 
@@ -67,7 +67,7 @@ View raw, or in an editor.
 | `TAX_SERVER_PLAN.md` | 38 | 27 | 2 | 7 | 1 | 1 | 0 |
 | `TAX_SERVER_BUILD_PLAN.md` | 31 | 20 | 2 | 8 | 0 | 1 | 0 |
 | `FIRST_CHANGES_PLAN.md` | 12 | 10 | 0 | 0 | 1 | 1 | 0 |
-| `ATTENDANCE_PLAN.md` | 247 | 159 | 11 | 47 | 14 | 16 | 14 |
+| `ATTENDANCE_PLAN.md` | 247 | 160 | 10 | 47 | 14 | 16 | 14 |
 | `CLIENTS_PLAN.md` | 159 | 131 | 0 | 3 | 19 | 6 | 8 |
 | `CLIENT_PORTAL_PLAN.md` | 112 | 83 | 2 | 10 | 13 | 4 | 0 |
 | `CLIENT_PORTAL_ROUND_2_PLAN.md` | 70 | 60 | 3 | 3 | 1 | 3 | 0 |
@@ -77,7 +77,7 @@ View raw, or in an editor.
 | `UI_PLAN.md` | 420 | 386 | 1 | 3 | 10 | 20 | 7 |
 | `mobile/RELEASE_PLAN.md` | 52 | 4 | 5 | 41 | 0 | 2 | 0 |
 | Everything else (§5.15) | 33 | 24 | 2 | 3 | 2 | 2 | 1 |
-| **All** | 1791 | 1374 | 35 | 178 | 120 | 84 | 70 |
+| **All** | 1791 | 1375 | 34 | 178 | 120 | 84 | 70 |
 
 ## 2. What's open now
 
@@ -140,9 +140,8 @@ is listed once. The first groups are in the owner's order.
 - **Not started** · LATER_CHANGES_PLAN.md §7.35 · moved-place-recheck: Moving a task's place re-checks only locations with proof
 - **Not started** · LATER_CHANGES_PLAN.md §7.35 · company-without-app: A company without the app: browser locations wait for their reviewer. Part of the same decision; waits for the review
 
-### Decided in a plan, and found missing or partial in the code (8)
+### Decided in a plan, and found missing or partial in the code (7)
 
-- **In progress** · ATTENDANCE_PLAN.md §13.1 · partial-overtime: Approve part of a day's overtime from the screen. Minutes can be typed only when approving ahead of the day
 - **In progress** · CLIENT_PORTAL_PLAN.md §5.5: The privacy policy's line on a client's people. The invitation is there; the update email isn't, and it still says they see 'that client's tax position only', untrue since documents, statements and the Tax Authority's tab
 - **Not started** · LATER_CHANGES_PLAN.md §7.12 · payroll-page-warning: The Payroll page warns of a month over the limit on all debts. Never listed as left out: found by reading the code
 - **Not started** · ATTENDANCE_PLAN.md §13.1 · mark-leave: Mark an absent day as leave from the Exceptions screen. In the plan's table, nowhere said to be dropped
@@ -420,7 +419,7 @@ CLIENTS is `CLIENTS_PLAN.md`, THIRD is `THIRD_CHANGES_PLAN.md`.
 - Permission hours. Line 507 ("in advance only, or within N hours") against LATER_CHANGES_PLAN.md 7.4 and 7.20. **The later plan holds**: `PERMISSION_WHEN` has AROUND_THE_DAY and ANY_DAY.
 - Raw scans pruned by the nightly job (lines 104, 1937) against the code: app/api/cron/prune deletes no scans. **The code holds: not built.** Nothing in the plan says so.
 - Critical notice for "an integrity spike" (line 1829) against the code: only silent terminals and face reviews are critical (tax alerts aside). **Not built.**
-- Exceptions tabs. Lines 1793 to 1799 list Mark leave, approve partially, and Requests, Unmatched and Flagged tabs. **The code holds**: six tabs, no Mark leave, overtime approved whole or rejected. Requests and flagged check-ins moved to the Requests page (lines 1298, 1529); unmatched numbers to Employee numbers.
+- Exceptions tabs. Lines 1793 to 1799 list Mark leave, approve partially, and Requests, Unmatched and Flagged tabs. **The code holds**: six tabs, no Mark leave, overtime approved whole or rejected, and since #666 in part too. Requests and flagged check-ins moved to the Requests page (lines 1298, 1529); unmatched numbers to Employee numbers.
 - "Accept as it is" (lines 606, 611). The button now reads "Present, no deduction" (#430, LATER_CHANGES_PLAN.md 7.11).
 - Grace and rounding on a schedule (line 1067). ScheduleVersion has neither; grace is in the policy.
 - Face photo and consent fields on CheckInDevice (lines 1141 to 1148) against the code: FaceReview, FaceFrame and FaceWrappingKey tables. **The code holds.**
@@ -1242,7 +1241,7 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | §13 | Done | No | Screens and notifications | #15 to #25, #147 to #153 |
 | §13.1 | Done | No | Daily exceptions screen | #15, #151, #273 to #275, #430; ExceptionsTab.tsx. tabs today: late or early, absent, incomplete, departure, overtime, decided |
 | §13.1 · mark-leave | Not started | No | Mark an absent day as leave from the Exceptions screen | the Absent tab offers only Deduct per policy or Don't deduct with a reason. in the plan's table, nowhere said to be dropped |
-| §13.1 · partial-overtime | In progress | No | Approve part of a day's overtime from the screen | app/api/attendance/overtime takes minutes; the screens approve all or reject. minutes can be typed only when approving ahead of the day |
+| §13.1 · partial-overtime | Done | No | Approve part of a day's overtime from the screen | #666; components/OvertimePartDialog.tsx, on Exceptions and on Requests |
 | §13.1 · request-tabs | Dropped | - | Requests, Unmatched and Flagged tabs on Exceptions | KINDS in ExceptionsTab.tsx has none of them. moved to the Requests page (#134 to #136) and Employee numbers |
 | §13.1 · live | Done | No | Attendance screens refresh as check-ins arrive | #265, #266; attendanceTopics in lib/live-updates |
 | §13.2 | Done | Yes | Terminal and agent health, on System health and the company's tab | at the setup on 21 November the agent read Connected, seen every minute, the terminal Working, and Clock off by 8 min (lines 3560, 3572). seen on the company's tab; the System health card isn't mentioned |
@@ -13958,7 +13957,7 @@ at all.
 
 ### ATTENDANCE_PLAN.md §13.1 Daily exceptions
 
-> **Status: Done** · **Verified: No** · open inside it: mark-leave, partial-overtime
+> **Status: Done** · **Verified: No** · open inside it: mark-leave
 
 Only what needs a decision, with counts per tab, filtered by the viewer's
 permission scope:
@@ -13975,6 +13974,22 @@ permission scope:
 | Flagged | Check-ins that failed integrity, IP, or face checks | Accept, reject |
 
 Every action is audited.
+
+**Part of a day's overtime** (#666; mockup approved by the owner on 31 December
+2026):
+
+- **Where:** on Exceptions, a button of its own, Approve part, between Approve
+  and Reject, so approving all of a day stays one press. On the Requests page,
+  the same in the request's menu and in its details.
+- **The window** asks how many minutes, says under them what's left and that it
+  isn't paid, and takes a reason if there is one. More than the day's overtime
+  is refused, by the server too once the day is over. Approving ahead stays a
+  limit, as before.
+- **The rest** isn't paid and waits for nothing. Withdrawing the decision has
+  the whole day wait again, while the month's payroll isn't approved.
+- **Afterwards:** Requests says Partly approved, and how many out of how many,
+  with the reason. The person's own Days list says it too, and their notice says
+  out of how many, and why. No migration: the decision always kept its minutes.
 
 The Exceptions, Days and Punches tabs, and the Super Admin's integrity
 view (§13.7), draw themselves again as check-ins come in, for whoever may

@@ -521,10 +521,16 @@ export class AttendanceRequestService {
      * Decides one person's overtime on one date: after the fact, for a day
      * the engine holds as waiting, or ahead of it. Deciding again replaces the
      * decision. An approval with no minutes approves all that day's overtime.
+     *
+     * Once the day is over, its overtime is known, so a part of it can be
+     * approved and no more than it (ATTENDANCE_PLAN.md §13.1): the rest isn't
+     * paid and waits for nothing. Whose it is hears out of how many. Ahead of
+     * the day, or while it runs, any amount is a limit, as before.
      */
     static async decideOvertime(companyId: string, input: OvertimeInput, deciderId: string) {
         if (!isDateString(input.date)) fail("INVALID_DATE")
         if (input.userId === deciderId) fail("CANNOT_DECIDE_OWN")
+        const over = input.date < await AttendanceCalendarService.today(companyId)
         const out = await prisma.$transaction(async tx => {
             const person = await tx.user.findFirst({ where: { id: input.userId, companyId, status: { not: "DELETED" } }, select: { id: true } })
             if (!person) fail("USER_NOT_FOUND")
@@ -533,6 +539,8 @@ export class AttendanceRequestService {
             if (!policy?.body.overtime.enabled) fail("OVERTIME_OFF")
             if (!policy.body.overtime.requiresApproval) fail("OVERTIME_NEEDS_NO_APPROVAL")
             let minutes = 0
+            // The day's overtime, once it's over and has some.
+            let worked: number | null = null
             if (input.status === "APPROVED") {
                 const day = await tx.attendanceDay.findUnique({
                     where: { companyId_userId_date: { companyId, userId: input.userId, date: wallClock(`${input.date}T00:00:00`) } },
@@ -540,6 +548,8 @@ export class AttendanceRequestService {
                 })
                 minutes = input.minutes ?? day?.overtimeMinutes ?? 0
                 if (minutes < 1 || minutes > 1440) fail("OVERTIME_MINUTES_REQUIRED")
+                if (over && day && day.overtimeMinutes > 0) worked = day.overtimeMinutes
+                if (worked !== null && minutes > worked) fail("OVERTIME_MORE_THAN_WORKED")
             }
             const note = input.note?.trim() || null
             const saved = await tx.overtimeApproval.upsert({
@@ -550,10 +560,14 @@ export class AttendanceRequestService {
             await AuditLogService.log("DECIDE_ATTENDANCE_OVERTIME", "OVERTIME_APPROVAL", saved.id, {
                 tx, ...(await actorOf(tx, deciderId)), details: { companyId, userId: input.userId, date: input.date, status: input.status, minutes, note },
             })
-            await NotificationService.notify(input.userId, "ATTENDANCE_REQUEST", {
-                key: input.status === "APPROVED" ? "notice_att_overtime_approved" : "notice_att_overtime_rejected",
-                params: { date: dayParam(input.date), minutes, reason: reasonParam(note) },
-            }, saved.id, tx)
+            // Part of it, or all of it with a reason typed: out of how many, and why.
+            const outOf = worked !== null && (minutes < worked || note !== null) ? worked : null
+            await NotificationService.notify(input.userId, "ATTENDANCE_REQUEST", outOf !== null
+                ? { key: "notice_att_overtime_part_approved", params: { date: dayParam(input.date), minutes, total: outOf, reason: reasonParam(note) } }
+                : {
+                    key: input.status === "APPROVED" ? "notice_att_overtime_approved" : "notice_att_overtime_rejected",
+                    params: { date: dayParam(input.date), minutes, reason: reasonParam(note) },
+                }, saved.id, tx)
             return saved
         }, LOCK_WAIT)
         await recomputeAfter(companyId, input.date, [input.userId])

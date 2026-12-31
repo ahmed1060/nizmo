@@ -753,6 +753,22 @@ export function overtimeDecisionRow(v: Viewer, a: OvertimeDecision): FeedRow {
     }
 }
 
+/**
+ * An approval says out of how many (ATTENDANCE_PLAN.md §13.1): the overtime
+ * its day has now. Read for the page shown alone, and only for approvals.
+ */
+export async function withWorkedOvertime(rows: FeedRow[]): Promise<FeedRow[]> {
+    const approved = rows.filter(r => r.status === "APPROVED" && r.overtime).map(r => r.overtime!)
+    if (approved.length === 0) return rows
+    const days = await prisma.attendanceDay.findMany({
+        where: { OR: approved.map(o => ({ companyId: o.companyId, userId: o.userId, date: new Date(`${o.date}T00:00:00Z`) })) },
+        select: { userId: true, date: true, overtimeMinutes: true },
+    })
+    const worked = new Map(days.map(d => [`${d.userId}:${toDateString(d.date)}`, d.overtimeMinutes]))
+    return rows.map(r => r.status === "APPROVED" && r.overtime
+        ? { ...r, overtime: { ...r.overtime, minutes: worked.get(`${r.overtime.userId}:${r.overtime.date}`) ?? null } } : r)
+}
+
 const OVERTIME_PERSON = { user: { select: { firstName: true, lastName: true, firstNameAr: true, lastNameAr: true, teamLeaderId: true } } } as const
 
 const overtime: Source = {
@@ -774,6 +790,7 @@ const overtime: Source = {
             prisma.attendanceDay.count({ where }),
         ]).then(([rows, total]) => ({ rows: rows.map(r => overtimeDayRow(v, r)), total }))
     },
+    complete: withWorkedOvertime,
 }
 
 // --- Check-in phones: a new one waits, then is in use, rejected, revoked or withdrawn (§2.3, part 4b)

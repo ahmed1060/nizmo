@@ -31,6 +31,7 @@ INSERT INTO "User"(id, email, password, "firstName", "lastName", role, "lastDayO
 const DAYS = `
 INSERT INTO "AttendanceDay"(id, "companyId", "userId", date, status, breakdown, "inputsHash", "overtimeMinutes", "overtimeStatus", "firstInAt", "lastOutAt") VALUES
  ('d-wait', 'c1', 'e1', '2026-10-28', 'PRESENT', '{}', 'h', 90, 'PENDING', '2026-10-28 09:00:00', '2026-10-28 18:30:00'),
+ ('d-part', 'c1', 'e1', '2026-10-26', 'PRESENT', '{}', 'h', 100, 'APPROVED', '2026-10-26 09:00:00', '2026-10-26 18:40:00'),
  ('d-none', 'c1', 'e1', '2026-10-27', 'PRESENT', '{}', 'h', 0, 'NONE', '2026-10-27 09:00:00', '2026-10-27 17:00:00'),
  ('d-eman', 'c1', 'e2', '2026-10-29', 'PRESENT', '{}', 'h', 45, 'PENDING', '2026-10-29 09:00:00', '2026-10-29 17:45:00');
 INSERT INTO "OvertimeApproval"(id, "companyId", "userId", date, status, "approvedMinutes", note, "decidedById", "decidedAt") VALUES
@@ -85,7 +86,7 @@ describe.skipIf(!ADMIN_URL)("overtime on the Requests page, in Postgres", () => 
         const feed = await requestFeed(amal, query({ show: "done" }))
         expect(feed.rows.map(r => r.id)).toEqual(["o-no", "o-yes"])
         expect(feed.rows[0]).toMatchObject({ status: "REJECTED", overtime: { note: "Not asked for", approvedMinutes: null } })
-        expect(feed.rows[1]).toMatchObject({ status: "APPROVED", overtime: { approvedMinutes: 60 } })
+        expect(feed.rows[1]).toMatchObject({ status: "APPROVED", overtime: { approvedMinutes: 60, minutes: 100 } })
         expect((await requestFeed(amal, query({ show: "done", search: "asked" }))).rows.map(r => r.id)).toEqual(["o-no"])
     })
 

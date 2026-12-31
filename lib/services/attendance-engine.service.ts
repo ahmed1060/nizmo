@@ -793,9 +793,12 @@ export class AttendanceEngineService {
             omit: { inputsHash: true },
             include: { user: { select: { firstName: true, lastName: true, firstNameAr: true, lastNameAr: true, teamLeaderId: true } } },
         })
+        const approved = await approvedMinutesOf(companyId, rows)
         return rows.map(({ user, date, firstInAt, lastOutAt, deductionDays, ...r }) => ({
             ...r,
             date: toDateString(date),
+            // How much of the day's overtime a decision approved, where the policy pays only what's approved.
+            overtimeApprovedMinutes: approved.get(`${r.userId}:${toDateString(date)}`) ?? null,
             firstIn: firstInAt ? wallClockText(firstInAt) : null,
             lastOut: lastOutAt ? wallClockText(lastOutAt) : null,
             deductionDays: Number(deductionDays),
@@ -807,3 +810,27 @@ export class AttendanceEngineService {
     }
 }
 
+/**
+ * What decisions approved of these days' overtime, by person and date
+ * (ATTENDANCE_PLAN.md §13.1), so a day approved in part says so. Only on a
+ * date whose policy pays approved overtime alone: on any other, all of it is
+ * paid, whatever an older decision said.
+ */
+async function approvedMinutesOf(companyId: string, days: { userId: string; date: Date; overtimeStatus: string }[]): Promise<Map<string, number>> {
+    const approved = days.filter(d => d.overtimeStatus === "APPROVED")
+    if (approved.length === 0) return new Map()
+    const [decisions, versions] = await Promise.all([
+        prisma.overtimeApproval.findMany({
+            where: {
+                companyId, status: "APPROVED",
+                userId: { in: [...new Set(approved.map(d => d.userId))] },
+                date: { in: [...new Map(approved.map(d => [toDateString(d.date), d.date])).values()] },
+            },
+            select: { userId: true, date: true, approvedMinutes: true },
+        }),
+        AttendancePolicyService.versions(companyId),
+    ])
+    return new Map(decisions
+        .filter(d => policyOn(versions, toDateString(d.date))?.body.overtime.requiresApproval)
+        .map(d => [`${d.userId}:${toDateString(d.date)}`, d.approvedMinutes]))
+}

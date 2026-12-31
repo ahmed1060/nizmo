@@ -429,3 +429,16 @@ describe("a mission's day (ATTENDANCE_PLAN.md §6.10, round 10, PR 281)", () => 
         for (const key of ["audit_value_MISSION", "day_mission_days", "day_mission_to_end", "day_mission_from_start"] as const) expect(ar[key]).toBeTruthy()
     })
 })
+
+describe("a day whose overtime was approved in part (ATTENDANCE_PLAN.md §13.1)", () => {
+    const worked = (overtimeApprovedMinutes: number | null) => day({ id: "d9", overtimeMinutes: 120, overtimeStatus: "APPROVED", overtimeApprovedMinutes })
+
+    it("says how much of it was, in both languages", async () => {
+        expect(panel(await page({ shows: [worked(60)] }))).toContain("60 of 120 min of overtime approved")
+        expect(panel(await page({ shows: [worked(60)], locale: "ar" }))).toContain("اعتُمدت ٦٠ دقيقة من ١٢٠ من العمل الإضافي")
+    })
+
+    it("says nothing where all of it was, or where it's paid without approval", async () => {
+        for (const n of [120, 180, null]) expect(panel(await page({ shows: [worked(n)] }))).not.toContain("of overtime approved")
+    })
+})
