@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-31",
+        en: "Part of a day's overtime can now be approved, such as one hour of two, from Attendance's Exceptions and from Requests: the rest isn't paid. Whoever worked it sees how much was approved, and why where a reason was given.",
+        ar: "أصبح من الممكن اعتماد جزء من العمل الإضافي في يوم، مثل ساعة من ساعتين، من الاستثناءات في صفحة الحضور ومن صفحة الطلبات، ولا يُدفع الباقي. ويظهر للموظف القدر المعتمد، والسبب إن ذُكر.",
+    },
+    {
+        on: "2026-12-31",
         en: "You now see the clients you're responsible for or were added to, and their records, unless your role has See all clients. A task for another client still shows its name. A client's page says who's responsible for it: the accountant, and any other employees, who can be added and removed there. The Clients page names them in a column, and whoever sees every client can list the ones with no responsible accountant. A record's expiry reminder now reaches everyone who sees its client, and not only whoever added it.",
         ar: "أصبح يظهر لك العملاء المسؤول عنهم أو المضاف إليهم فقط، وسجلاتهم، ما لم يكن في دورك «عرض جميع العملاء». والمهمة الخاصة بعميل آخر يبقى اسمه ظاهرًا عليها. وتوضح صفحة العميل المسؤولين عنه: المحاسب، وأي موظفين آخرين، وتمكن إضافتهم وإزالتهم منها. وتعرض صفحة العملاء أسماءهم في عمود، ولمن يظهر له كل العملاء تصفية لمن ليس لهم محاسب مسؤول. وأصبح تذكير انتهاء السجل يصل إلى كل من يظهر له العميل، لا إلى من أضاف السجل فقط.",
     },

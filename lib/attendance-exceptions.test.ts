@@ -196,10 +196,10 @@ describe("each kind's list", () => {
         expect(one).toContain(">Add a punch</button>")
     })
 
-    it("for overtime gives the minutes, with Approve and Reject", async () => {
+    it("for overtime gives the minutes, with Approve, Approve part and Reject", async () => {
         const one = row_(panel(await page({ search: "tab=exceptions&kind=overtime" })), "d4")
         expect(one).toContain("60 min")
-        expect(one).toMatch(/>Approve<\/button><button type="button" class="ui-btn ui-btn-secondary ui-btn-sm">Reject<\/button>/)
+        expect(one).toMatch(/>Approve<\/button><button type="button" class="ui-btn ui-btn-secondary ui-btn-sm">Approve part<\/button><button type="button" class="ui-btn ui-btn-secondary ui-btn-sm">Reject<\/button>/)
     })
 
     it("for the decided gives the decision as a badge, its reason, and Undo", async () => {
@@ -340,6 +340,12 @@ describe("Exceptions is on the building blocks", () => {
     it("turns overtime down in the building blocks' dialog, the reason its own choice, the danger button its confirm", () => {
         expect(SOURCE).toMatch(/<Dialog\s+open=\{rejecting !== null\}/)
         expect(SOURCE).toMatch(/<Button variant="danger"[\s\S]*?>\s*\{t\('req_reject'\)\}\s*<\/Button>/)
+    })
+
+    it("approves part of a day's overtime in a dialog of its own, which closes once it's saved", () => {
+        expect(SOURCE).toContain("<OvertimePartDialog key={parting.id}")
+        expect(SOURCE).toContain("void overtime(parting, 'APPROVED', why, part).then(ok => { if (ok) setParting(null) })")
+        expect(SOURCE).toContain("...(part ? { minutes: part } : {})")
     })
 
     it("takes the month and day from the address, and the kind too", () => {

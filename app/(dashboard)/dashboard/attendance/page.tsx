@@ -168,6 +168,8 @@ type Day = {
     lateMinutes: number; earlyLeaveMinutes: number; overtimeMinutes: number; excusedMinutes: number
     expectedStartMinutes: number | null; expectedEndMinutes: number | null
     deductionDays: number; deductionMinor: number | null; overtimeStatus: string; overtimeMinor: number | null
+    /** What a decision approved of the overtime (§13.1); null where none did, or the policy pays all of it. */
+    overtimeApprovedMinutes?: number | null
     /** What the date's mission pays (ATTENDANCE_PLAN.md §6.10, PR 287); null where the viewer doesn't see this person's pay. */
     missionAllowanceMinor: number | null
     breakdown: {
@@ -253,7 +255,9 @@ function DaysTab({ q, companyId, today, topics }: { q: string; companyId: string
         ruleNote('day_late', d.breakdown.lateness),
         ruleNote('day_early', d.breakdown.earlyLeave),
         d.breakdown.unpriced ? t(({ INCOMPLETE: 'day_unpriced_incomplete', TO_CONFIRM: 'day_unpriced_to_confirm', NO_POLICY: 'day_unpriced_no_policy', NO_SALARY: 'day_unpriced_no_salary' } as Record<string, TranslationKey>)[d.breakdown.unpriced] ?? 'day_unpriced_no_policy') : null,
-        d.overtimeStatus === 'PENDING' ? t('day_overtime_pending') : d.overtimeStatus === 'REJECTED' ? t('day_overtime_rejected') : d.overtimeStatus === 'NOT_COUNTED' ? t('day_overtime_short') : null,
+        d.overtimeStatus === 'PENDING' ? t('day_overtime_pending') : d.overtimeStatus === 'REJECTED' ? t('day_overtime_rejected') : d.overtimeStatus === 'NOT_COUNTED' ? t('day_overtime_short')
+            : d.overtimeStatus === 'APPROVED' && d.overtimeApprovedMinutes != null && d.overtimeApprovedMinutes < d.overtimeMinutes
+                ? t('day_overtime_part').replace('{n}', num(d.overtimeApprovedMinutes)).replace('{total}', num(d.overtimeMinutes)) : null,
         d.excusedMinutes > 0 ? t('day_excused').replace('{n}', num(d.excusedMinutes)) : null,
         d.breakdown.excusedAbsence ? t('day_absence_excused') : null,
         d.breakdown.settled === 'ABSENT' ? t('day_settled_absent') : d.breakdown.settled === 'AS_IT_IS' ? t('day_settled_as_is') : null,

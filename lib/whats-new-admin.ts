@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-31",
+        prs: [666],
+        en: "Overtime approved in part (components/OvertimePartDialog.tsx), where a company pays only approved overtime. The route already took minutes; now, once a day is over, more than its overtime is refused (OVERTIME_MORE_THAN_WORKED). The days list and the Requests page say how much of it was approved, and the notice says out of how many. No migration, no new permission: attendance.approve_overtime, as before.",
+        ar: "اعتماد جزء من العمل الإضافي (components/OvertimePartDialog.tsx) في الشركة التي لا تدفع إلا المعتمد منه. كان المسار يقبل الدقائق أصلًا، وأصبح يرفض ما يزيد على العمل الإضافي في يوم انتهى (OVERTIME_MORE_THAN_WORKED). وتعرض قائمة الأيام وصفحة الطلبات القدر المعتمد منه، ويذكر الإشعار من أصل كم. بلا ترحيل ولا صلاحية جديدة: attendance.approve_overtime كما كانت.",
+    },
+    {
+        on: "2026-12-31",
         prs: [661],
         en: "Which clients someone sees is checked on the server wherever a client, or what's a client's, is read or changed (lib/services/client-visibility.ts): those they answer for (Client.responsibleAccountantId) or are on (ClientStaff), and every one with the new permission clients.view_all. The migration adds an empty table and gives that permission to the built-in Admin alone; other roles get it from the role editor. A client someone isn't on is answered as one that isn't there. Picking who's responsible no longer needs the client portal module. Record expiry notices (NOTE_REMINDER, NOTE_EXPIRING) go to everyone at work who sees the client and holds records.view, no longer to createdById or a Super Admin who added the record, and aren't marked as sent while there's nobody to tell.",
         ar: "أصبح العملاء الظاهرون لكل شخص يُحددون على الخادم في كل موضع يُقرأ فيه عميل أو ما يخصه أو يُعدّل (lib/services/client-visibility.ts): من يكون محاسبهم المسؤول (Client.responsibleAccountantId) أو مضافًا إليهم (ClientStaff)، وكل العملاء مع الصلاحية الجديدة clients.view_all. ويضيف الترحيل جدولًا فارغًا، ويمنح الصلاحية لدور الأدمن الأساسي وحده، وتُمنح لبقية الأدوار من محرر الأدوار. والعميل غير المتاح للشخص يُجاب عنه كأنه غير موجود. ولم يعد اختيار المسؤولين يحتاج وحدة بوابة العملاء. وتذهب تنبيهات انتهاء السجلات (NOTE_REMINDER وNOTE_EXPIRING) إلى كل من على رأس العمل ممن يظهر لهم العميل ولديهم records.view، لا إلى createdById أو السوبر أدمن الذي أضاف السجل، ولا تُسجَّل مرسلة ما دام لا يوجد من يستلمها.",

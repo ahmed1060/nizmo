@@ -396,6 +396,7 @@ export const REFUSALS_AR: Record<string, string> = {
     OVERTIME_OFF: "سياسة الحضور لا تحتسب العمل الإضافي في ذلك اليوم.",
     OVERTIME_NEEDS_NO_APPROVAL: "سياسة الحضور تدفع العمل الإضافي في ذلك اليوم دون اعتماد.",
     OVERTIME_MINUTES_REQUIRED: "يُرجى تحديد عدد دقائق العمل الإضافي المعتمدة.",
+    OVERTIME_MORE_THAN_WORKED: "لا يمكن اعتماد أكثر من العمل الإضافي في ذلك اليوم.",
     DECISION_NOT_FOUND: "القرار غير موجود.",
     ATTENDANCE_PAYROLL_MONTH_PAID: "كشف رواتب هذا الشهر معتمد بالفعل. يُرجى اختيار شهر بعد آخر كشف رواتب معتمد.",
     DISCREPANCY_NOT_FOUND: "غير موجود.",
