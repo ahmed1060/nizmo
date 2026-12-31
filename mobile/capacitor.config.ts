@@ -1,6 +1,6 @@
 import type { CapacitorConfig } from "@capacitor/cli"
-import { writeFileSync } from "node:fs"
-import { join } from "node:path"
+import { mkdirSync, writeFileSync } from "node:fs"
+import { dirname, join } from "node:path"
 
 /**
  * The app opens the website's check-in page (ATTENDANCE_PLAN.md §9.1): the
@@ -11,14 +11,19 @@ import { join } from "node:path"
  *   NIZMO_URL=https://your-nizmo-domain npm run sync
  */
 const site = process.env.NIZMO_URL
-if (!site || !/^https:\/\/[^/]+$/.test(site)) {
-    throw new Error("Set NIZMO_URL to the site's address, https:// and no path, e.g. NIZMO_URL=https://nizmo.example.com")
+const origin = site && URL.canParse(site) ? new URL(site) : null
+if (!origin || origin.protocol !== "https:" || origin.username || origin.password || origin.pathname !== "/" || origin.search || origin.hash) {
+    throw new Error("Set NIZMO_URL to the site's HTTPS origin without credentials, a path, query or fragment.")
 }
 
-// The offline page's "Try again" goes back to the site, which only this build knows: written beside it
-// (www/site.js, not committed) each time the config is read, so it can't drift from server.url.
-const checkIn = `${site}/dashboard/check-in`
-// Capacitor reads this config from the mobile/ folder, where it must be run.
+const appStartPath = "dashboard/check-in"
+const checkIn = new URL(appStartPath, origin).href
+// Capacitor iOS checks for a bundled file at appStartPath even when the
+// WebView loads the remote URL. This file is only for that existence check.
+const startFile = join(process.cwd(), "www", appStartPath)
+mkdirSync(dirname(startFile), { recursive: true })
+writeFileSync(startFile, "")
+// Keep the offline Retry address identical to the native launch URL.
 writeFileSync(join(process.cwd(), "www", "site.js"), `window.NIZMO_SITE = ${JSON.stringify(checkIn)}\n`)
 
 const config: CapacitorConfig = {
@@ -27,7 +32,10 @@ const config: CapacitorConfig = {
     // The offline page (www/index.html), shown when the site can't be reached, instead of the web view's own error.
     webDir: "www",
     server: {
-        url: checkIn,
+        // iOS uses this as a navigation prefix. Keep the trailing slash so
+        // login and other routes stay inside the app, on this origin only.
+        url: origin.href,
+        appStartPath,
         cleartext: false,
         errorPath: "index.html",
     },

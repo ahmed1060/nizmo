@@ -65,6 +65,11 @@ npm run ios       # syncs, then opens Xcode: pick your team under Signing, then 
 
 `npm run sync` (or `cap sync`) must run again whenever `NIZMO_URL` or
 `capacitor.config.ts` changes; the files it writes are not committed.
+Keep the HTTPS origin in `server.url` and the check-in route in
+`server.appStartPath`. Capacitor iOS uses the first as the in-app
+navigation boundary, so the sign-in redirect stays in the WebView. The
+config generates a local file at the start path because Capacitor iOS
+checks that it exists before loading the remote page.
 
 The app ID is `com.shsd.nizmo`; change it in `capacitor.config.ts`,
 `android/app/build.gradle` and the Xcode project before the first store
@@ -160,22 +165,27 @@ A free-account install stops opening after 7 days; run it from Xcode again.
 
 ### Checked in GitHub
 
-A pull request that changes `mobile/` builds both apps
-(`.github/workflows/mobile-check.yml`), only to see that they compile: it uses
-no secrets and keeps no files.
+A pull request that changes `mobile/` builds both apps in their respective
+workflows to verify they compile. The checks use a placeholder site, use no
+build secrets, and upload no installation files.
 
 ### Building in GitHub
 
-Without Android Studio or a Mac: on GitHub, open **Actions → Mobile app → Run
-workflow**, keep the site (`https://nizmo.vercel.app`) or enter another, and
-pick Android, iPhone or both. It runs only when started by hand, and
-always builds the code on `main`. When it
-finishes, the run's page has the files under **Artifacts**, kept 30 days:
+On GitHub, open **Actions → Mobile app (Android)** or **Mobile app (iOS)**,
+then select **Run workflow**. Keep the default site
+(`https://nizmo.vercel.app`) or enter another HTTPS origin. Under **Use
+workflow from**, choose the branch to build. The workflow file must be on
+`main` and on the branch you select. Use a preview origin for testing a
+feature branch. Manual builds check that the launch URL reaches the
+specified site without requiring Vercel authentication. The run summary
+shows the branch, commit, build number and site. Installation files stay
+under **Artifacts** for 30 days:
 
-- **`nizmo-android-<run>`**: `nizmo-<run>.apk`. Install it as in step 3 of
-  "an APK anyone can install" above. Each run's version code is its run
-  number, so a newer build installs over an older one.
-- **`nizmo-ios-<run>`**: `nizmo-<run>-unsigned.ipa`. An iPhone won't install
+- **`nizmo-android-<build>`**: `nizmo-<build>.apk`. Install it as in step 3 of
+  "an APK anyone can install" above. The build number is 100 plus the
+  platform workflow's run number, so the new workflows start above the
+  old combined workflow's builds.
+- **`nizmo-ios-<build>`**: `nizmo-<build>-unsigned.ipa`. An iPhone won't install
   it as it is: sign it with your free Apple ID using a sideloading tool on
   your computer (Sideloadly, for example), with the iPhone connected by cable,
   then trust your Apple ID and turn on Developer Mode as in step 5 above. Like
@@ -197,7 +207,24 @@ Optional settings (Settings → Secrets and variables → Actions):
   ```
   The second line copies the base64 to the clipboard; paste it as the
   secret's value. Keep the `.keystore` file out of the repository.
+- **`NIZMO_ANDROID_CERT_SHA256`** (variable): optional signing certificate fingerprint. When set, a manual build fails unless the APK is signed by that certificate.
+- **`IOS_RUNNER`** (variable): optional runner label for manual iOS builds, for example `macos-latest`. The default is `macos-15`.
 - **`NIZMO_CLOUD_PROJECT_NUMBER`** (variable): see Attestation below.
+
+### If the iPhone opens the offline screen
+
+The offline screen displays the address embedded in the build. Open that
+same check-in URL in Safari on the iPhone. For the default build, use
+`https://nizmo.vercel.app/dashboard/check-in`. While signed out, the expected
+page is Nizmo's login.
+
+If Safari shows Vercel authentication or a connection error, check the exact
+hostname and try another network. The development build needs a reachable
+origin without Vercel Deployment Protection. If Safari reaches Nizmo and
+the app still shows the offline screen, record the iOS workflow run number,
+iOS version, and whether the same thing happens on Wi-Fi and cellular. This
+identifies the build and helps separate the phone's connectivity from an
+in-app loading failure.
 
 ## Push notifications
 

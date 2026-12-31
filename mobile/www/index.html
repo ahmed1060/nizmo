@@ -18,7 +18,17 @@
     <h1>Nizmo</h1>
     <p>Nizmo can't be reached. Check your connection and try again.</p>
     <p dir="rtl" lang="ar">تعذّر الوصول إلى Nizmo. تحقّق من اتصالك ثم حاول مرة أخرى.</p>
+    <p id="launch-address" hidden></p>
     <button onclick="location.replace(window.NIZMO_SITE || '/')">Try again · حاول مرة أخرى</button>
   </main>
+  <script>
+    if (window.NIZMO_SITE) {
+      const address = document.getElementById('launch-address');
+      address.textContent = window.NIZMO_SITE;
+      address.dir = 'ltr';
+      address.style.overflowWrap = 'anywhere';
+      address.hidden = false;
+    }
+  </script>
 </body>
 </html>
