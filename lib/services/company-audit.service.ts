@@ -5,11 +5,15 @@ import { BY_NIZMO } from "@/lib/audit-marks"
 import { monthTitle } from "@/lib/calendar-text"
 import {
     CLIENT_ACTIONS, COMPANY_ITEMS, DONE_BY, PLATFORM_ACTIONS, byClient, idsIn, isId, isObject, isPersonItem, keptName, namesItem, personOf, seesItem, shownEntry,
-    type CompanyAuditEntry, type CompanyAuditList, type DoneBy, type DoneByKind, type StoredEntry,
+    type CompanyAuditEntry, type CompanyAuditList, type DoneBy, type DoneByKind, type Named, type NamedKind, type Reader, type StoredEntry,
 } from "@/lib/company-audit"
+import { mayTerminals } from "@/lib/attendance/terminals-access"
+import { visibleSettingsTabs } from "@/lib/company-settings-access"
 import { dayRange } from "@/lib/day-range"
 import { nameIn, personName, type PersonNames, type TwoLanguages } from "@/lib/names"
 import { canCompanyWide, type Actor } from "@/lib/permissions/can"
+import { CompanyService } from "@/lib/services/company.service"
+import { mayTaxServer } from "@/lib/tax-server/access"
 import { DEFAULT_TIME_ZONE } from "@/lib/time"
 import type { Locale } from "@/lib/translations"
 
@@ -127,8 +131,8 @@ async function itemsOf(companyId: string, entries: StoredEntry[]): Promise<{ nam
     return { names, people, live: new Set(byId.keys()), clientOf: new Map(sections.map(s => [s.id, s.client.id])) }
 }
 
-/** Every ID in what these entries say, by the company's own names: another company's is never found, and Nizmo's own people are said as Nizmo. */
-async function namesIn(companyId: string, entries: StoredEntry[], locale: Locale): Promise<Map<string, string>> {
+/** Every ID in what these entries say, by the company's own names and what each is, for shownEntry to say or hide: another company's is never found, and Nizmo's own people are said as Nizmo. */
+async function namesIn(companyId: string, entries: StoredEntry[], locale: Locale): Promise<Map<string, Named>> {
     const ids = [...idsIn(entries.map(e => [e.details, e.before, e.after]))]
     if (ids.length === 0) return new Map()
     const id = { in: ids }
@@ -143,26 +147,27 @@ async function namesIn(companyId: string, entries: StoredEntry[], locale: Locale
         prisma.cashAccount.findMany({ where: { id, companyId }, select: { id: true, name: true } }),
         prisma.location.findMany({ where: { id, companyId }, select: { id: true, name: true } }),
     ])
+    const all = <T extends { id: string }>(kind: NamedKind, rows: T[], name: (row: T) => string) => rows.map((row): [string, Named] => [row.id, { kind, name: name(row) }])
     return new Map([
-        ...users.map(u => [u.id, personName(u, locale)] as const),
-        ...admins.map(a => [a.id, BY_NIZMO] as const),
-        ...[...tasks, ...obligations, ...sections].map(w => [w.id, w.title] as const),
-        ...clients.map(c => [c.id, nameIn(locale, { en: c.name, ar: c.nameAr })] as const),
-        ...[...roles, ...accounts, ...locations].map(r => [r.id, r.name] as const),
+        ...all("person", users, u => personName(u, locale)),
+        ...all("nizmo", admins, () => BY_NIZMO),
+        ...all("task", tasks, w => w.title), ...all("obligation", obligations, w => w.title), ...all("section", sections, w => w.title),
+        ...all("client", clients, c => nameIn(locale, { en: c.name, ar: c.nameAr })),
+        ...all("role", roles, r => r.name), ...all("account", accounts, r => r.name), ...all("location", locations, r => r.name),
     ])
 }
 
 /** The page an entry's item opens on, for whoever may open it and only while it's there. */
-function hrefOf(actor: Actor, entry: StoredEntry, items: Awaited<ReturnType<typeof itemsOf>>): string | null {
+function hrefOf(reader: Reader, entry: StoredEntry, items: Awaited<ReturnType<typeof itemsOf>>): string | null {
     const person = items.people.get(entry.id)
-    if (person) return items.live.has(person) && canCompanyWide(actor, "employees.view") ? `/dashboard/employees/${person}` : null
-    if (!items.live.has(entry.entityId) || !seesItem(actor, entry)) return null
+    if (person) return items.live.has(person) && canCompanyWide(reader, "employees.view") ? `/dashboard/employees/${person}` : null
+    if (!items.live.has(entry.entityId) || !seesItem(reader, entry)) return null
     switch (entry.entityType) {
         case "TASK": return `/dashboard/tasks/${entry.entityId}`
         case "OBLIGATION": return `/dashboard/obligations/${entry.entityId}`
         case "VENDOR":
         case "CLIENT": return `/dashboard/clients/${entry.entityId}`
-        case "SECTION": return canCompanyWide(actor, "clients.view") ? `/dashboard/clients/${items.clientOf.get(entry.entityId)}` : null
+        case "SECTION": return canCompanyWide(reader, "clients.view") ? `/dashboard/clients/${items.clientOf.get(entry.entityId)}` : null
         case "NOTE": return `/dashboard/records/${entry.entityId}`
         default: return null
     }
@@ -171,10 +176,11 @@ function hrefOf(actor: Actor, entry: StoredEntry, items: Awaited<ReturnType<type
 export class CompanyAuditService {
     static async list(actor: Actor & { companyId: string }, filters: CompanyAuditFilters, { page, limit, skip }: { page: number; limit: number; skip: number }, locale: Locale): Promise<CompanyAuditList> {
         const { companyId } = actor
+        const reader = await this.readerOf(actor)
         const where = filtered(companyId, filters)
         const newest = [{ createdAt: "desc" as const }, { id: "desc" as const }]
         const [found, offered] = await Promise.all([
-            filters.search ? this.matching(actor, where, filters.search) : null,
+            filters.search ? this.matching(reader, companyId, where, filters.search) : null,
             this.offered(companyId, locale),
         ])
         const [rows, total] = await Promise.all([
@@ -189,18 +195,29 @@ export class CompanyAuditService {
         const [items, names] = await Promise.all([itemsOf(companyId, rows), namesIn(companyId, rows, locale)])
         const nameOf = (id: string) => names.get(id) ?? null
         const data = rows.map((row): CompanyAuditEntry => {
-            const named = namesItem(actor, row) ? items.names.get(row.id) : undefined
+            const named = namesItem(reader, row) ? items.names.get(row.id) : undefined
             const name = named ? nameIn(locale, named) : null
-            const says = shownEntry(actor, row, nameOf, name)
+            const says = shownEntry(reader, row, nameOf, name)
             return {
                 id: row.id, action: row.action, createdAt: row.createdAt.toISOString(),
-                item: { type: row.entityType, name, href: name ? hrefOf(actor, row, items) : null },
+                item: { type: row.entityType, name, href: name ? hrefOf(reader, row, items) : null },
                 by: this.by(actor, row, locale),
                 hidden: says.hidden,
                 details: says.hidden ? null : says.details, before: says.hidden ? null : says.before, after: says.hidden ? null : says.after,
             }
         })
         return { data, total, page, totalPages: Math.ceil(total / limit), offered }
+    }
+
+    /** The reader with what of their company's settings is theirs to see, as the settings' own pages ask it. */
+    private static async readerOf(actor: Actor & { companyId: string }): Promise<Reader> {
+        const company = await CompanyService.settingsExposure(actor.companyId)
+        return {
+            ...actor,
+            settings: company
+                ? { tabs: visibleSettingsTabs(actor, company), terminals: mayTerminals(actor, company), taxServer: mayTaxServer(actor, company) }
+                : { tabs: [], terminals: false, taxServer: false },
+        }
     }
 
     private static by(actor: Actor & { companyId: string }, row: StoredEntry & { user: (PersonNames & { id: string; role: string; companyId: string | null }) | null }, locale: Locale): DoneBy {
@@ -220,10 +237,10 @@ export class CompanyAuditService {
      * nothing they aren't. An entry keeps its item's ID and not its name, so
      * they're read and matched here, no further back than the log is kept.
      */
-    private static async matching(actor: Actor & { companyId: string }, where: Prisma.AuditLogWhereInput, search: string): Promise<string[]> {
+    private static async matching(reader: Reader, companyId: string, where: Prisma.AuditLogWhereInput, search: string): Promise<string[]> {
         const rows = await prisma.auditLog.findMany({ where, orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: LIGHT })
-        const readable = rows.filter(row => namesItem(actor, row))
-        const { names } = await itemsOf(actor.companyId, readable)
+        const readable = rows.filter(row => namesItem(reader, row))
+        const { names } = await itemsOf(companyId, readable)
         const letters = search.trim().toLowerCase()
         return readable.filter(row => {
             const name = names.get(row.id)

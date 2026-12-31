@@ -2,6 +2,8 @@ import type { AUDIT_ENTITY_TYPES } from "@/lib/audit-codes"
 import { GONE, HIDDEN } from "@/lib/audit-marks"
 import type { Permission } from "@/lib/permissions/catalogue"
 import { canCompanyWide, type Actor } from "@/lib/permissions/can"
+import { COMPANY_SETTINGS_TABS, type CompanySettingsTab, type CompanySettingsTabKey } from "@/lib/company-settings-tabs"
+import { AUTOMATIC_FIELD } from "@/lib/tax-notice-settings"
 
 /**
  * What a company's own people read of its audit log (ROLES_PLAN.md §3.2,
@@ -16,8 +18,21 @@ import { canCompanyWide, type Actor } from "@/lib/permissions/can"
  */
 
 type ItemType = typeof AUDIT_ENTITY_TYPES[number]
-/** Any one of these, held for the whole company: the log is the company's, not a team's. */
-type AnyOf = readonly [Permission, ...Permission[]]
+/**
+ * What opens something: a permission, held for the whole company, as the log
+ * is the company's and not a team's; a tab of the company's settings, which
+ * the Super Admin may keep from its people whatever their permissions; or
+ * setting up its terminals or its tax server, theirs only where he lets them.
+ */
+type Need = Permission | { tab: CompanySettingsTabKey } | { setsUp: "terminals" | "taxServer" }
+/** Any one of these. */
+type AnyOf = readonly [Need, ...Need[]]
+/** For whoever reads the log. */
+const EVERYONE = "everyone"
+type Needs = AnyOf | typeof EVERYONE
+
+/** Who's reading: their permissions, and what of their company's settings is theirs to see (CompanyAuditService.readerOf). */
+export type Reader = Actor & { settings: { tabs: readonly CompanySettingsTabKey[]; terminals: boolean; taxServer: boolean } }
 
 /** Nizmo's own: its system, packages, payments and templates. No company reads them, whoever's company an entry names. */
 export const PLATFORM_ITEMS = [
@@ -31,12 +46,19 @@ export const PLATFORM_ACTIONS = [
 ] as const
 
 const TIME: AnyOf = ["attendance.view_team"]
-const TERMINALS: AnyOf = ["attendance.manage_terminals"]
-const SETTINGS: AnyOf = ["settings.view"]
+/** Employee numbers, imports and reports of a missing punch: whoever corrects attendance, as their screens ask. */
+const CORRECTS: AnyOf = ["attendance.correct"]
+const TERMINALS: AnyOf = [{ setsUp: "terminals" }]
+const ATTENDANCE_TAB: AnyOf = [{ tab: "attendance" }]
+const PAYROLL_TAB: AnyOf = [{ tab: "payroll" }]
 const ROLES: AnyOf = ["employees.assign_role"]
 
-/** What opens each kind of item: its name on the entry, and what the entry says. */
-export const ITEM_NEEDS: Record<Exclude<ItemType, typeof PLATFORM_ITEMS[number]>, AnyOf> = {
+/**
+ * What opens each kind of item: its name on the entry, and what the entry
+ * says. Always what opens every one of its kind in the company, never what
+ * opens some, such as one's own.
+ */
+export const ITEM_NEEDS: Record<Exclude<ItemType, typeof PLATFORM_ITEMS[number]>, Needs> = {
     USER: ["employees.view"],
     SALARY: ["salary.view"],
     SALARY_ADVANCE: ["salary.view"],
@@ -47,7 +69,7 @@ export const ITEM_NEEDS: Record<Exclude<ItemType, typeof PLATFORM_ITEMS[number]>
     TASK: ["tasks.view"],
     TASK_REQUEST: ["task_requests.approve"],
     // A task's or an obligation's: see needsOf.
-    DEADLINE_REQUEST: ["tasks.view"],
+    DEADLINE_REQUEST: ["tasks.extend"],
     OBLIGATION: ["obligations.view"],
     LIST_ENTRY: ["lists.add", "lists.rename", "lists.merge", "lists.archive"],
     // A client: VENDOR is its first name, kept in the log.
@@ -59,30 +81,32 @@ export const ITEM_NEEDS: Record<Exclude<ItemType, typeof PLATFORM_ITEMS[number]>
     // An account opens to the roles given it; the log says what's in every one.
     CASH_ACCOUNT: ["cash_accounts.manage"],
     EXPENSE: ["expenses.approve", "expenses.pay"],
-    CLIENT_EXPENSE: ["client_expenses.record", "client_expenses.approve"],
+    // Whoever only records them sees their own alone.
+    CLIENT_EXPENSE: ["client_expenses.approve"],
     CLIENT_FEE: ["client_expenses.record", "client_fees.approve"],
     CLIENT_STATEMENT: ["client_statements.approve", "client_statements.delete"],
     CLIENT_MESSAGE: ["client_messages.manage"],
-    TAX_SERVER: ["tax.manage_server"],
-    COMPANY: SETTINGS,
-    ATTENDANCE_CALENDAR: SETTINGS,
-    ATTENDANCE_POLICY: SETTINGS,
-    WORK_LOCATION: SETTINGS,
+    TAX_SERVER: [{ setsUp: "taxServer" }],
+    // Its settings, each with its own tab: see COMPANY_ACTS.
+    COMPANY: EVERYONE,
+    ATTENDANCE_CALENDAR: ATTENDANCE_TAB,
+    ATTENDANCE_POLICY: ATTENDANCE_TAB,
+    WORK_LOCATION: ATTENDANCE_TAB,
     ROLE: ROLES,
     ROLE_REQUEST: ROLES,
     ROLE_CHANGE_REQUEST: ROLES,
     ACCESS_REVIEW: ROLES,
     ATTENDANCE_AGENT: TERMINALS,
     ATTENDANCE_DEVICE: TERMINALS,
-    ATTENDANCE_CODE: TIME,
+    ATTENDANCE_CODE: CORRECTS,
     ATTENDANCE_DAY_DECISION: TIME,
-    ATTENDANCE_DISCREPANCY: TIME,
-    ATTENDANCE_IMPORT: TIME,
+    ATTENDANCE_DISCREPANCY: ["payroll.view"],
+    ATTENDANCE_IMPORT: CORRECTS,
     ATTENDANCE_PUNCH: TIME,
-    MISSING_PUNCH_REQUEST: TIME,
-    MISSION_REQUEST: TIME,
-    OVERTIME_APPROVAL: TIME,
-    PERMISSION_REQUEST: TIME,
+    MISSING_PUNCH_REQUEST: CORRECTS,
+    MISSION_REQUEST: ["attendance.approve_missions"],
+    OVERTIME_APPROVAL: ["attendance.approve_overtime"],
+    PERMISSION_REQUEST: ["attendance.approve_permissions"],
     CHECK_IN_PHONE: ["attendance.approve_devices"],
     FACE_REVIEW: ["attendance.approve_face"],
 }
@@ -97,6 +121,8 @@ const CLIENT_PEOPLE: AnyOf = ["client_accounts.view"]
 const TAX: AnyOf = ["tax.view"]
 const FACES: AnyOf = ["attendance.approve_face"]
 const RATED: AnyOf = ["employees.view_appraisal"]
+const NAME_CHANGES: AnyOf = ["profile_requests.review"]
+const PORTAL_SETTINGS: AnyOf = ["client_messages.manage"]
 
 /** An act that says more than its item does, such as cash given to a person: what else reading it needs. */
 export const ACTION_NEEDS: Record<string, AnyOf> = {
@@ -109,6 +135,9 @@ export const ACTION_NEEDS: Record<string, AnyOf> = {
     RESET_USER_POINTS: RATED, RESET_ALL_POINTS: RATED,
     REQUEST_FACE_REVERIFY: FACES, REQUIRE_FACE_VERIFICATION: FACES, STOP_FACE_VERIFICATION: FACES,
     ACCEPT_FACE_CONSENT: FACES, WITHDRAW_FACE_CONSENT: FACES, VIEW_FACE_PHOTO: FACES,
+    REQUEST_PROFILE_UPDATE: NAME_CHANGES, APPROVE_PROFILE_UPDATE: NAME_CHANGES, REJECT_PROFILE_UPDATE: NAME_CHANGES,
+    // On a punch the system flagged.
+    ACCEPT_FLAGGED_CHECK_IN: CORRECTS, REJECT_FLAGGED_CHECK_IN: CORRECTS,
     // On a task or an obligation.
     APPLY_TASK_PENALTY: PAY,
     RATE_TASK: ["tasks.rate", "employees.view_appraisal"], RATE_OBLIGATION: ["obligations.rate", "employees.view_appraisal"],
@@ -122,6 +151,29 @@ export const ACTION_NEEDS: Record<string, AnyOf> = {
     CLIENT_TRUST_DEVICE: CLIENT_PEOPLE, CLIENT_REMOVE_TRUSTED_DEVICE: CLIENT_PEOPLE,
     UPDATE_TAX_POSITION: TAX, UPDATE_TAX_POSITION_NOT_EMAILED: TAX, SHOW_TAX_NOTICE: TAX, HIDE_TAX_NOTICE: TAX,
     START_CLIENT_PORTAL_PREVIEW: ["client_portal.preview"], END_CLIENT_PORTAL_PREVIEW: ["client_portal.preview"],
+}
+
+/**
+ * What reading an act on the company itself needs. One that isn't here is
+ * told as done, and its details as hidden: the company's settings hold what
+ * Nizmo agreed with it too.
+ */
+export const COMPANY_ACTS: Record<string, Needs> = {
+    // Each setting for itself: SETTING_NEEDS.
+    UPDATE_COMPANY: EVERYONE,
+    UPDATE_PAYROLL_DEDUCTIONS: PAYROLL_TAB, UPDATE_SALARY_ADVANCE_POLICY: PAYROLL_TAB,
+    SET_ATTENDANCE_PAYROLL_FROM: ATTENDANCE_TAB, CONFIRM_FACE_LEGAL: ATTENDANCE_TAB, WITHDRAW_FACE_LEGAL: ATTENDANCE_TAB,
+    COPY_ROLES: ROLES, SET_DEFAULT_ROLE: ROLES,
+    CLIENT_MFA_POLICY: PORTAL_SETTINGS,
+}
+
+/** Who's told a company's setting changed: whoever is shown the tab it's on, as its settings API answers (visibleSettingsTabs). One that isn't here is nobody's. */
+export const SETTING_NEEDS: Record<string, Needs> = {
+    ...Object.fromEntries((COMPANY_SETTINGS_TABS as readonly CompanySettingsTab[]).flatMap(tab => tab.fields.map((field): [string, AnyOf] => [field, [{ tab: tab.key as CompanySettingsTabKey }]]))),
+    ...Object.fromEntries(Object.values(AUTOMATIC_FIELD).map((field): [string, AnyOf] => [field, [{ tab: "notifications" }]])),
+    taxClaimsSource: PORTAL_SETTINGS, taxUpdateEmails: PORTAL_SETTINGS,
+    // On every page its people open.
+    name: EVERYONE, nameAr: EVERYONE, moduleLabels: EVERYONE, moduleIcons: EVERYONE,
 }
 
 /** Done by one of a client's own people, who have no account among the company's: nobody is named as having done it. */
@@ -145,35 +197,62 @@ export type StoredEntry = {
 type Json = Record<string, unknown>
 export const isObject = (v: unknown): v is Json => typeof v === "object" && v !== null && !Array.isArray(v)
 
-const holds = (actor: Actor, any: AnyOf) => any.some(permission => canCompanyWide(actor, permission))
+const own = <T>(of: Record<string, T>, key: string): T | null => Object.prototype.hasOwnProperty.call(of, key) ? of[key] : null
+
+function meets(reader: Reader, need: Need): boolean {
+    if (typeof need === "string") return canCompanyWide(reader, need)
+    return "tab" in need ? reader.settings.tabs.includes(need.tab) : reader.settings[need.setsUp]
+}
+const holds = (reader: Reader, needs: Needs) => needs === EVERYONE || needs.some(need => meets(reader, need))
 
 /** What the item an entry is on needs, or null for one that's no company's to read. */
-function needsOf(entry: Pick<StoredEntry, "entityType" | "details">): AnyOf | null {
+function needsOf(entry: Pick<StoredEntry, "entityType" | "details">): Needs | null {
     // More time asked for, on a task or on an obligation.
-    if (entry.entityType === "DEADLINE_REQUEST" && isObject(entry.details) && entry.details.obligationId) return ITEM_NEEDS.OBLIGATION
-    return Object.prototype.hasOwnProperty.call(ITEM_NEEDS, entry.entityType) ? ITEM_NEEDS[entry.entityType as keyof typeof ITEM_NEEDS] : null
+    if (entry.entityType === "DEADLINE_REQUEST" && isObject(entry.details) && entry.details.obligationId) return ["obligations.extend"]
+    return own(ITEM_NEEDS, entry.entityType)
 }
 
 /** Whether this reader may open the item an entry is on. */
-export function seesItem(actor: Actor, entry: Pick<StoredEntry, "entityType" | "details">): boolean {
+export function seesItem(reader: Reader, entry: Pick<StoredEntry, "entityType" | "details">): boolean {
     const needs = needsOf(entry)
-    return !!needs && holds(actor, needs)
+    return !!needs && holds(reader, needs)
 }
+
+/** The act an entry's words are of: a rollback says what the one it undid said. */
+const actOf = (entry: Pick<StoredEntry, "action" | "details">): string =>
+    entry.action === "ROLL_BACK" && isObject(entry.details) && typeof entry.details.rolledBack === "string" ? entry.details.rolledBack : entry.action
 
 /** Whether this reader may read what an entry says: its item is theirs to open, and so is what the act was about. */
-export function seesDetails(actor: Actor, entry: Pick<StoredEntry, "action" | "entityType" | "details">): boolean {
-    if (!seesItem(actor, entry)) return false
-    // A rollback says what the act it undid said.
-    const undone = entry.action === "ROLL_BACK" && isObject(entry.details) && typeof entry.details.rolledBack === "string" ? entry.details.rolledBack : null
-    const action = undone ?? entry.action
+export function seesDetails(reader: Reader, entry: Pick<StoredEntry, "action" | "entityType" | "details">): boolean {
+    if (!seesItem(reader, entry)) return false
+    const action = actOf(entry)
+    if (entry.entityType === "COMPANY") {
+        const needs = own(COMPANY_ACTS, action)
+        return !!needs && holds(reader, needs)
+    }
     // A client's person's new password, and not an employee's.
-    if (action === "PASSWORD_RESET" && entry.entityType === "VENDOR") return holds(actor, CLIENT_PEOPLE)
-    const more = Object.prototype.hasOwnProperty.call(ACTION_NEEDS, action) ? ACTION_NEEDS[action] : null
-    return !more || holds(actor, more)
+    if (action === "PASSWORD_RESET" && entry.entityType === "VENDOR") return holds(reader, CLIENT_PEOPLE)
+    const more = own(ACTION_NEEDS, action)
+    return !more || holds(reader, more)
 }
 
-/** Pay, wherever it's said: a person's edited account has their salary among the rest of it. */
-const PAY_FIELDS = new Set(["salary", "salaryEffective", "salaryReason", "payable", "netPay", "personDeductions", "otherDebts"])
+/** What an ID may be of, once it's found in the company. */
+export type NamedKind = "person" | "nizmo" | "role" | "task" | "obligation" | "client" | "section" | "account" | "location"
+export type Named = { kind: NamedKind; name: string }
+
+/** Whose name an entry on something else says: people's always, a role's as theirs, and the rest to whoever may open it. */
+export const KIND_NEEDS: Record<NamedKind, Needs> = {
+    person: EVERYONE, nizmo: EVERYONE, role: EVERYONE,
+    task: ["tasks.view"], obligation: ["obligations.view"], client: ["clients.view"], section: ["records.view"],
+    account: ["cash_accounts.manage"], location: ["locations.view"],
+}
+
+/** A field that needs more than its entry does, wherever it's said: pay, such as a person's salary in their edited account; the points of their appraisal; and the names of other items, kept as typed. */
+const FIELD_NEEDS: Record<string, Needs> = {
+    salary: PAY, salaryEffective: PAY, salaryReason: PAY, payable: PAY, netPay: PAY, personDeductions: PAY, otherDebts: PAY,
+    pointsChange: RATED, pointsDeducted: RATED,
+    taskTitle: KIND_NEEDS.task, taskTitles: KIND_NEEDS.task, obligationTitle: KIND_NEEDS.obligation, clientName: KIND_NEEDS.client, clientNameAr: KIND_NEEDS.client,
+}
 
 /** What only Nizmo reads: technical, its own hold over the company, a file's address, and whoever wrote something by a name with nothing to say whose. */
 const LEFT_OUT = new Set([
@@ -211,27 +290,34 @@ export function idsIn(value: unknown, into = new Set<string>()): Set<string> {
     return into
 }
 
-/** A value with the IDs in it named; undefined where there's nothing left to say. */
-function named(value: unknown, reference: boolean, nameOf: (id: string) => string | null, seesPay: boolean): unknown {
-    if (isId(value)) return nameOf(value) ?? (reference ? GONE : undefined)
+/** How an entry's fields are read: whose name each ID is, and what this reader may see. Without a reader, as if they saw it all. */
+type Reading = { nameOf: (id: string) => Named | null; reader: Reader | null }
+
+/** A value with the IDs in it named, or hidden where the name is of what this reader may not open; undefined where there's nothing left to say. */
+function named(value: unknown, reference: boolean, reading: Reading): unknown {
+    if (isId(value)) {
+        const it = reading.nameOf(value)
+        if (!it) return reference ? GONE : undefined
+        return !reading.reader || holds(reading.reader, KIND_NEEDS[it.kind]) ? it.name : HIDDEN
+    }
     if (Array.isArray(value)) {
-        const kept = value.map(one => named(one, reference, nameOf, seesPay)).filter(one => one !== undefined)
+        const kept = value.map(one => named(one, reference, reading)).filter(one => one !== undefined)
         return value.length > 0 && kept.length === 0 ? undefined : kept
     }
-    return isObject(value) ? shownFields(value, { nameOf, seesPay, reference }) : value
+    return isObject(value) ? shownFields(value, reading, { reference }) : value
 }
 
 /** What a reader sees of an entry's fields, at any depth; undefined where that is nothing. */
-function shownFields(fields: Json, { nameOf, seesPay, reference = false, without = [] }: {
-    nameOf: (id: string) => string | null; seesPay: boolean; reference?: boolean; without?: readonly string[]
-}): Json | undefined {
+function shownFields(fields: Json, reading: Reading, { reference = false, without = [] }: { reference?: boolean; without?: readonly string[] } = {}): Json | undefined {
     const out: Json = {}
     for (const [key, value] of Object.entries(fields)) {
         if (LEFT_OUT.has(key) || SECRET.test(key) || isId(key) || without.includes(key) || value === undefined) continue
-        if (PAY_FIELDS.has(key) && !seesPay) { out[key] = HIDDEN; continue }
-        const as = Object.prototype.hasOwnProperty.call(NAMED_AS, key) ? NAMED_AS[key] : null
+        const needs = own(FIELD_NEEDS, key)
+        // Nothing there, nothing hidden.
+        if (needs && value !== null && reading.reader && !holds(reading.reader, needs)) { out[key] = HIDDEN; continue }
+        const as = own(NAMED_AS, key)
         if (!as && /(^id|Ids?)$/.test(key)) continue
-        const shown = named(value, !!as || reference || EITHER.has(key), nameOf, seesPay)
+        const shown = named(value, !!as || reference || EITHER.has(key), reading)
         if (shown !== undefined) out[as ?? key] = shown
     }
     return Object.keys(out).length > 0 ? out : undefined
@@ -241,26 +327,36 @@ function shownFields(fields: Json, { nameOf, seesPay, reference = false, without
  * What a reader is told an entry changed and kept, or that it's hidden. The
  * item's own name, said already as what the entry is on, isn't said again.
  */
-export function shownEntry(actor: Actor, entry: StoredEntry, nameOf: (id: string) => string | null, itemName: string | null):
+export function shownEntry(reader: Reader, entry: StoredEntry, nameOf: (id: string) => Named | null, itemName: string | null):
     { hidden: true } | { hidden: false; details: unknown; before: unknown; after: unknown } {
     const never = LEFT_OUT_OF[entry.action] ?? []
-    if (!seesDetails(actor, entry)) {
-        // Nothing's hidden where nobody would be told anything, as of a sign-in.
-        const says = [entry.details, entry.before, entry.after].some(part => isObject(part) && shownFields(part, { nameOf: () => GONE, seesPay: true, without: never }))
-        return says ? { hidden: true } : { hidden: false, details: null, before: null, after: null }
-    }
-    const seesPay = canCompanyWide(actor, "salary.view")
+    const parts = [entry.details, entry.before, entry.after]
+    // Nothing's hidden where nobody would be told anything, as of a sign-in.
+    const says = (without: (part: Json) => readonly string[]) => parts.some(part => isObject(part) && shownFields(part, { nameOf, reader: null }, { without: [...never, ...without(part)] }))
+    if (!seesDetails(reader, entry)) return says(() => []) ? { hidden: true } : { hidden: false, details: null, before: null, after: null }
+
+    // A company's settings, each for whoever is shown its tab. One that isn't
+    // theirs isn't named either: the Super Admin keeps the tab itself from
+    // them. A rollback's own words say which act it undid, and why.
+    const settings = entry.entityType === "COMPANY" && actOf(entry) === "UPDATE_COMPANY"
+    const itsOwn = (part: Json) => part === entry.details && entry.action === "ROLL_BACK" ? Object.keys(part) : []
+    const notTheirs = (part: Json) => !settings ? [] : Object.keys(part).filter(key => {
+        const needs = own(SETTING_NEEDS, key)
+        return !itsOwn(part).includes(key) && !(needs && holds(reader, needs))
+    })
+    if (settings && says(itsOwn) && !says(part => [...itsOwn(part), ...notTheirs(part)])) return { hidden: true }
+
     // A record is said by its section and its client.
     const itemNames = itemName ? [itemName, ...itemName.split(/[,،] /)] : []
-    const part = (value: unknown, own: boolean) => {
+    const part = (value: unknown, once: boolean) => {
         if (!isObject(value)) return null
         // As typed, or by its ID: whose request it is, or whose fee.
         const said = (key: string) => {
-            const it = isId(value[key]) ? NAMED_AS[key] && nameOf(value[key]) : ["name", "title", "taskTitle", "userName"].includes(key) && value[key]
+            const it = isId(value[key]) ? NAMED_AS[key] && nameOf(value[key])?.name : ["name", "title", "taskTitle", "userName"].includes(key) && value[key]
             return !!it && itemNames.includes(it as string)
         }
-        const again = own ? Object.keys(value).filter(said) : []
-        return shownFields(value, { nameOf, seesPay, without: [...never, ...again] }) ?? null
+        const again = once ? Object.keys(value).filter(said) : []
+        return shownFields(value, { nameOf, reader }, { without: [...never, ...notTheirs(value), ...again] }) ?? null
     }
     // A name that changed is the change: said again whole.
     const changed = isObject(entry.before) && isObject(entry.after)
@@ -273,8 +369,8 @@ export function shownEntry(actor: Actor, entry: StoredEntry, nameOf: (id: string
  * nothing by their name. The rest, such as a task's title or a client, only to
  * whoever may open it.
  */
-export function namesItem(actor: Actor, entry: Pick<StoredEntry, "entityType" | "details">): boolean {
-    return isPersonItem(entry.entityType) || entry.entityType === "COMPANY" || entry.entityType === "PAYROLL" || seesItem(actor, entry)
+export function namesItem(reader: Reader, entry: Pick<StoredEntry, "entityType" | "details">): boolean {
+    return isPersonItem(entry.entityType) || entry.entityType === "COMPANY" || entry.entityType === "PAYROLL" || seesItem(reader, entry)
 }
 
 /** Where an entry's item is a person: whose request, pay or punch it was. */

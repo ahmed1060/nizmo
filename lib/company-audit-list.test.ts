@@ -17,6 +17,10 @@ const db = {
     user: model(), superAdmin: model(), task: model(), obligation: model(), client: model(), recordSection: model(), clientRecord: model(), role: model(),
     request: model(), taskRequest: model(), company: model(), dayOffRequest: model(), salaryAdvance: model(), debt: model(), expense: model(), cashAccount: model(), location: model(),
 }
+/** What of its settings the company's people are shown (CompanyService.settingsExposure). */
+const ALL_TABS = ["general", "branding", "payroll", "attendance", "tasks", "obligations"]
+const exposure = (adminSettingsTabs: string[]) => ({ id: "c1", adminSettingsEnabled: true, adminSettingsTabs, terminalsSetupByCompany: true, taxServerSetupByCompany: true, package: null })
+const company = Object.assign(db.company, { findUnique: vi.fn(async (_: any): Promise<any> => null) })
 const state = { session: null as any }
 vi.mock("@/lib/prisma", () => ({ prisma: db }))
 vi.mock("next-auth", () => ({ getServerSession: async () => state.session }))
@@ -51,6 +55,7 @@ beforeEach(() => {
     db.auditLog.findMany.mockResolvedValue([])
     db.auditLog.count.mockResolvedValue(0)
     db.auditLog.groupBy.mockResolvedValue([])
+    company.findUnique.mockResolvedValue(exposure(ALL_TABS))
     db.user.findMany.mockImplementation(table([MONA, LAILA]))
     db.task.findMany.mockImplementation(table([{ id: id(3), title: "VAT return" } as any]))
     db.client.findMany.mockImplementation(table([{ id: id(4), name: "Horizon Trading", nameAr: "الأفق للتجارة" } as any]))
@@ -159,6 +164,33 @@ describe("what each entry says", () => {
     it("says what a deleted item was called, with no link", async () => {
         db.auditLog.findMany.mockResolvedValue([row({ action: "DELETE_TASK", entityId: id(9), before: { title: "Renew the licence", status: "PENDING" } })])
         expect((await ask()).list.data[0]).toMatchObject({ item: { name: "Renew the licence", href: null }, before: { status: "PENDING" } })
+    })
+})
+
+describe("what the company's settings and its other items keep to themselves", () => {
+    it("is asked of the company itself: a tab the Super Admin hides says nothing here", async () => {
+        const recovery = row({ action: "UPDATE_COMPANY", entityType: "COMPANY", entityId: "c1", details: { debtRecoveryPercent: { old: 25, new: 40 } } })
+        const place = row({ id: "a2", action: "CREATE_WORK_LOCATION", entityType: "WORK_LOCATION", entityId: id(8), details: { name: "Head office", latitude: 30.1, longitude: 31.2, officeIpRanges: ["10.0.0.0/8"] } })
+        db.auditLog.findMany.mockResolvedValue([recovery, place])
+        expect((await ask()).list.data).toMatchObject([{ details: { debtRecoveryPercent: { new: 40 } } }, { item: { name: "Head office" }, details: { latitude: 30.1 } }])
+        company.findUnique.mockResolvedValue(exposure(["general"]))
+        const { list } = await ask()
+        expect(list.data).toMatchObject([{ hidden: true, details: null }, { hidden: true, item: { name: null }, details: null }])
+        expect(JSON.stringify(list)).not.toMatch(/debtRecovery|Head office|30\.1|10\.0/)
+        expect(company.findUnique.mock.calls.every(([{ where }]) => where.id === "c1")).toBe(true)
+        // Nor is it found by its name.
+        expect((await ask("?search=head")).list.total).toBe(0)
+        // No company, no settings.
+        company.findUnique.mockResolvedValue(null)
+        expect((await ask()).list.data[0].hidden).toBe(true)
+    })
+
+    it("names a renewal's task only to whoever may open tasks", async () => {
+        db.auditLog.findMany.mockResolvedValue([row({ action: "RENEW_NOTE", entityType: "NOTE", entityId: id(8), details: { files: 1, taskId: id(3) } })])
+        const { list } = await ask("", { session: holding("records.view") })
+        expect(list.data[0].details).toEqual({ files: 1, taskTitle: "[REDACTED]" })
+        expect(JSON.stringify(list)).not.toContain("VAT")
+        expect((await ask("", { session: holding("records.view", "tasks.view") })).list.data[0].details).toEqual({ files: 1, taskTitle: "VAT return" })
     })
 })
 
