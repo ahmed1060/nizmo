@@ -21,6 +21,12 @@ export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     },
     {
         on: "2026-12-31",
+        prs: [667],
+        en: "The nightly clean-up deletes raw punches once their own year and the next are over, only those on days a payroll or a final settlement locked: 2026's from January 2028 (lib/services/attendance-punch-retention.service.ts). Attendance days and payslips stay as they are, each deletion is in the audit log, and a paid month that old isn't worked out again. No migration, no new permission.",
+        ar: "تحذف المهمة الليلية البصمات الخام بعد انتهاء سنتها والسنة التالية لها، وفقط ما كان منها في أيام أقفلها كشف رواتب أو تسوية نهائية: بصمات ٢٠٢٦ بدءًا من يناير ٢٠٢٨ (lib/services/attendance-punch-retention.service.ts). وتبقى أيام الحضور وقسائم الرواتب كما هي، ويُسجَّل كل حذف في سجل المراجعة، ولا يُعاد حساب شهر مصروف بهذا القِدم. بلا ترحيل ولا صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-31",
         prs: [664],
         en: "A red alert, in the bell and on your devices, when a company's refused check-ins suddenly rise: 10 or more in 24 hours, of at least 3 employees, and 3 times what's usual there. It's for Super Admins only, and opens on Check-in review, which now shows why they were refused and whose they were. It stays until one of you marks it reviewed, which is kept in the audit log. Only check-ins refused in the app count, not flagged ones or a fingerprint terminal's. No migration, no new permission.",
         ar: "تنبيه أحمر في الجرس وعلى أجهزتك عند ارتفاع تسجيلات الحضور المرفوضة فجأة في إحدى الشركات: ١٠ تسجيلات مرفوضة أو أكثر خلال ٢٤ ساعة، من ٣ موظفين على الأقل، وبما يبلغ ٣ أضعاف المعتاد فيها. يصل إلى السوبر أدمن فقط، ويفتح صفحة مراجعة تسجيلات الحضور التي تعرض الآن أسباب الرفض وأسماء أصحابها. ويبقى ظاهرًا حتى يضغط أحدكم «تمت المراجعة»، ويُحفظ ذلك في سجل المراجعة. ولا يُحسب إلا ما رُفض في التطبيق، دون ما ينتظر المراجعة أو بصمات الأجهزة. بلا ترحيل ولا صلاحية جديدة.",

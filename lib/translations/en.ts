@@ -880,6 +880,7 @@ export const en = {
         audit_action_SYSTEM_CLEANUP: "System: asset cleanup",
         audit_action_SYSTEM_PRUNE_LOGS: "System: log pruning",
         audit_action_SYSTEM_PRUNE_NOTIFICATIONS: "System: notification pruning",
+        audit_action_SYSTEM_PRUNE_PUNCHES: "System: old punches deleted",
         audit_action_SYSTEM_DAY_OFF_RESET: "System: annual day off reset",
         audit_action_SYSTEM_DAILY_CHECK: "System: daily cron check",
         audit_action_CREATE_DAY_OFF_REQUEST: "Created day off request",

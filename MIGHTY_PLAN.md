@@ -5,8 +5,8 @@ word, with a status for each point. New plans go in it too. It was put together
 on 31 December 2026, from `main` at `4b57c297`, and the 14 files it came from
 were then deleted.
 
-It holds 1797 points: 1388 done, and 153 pieces of work still open (§2).
-Of the ones done, 70 are verified and 1318 aren't yet.
+It holds 1797 points: 1390 done, and 152 pieces of work still open (§2).
+Of the ones done, 70 are verified and 1320 aren't yet.
 
 ## 1. How to read it
 
@@ -67,7 +67,7 @@ View raw, or in an editor.
 | `TAX_SERVER_PLAN.md` | 38 | 27 | 2 | 7 | 1 | 1 | 0 |
 | `TAX_SERVER_BUILD_PLAN.md` | 31 | 20 | 2 | 8 | 0 | 1 | 0 |
 | `FIRST_CHANGES_PLAN.md` | 12 | 10 | 0 | 0 | 1 | 1 | 0 |
-| `ATTENDANCE_PLAN.md` | 247 | 162 | 10 | 45 | 14 | 16 | 14 |
+| `ATTENDANCE_PLAN.md` | 247 | 164 | 10 | 43 | 14 | 16 | 14 |
 | `CLIENTS_PLAN.md` | 159 | 134 | 0 | 0 | 19 | 6 | 8 |
 | `CLIENT_PORTAL_PLAN.md` | 112 | 84 | 1 | 10 | 13 | 4 | 0 |
 | `CLIENT_PORTAL_ROUND_2_PLAN.md` | 70 | 60 | 3 | 3 | 1 | 3 | 0 |
@@ -77,7 +77,7 @@ View raw, or in an editor.
 | `UI_PLAN.md` | 420 | 389 | 1 | 0 | 10 | 20 | 7 |
 | `mobile/RELEASE_PLAN.md` | 52 | 4 | 5 | 41 | 0 | 2 | 0 |
 | Everything else (§5.15) | 34 | 25 | 2 | 3 | 2 | 2 | 1 |
-| **All** | 1797 | 1388 | 32 | 172 | 121 | 84 | 70 |
+| **All** | 1797 | 1390 | 32 | 170 | 121 | 84 | 70 |
 
 ## 2. What's open now
 
@@ -132,9 +132,8 @@ is listed once. The first groups are in the owner's order.
 - **Not started** · LATER_CHANGES_PLAN.md §7.35 · moved-place-recheck: Moving a task's place re-checks only locations with proof
 - **Not started** · LATER_CHANGES_PLAN.md §7.35 · company-without-app: A company without the app: browser locations wait for their reviewer. Part of the same decision; waits for the review
 
-### Decided in a plan, and found missing or partial in the code (3)
+### Decided in a plan, and found missing or partial in the code (2)
 
-- **Not started** · ATTENDANCE_PLAN.md §15 · prune-punches: Delete old raw scans of paid months. First due in January 2028 by its own rule
 - **Not started** · CLIENT_PORTAL_ROUND_2_PLAN.md §3, What is sent · tax-position-bell: Tax position updated: a line in the client's bell. Decided (lines 257 and 265) and never built, though every plan says round 2 is done; the email exists
 - **Not started** · ROLES_PLAN.md §3.2 · audit-view: A company's own people can read its audit log. The permission exists and nothing checks it; no other plan file takes it up
 
@@ -1151,7 +1150,7 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | Round 1 · direct-push-last | Dropped | - | Terminals sending straight to Nizmo come last | replaced by round 9 decision 1; built in #291 to #299. replaced by two ways to connect, picked per terminal |
 | Round 2 | Done | No | Product decisions: app, exceptions, Ramadan hours, lateness, overtime, add-on | #9 to #27; app/api/attendance, lib/attendance/policy.ts. the table has no decision 9: numbering jumps from 8 to 10 |
 | Round 3 | Done | No | Refinements: one phone, roles, permission hours, simulator, holidays | #2 to #27; lib/services/attendance-policy.service.ts, app/api/attendance/policy/simulate |
-| Round 3 · punch-retention | Not started | No | Raw scans kept this year plus one, then pruned for paid months | app/api/cron/prune deletes no AttendancePunch; no attendancePunch.deleteMany on main. see section 15 |
+| Round 3 · punch-retention | Done | No | Raw scans kept this year plus one, then pruned for paid months | #667. see section 15 |
 | Round 4 | Done | No | Final decisions: verified phone, office IP, face matching, push, both kinds of staff | #20 to #27; lib/attendance/check-in-rules.ts, lib/services/attendance-check-in.service.ts |
 | Round 4 · plan-only | Dropped | - | Plan only: build starts after the website is complete | built from #9 on, 3 October. overtaken: the build has been done |
 | Round 5 | Done | No | Face set-up photo, system-wide legal switch, roles by the Super Admin | #27, #3; lib/services/face-verification.service.ts, lib/permissions. face checks built and switched off |
@@ -1273,8 +1272,8 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | §13.9 | Done | No | A template to fill for the file import | #272; lib/attendance/punch-template.ts, app/api/attendance/import-template |
 | §14 | Done | No | Who corrects attendance, never their own | attendance.correct in lib/permissions/catalogue.ts |
 | §14 · own-number | Done | No | HR may match their own employee number | #366. asked after the first customer's setup; no later try recorded |
-| §15 | In progress | No | How long attendance data is kept | face photos and frames deleted (#27); days kept. the pruning of old scans is not built |
-| §15 · prune-punches | Not started | No | Delete old raw scans of paid months | app/api/cron/prune/route.ts prunes logs, notices, one-time numbers and first contacts, not scans. first due in January 2028 by its own rule |
+| §15 | In progress | No | How long attendance data is kept | face photos and frames deleted (#27); days kept; old scans pruned (#667). the periods aren't checked against labour record rules |
+| §15 · prune-punches | Done | No | Delete old raw scans of paid months | #667: lib/services/attendance-punch-retention.service.ts, from app/api/cron/prune. Deletes nothing before January 2028 by its own rule |
 | §15 · labour-law-periods | Not started | No | Check keeping periods against labour record rules | no such check recorded. before any period is set |
 | §16 | Done | No | Two add-ons over HR: Terminals and Mobile App | #9, #361; lib/features/bundles.ts, add-on-sections.ts |
 | §17 | Done | Yes | Fingerprint terminals and the office agent | set up by the owner at the first customer's office on 21 November 2026, in production: 520 scans stored, none refused, a new scan showed in about 2 minutes (lines 3555-3579); agent/src, app/api/attendance/agents. true of a ZKTeco terminal read by the agent; the other ways have never met a real terminal |
@@ -12267,7 +12266,7 @@ by then, and this plan names real models and files that may have changed.
 
 ### ATTENDANCE_PLAN.md: Round 3 — refinements
 
-> **Status: Done** · **Verified: No** · open inside it: punch-retention
+> **Status: Done** · **Verified: No**
 
 | # | Topic | Decision |
 |---|---|---|
@@ -14306,7 +14305,7 @@ their own number.
 
 ## ATTENDANCE_PLAN.md §15. Retention
 
-> **Status: In progress** · **Verified: No** · open inside it: prune-punches, labour-law-periods
+> **Status: In progress** · **Verified: No** · open inside it: labour-law-periods
 
 `AttendanceDay` is kept as long as payslips are. Raw `AttendancePunch` rows are
 kept for the current year plus one, then punches belonging to locked days are
@@ -14317,6 +14316,28 @@ deleted on consent withdrawal, archiving or purge (§9.5). Flagged-check-in fram
 are deleted when the flag is resolved. Face-consent records are kept for as long as the consent is relevant
 plus whatever the consultation advises (§10). Exact periods confirmed against labour
 record-keeping requirements before they are set.
+
+**Raw punches, as built (#667, 31 December 2026).** The owner kept the period
+as it is above ("سيبها كده", 31 December). Every night, by the company's own
+calendar, a punch goes for good once it's from before the year before this one
+and its day is locked, by an approved payroll or a final settlement. 2026's go
+from 1 January 2028. The days stay, with first in, last out and how many
+punches they had; so do payslips. Each deletion is in the audit log.
+
+- **Kept, however old:** every punch of a calendar month that payroll hasn't
+  closed whole; a punch on a paid month's edge while the month beside it is open,
+  for the night shift between them; one nobody is matched to; one that counts on
+  no day, such as an owner's; and the company's first punch, as its days start
+  from it.
+- **Kept a year longer:** 31 December, for the night shift that ends in January.
+  Where January's payroll starts in December, the whole of that December and the
+  evening before it, as lateness is counted through a month in order.
+- **A paid month that old isn't worked out again.** Without its punches everyone
+  in it would read as absent, and as owing that back. A rebuild leaves it as it
+  was paid, with nothing recorded to settle, and the policy preview refuses it.
+- **Not settled:** the period against labour record-keeping rules
+  (labour-law-periods). Nothing is deleted before January 2028, so it can still
+  be made longer until then.
 
 ---
 
