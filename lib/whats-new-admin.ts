@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-31",
+        prs: [669],
+        en: "A company's own people can read its audit log, once you tick See the audit logs on their role: nobody has it now, and no new role starts with it. It's the one permission besides the dashboard's sections that can change on the locked Admin role. They see their own company's entries for the last 90 days, by name and with no IDs, and your acts there as the Nizmo team's. What's about pay, or anything else their role doesn't open, says that its details are hidden; what's a client's asks for See all clients too. System errors, packages and payments never show, and rolling back stays yours. The rules are in lib/company-audit.ts. No migration.",
+        ar: "يمكن لموظفي الشركة قراءة سجلات المراجعة الخاصة بها، بعد تحديد «عرض سجلات المراجعة» في أدوارهم: لا يحمل أحد هذه الصلاحية الآن، ولا يبدأ بها أي دور جديد. وهي الصلاحية الوحيدة، مع أقسام لوحة التحكم، التي يمكن تغييرها في دور المدير المقفل. وتظهر لهم إدخالات شركتهم وحدها لآخر ٩٠ يومًا، بالأسماء ودون معرّفات، ويظهر ما قمت به فيها باسم فريق Nizmo. وما يخص الرواتب، أو أي شيء لا يفتحه الدور، يظهر أن تفاصيله مخفية، وما يخص العملاء يتطلب أيضًا صلاحية عرض جميع العملاء. ولا تظهر أعطال النظام ولا الباقات ولا المدفوعات، ويبقى التراجع لك وحدك. والقواعد في lib/company-audit.ts. بلا ترحيل لقاعدة البيانات.",
+    },
+    {
+        on: "2026-12-31",
         prs: [668],
         en: "Each save of a client's tax position, uploaded or from the office's tax server, writes one CLIENT_TAX_POSITION notice a day for each activated account (tellPositionUpdated), whatever the company's taxUpdateEmails switch says. A later change that day marks it unread again and isn't pushed twice. Quiet as the email is: the server's first figures, and a run that changes nothing. No migration, no new permission.",
         ar: "كل حفظ للموقف الضريبي لعميل، من ملف مرفوع أو من خادم الضرائب في المكتب، يكتب تنبيه CLIENT_TAX_POSITION واحدًا في اليوم لكل حساب مفعّل (tellPositionUpdated)، أيًا كان مفتاح taxUpdateEmails للشركة. وأي تغيير لاحق في اليوم نفسه يعيده غير مقروء ولا يُرسل إلى الأجهزة مرة ثانية. ولا يُرسل شيء، كما في البريد، مع أول أرقام تصل من الخادم أو مع تشغيل لم يغيّر شيئًا. بلا ترحيل ولا صلاحية جديدة.",

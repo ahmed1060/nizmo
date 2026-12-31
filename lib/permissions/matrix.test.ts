@@ -11,15 +11,18 @@ describe("the permission matrix", () => {
     it("shows every permission, once, but those nothing checks yet", () => {
         const shown = PERMISSION_GROUPS.flatMap(g => g.permissions)
         // Reserved ones are left out, so no role promises access it does not
-        // give (catalogue.ts): the audit log. Company settings came off the
-        // list when a company's own people could be shown them.
+        // give (catalogue.ts). There are none: company settings came off the
+        // list when a company's own people could be shown them, and the audit
+        // log when they could read their own company's.
         expect(shown.sort()).toEqual(ALL.filter(p => !isReserved(p)).sort())
-        expect(ALL.filter(isReserved).sort()).toEqual(["audit.view"])
+        expect(ALL.filter(isReserved)).toEqual([])
         expect(PERMISSION_GROUPS.every(g => g.permissions.length > 0)).toBe(true)
     })
 
-    it("refuses saving a role or template with one nothing checks yet", () => {
-        expect(normalizeGrants([{ permission: "audit.view", scope: "COMPANY" }])).toEqual({ ok: false, errors: ["audit.view is not available yet"] })
+    it("offers the audit log, under settings, to any role or template, for the whole company alone", () => {
+        expect(PERMISSION_GROUPS.find(g => g.permissions.includes("audit.view"))!.key).toBe("settings")
+        expect(normalizeGrants([{ permission: "audit.view", scope: "COMPANY" }], { editableOnly: true })).toEqual({ ok: true, grants: { "audit.view": "COMPANY" } })
+        expect(normalizeGrants([{ permission: "audit.view", scope: "TEAM" }])).toMatchObject({ ok: false })
     })
 
     it("keeps statement approval out of editable roles", () => {

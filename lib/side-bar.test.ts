@@ -76,6 +76,18 @@ describe("the side bar", () => {
         expect(shape(viewer("TEAM_LEADER")).join(" ")).not.toContain("savedLists")
     })
 
+    it("offers a company's audit log to whoever's role has it, under Settings, and to no built-in role as it starts", () => {
+        for (const role of ["ADMIN", "TEAM_LEADER", "EMPLOYEE"]) {
+            const v = viewer(role, { companySettings: role === "ADMIN" })
+            expect(shape(v).join(" "), role).not.toContain("companyAuditLogs")
+            const given = shape({ ...v, can: (p: any) => p === "audit.view" || v.can(p) })
+            expect(given.at(-1), role).toBe(role === "ADMIN" ? "bottom: companySettings, savedLists, companyAuditLogs" : "bottom: companyAuditLogs")
+        }
+        // The Super Admin has every company's, once, under Operations.
+        expect(shape(viewer("SUPER_ADMIN")).join(" ")).not.toContain("companyAuditLogs")
+        expect(PAGES.companyAuditLogs).toEqual(PAGES.auditLogs)
+    })
+
     it("opens Costs to whoever records or approves client expenses and nothing else of it (§7.46, Codex on PR 528)", () => {
         const employee = viewer("EMPLOYEE")
         const only = (granted: string) => shape({ ...employee, can: (p: any) => p === granted }).join(" ")

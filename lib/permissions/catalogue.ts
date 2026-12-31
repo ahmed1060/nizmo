@@ -375,11 +375,14 @@ export const PERMISSIONS = {
 
     // --- Settings and audit --------------------------------------------------
     // A company's settings, the tabs the Super Admin shows it
-    // (ATTENDANCE_PLAN.md §5.2, lib/company-settings-access.ts). Reserved:
-    // the audit log is the Super Admin's page.
+    // (ATTENDANCE_PLAN.md §5.2, lib/company-settings-access.ts).
     "settings.view":            { code: 46, module: null, scopes: COMPANY },
     "settings.edit":            { code: 47, module: null, scopes: COMPANY, implies: ["settings.view"], lessWithout: ["salary.view"] },
-    "audit.view":               { code: 48, module: null, scopes: COMPANY, reserved: true },
+    // Their own company's audit log, and nobody else's (ROLES_PLAN.md §3.2,
+    // lib/services/company-audit.service.ts). No role starts with it, the
+    // built-in Admin's included (the owner, 31 December): the Super Admin
+    // ticks it on the roles that should have it, the locked Admin role too.
+    "audit.view":               { code: 48, module: null, scopes: COMPANY, lessWithout: ["salary.view"] },
 
     // --- Attendance (ATTENDANCE_PLAN.md §4.1, §14) ---------------------------
     // view_team: other people's punches and days. Everybody sees their own.
@@ -624,6 +627,15 @@ export function isPersonal(permission: Permission): boolean {
  */
 export function isHomeSection(permission: string): permission is Extract<Permission, `dashboard.${string}`> {
     return permission.startsWith("dashboard.") && isPermission(permission)
+}
+
+/**
+ * Whether the locked built-in Admin role may gain or lose a permission: what
+ * its Home shows, and the company's audit log, which no role starts with and
+ * the Super Admin gives when they choose to (the owner, 31 December).
+ */
+export function changesOnLockedRole(permission: string): permission is Permission {
+    return isHomeSection(permission) || permission === "audit.view"
 }
 
 /** Another area's permissions this one can't work without (see `requires`). */

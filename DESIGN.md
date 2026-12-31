@@ -396,9 +396,10 @@ These are built once, in the building-blocks PR, and every page uses them
     of the module's, drawn as the others are, and filled on its page;
   - at the bottom, under a hairline, and staying there while the groups
     above them scroll: **Settings** (`Sliders`), a button drawn as an item
-    with a caret at its end, which folds open on Company settings and Saved
-    lists, indented under a hairline at their start. Open until it's folded;
-    this browser keeps which. Nobody with neither has it (the side bar
+    with a caret at its end, which folds open on Company settings, Saved
+    lists and Audit logs, the last for whoever's role has it (`ROLES_PLAN.md`
+    §3.2), indented under a hairline at their start. Open until it's folded;
+    this browser keeps which. Nobody with none of them has it (the side bar
     mock-up's E, picked on 2026-12-14; `LATER_CHANGES_PLAN.md` §7.59).
     Roles and access was beside them until it left the app on 2026-12-14;
   - under it, **About Nizmo** (`Info`), quiet in `--muted` at `--text-sm`,
@@ -4435,7 +4436,7 @@ These are built once, in the building-blocks PR, and every page uses them
     Attendance and My attendance `Clock`, Requests `Tray`, Task requests `ListPlus`, Costs `Coins`,
     Payroll `Receipt`, My payslips `FileText`, My custody `Wallet`,
     Saved lists `ListChecks`,
-    Company settings `GearSix`;
+    Company settings `GearSix`, Audit logs `ClipboardText`;
   - the Super Admin's: Companies `Buildings`, Packages `Package`, All users
     `UsersThree`, Role templates `Stack`, Policy templates `Clock`, Public
     holidays `CalendarBlank`, Terminal brands `Fingerprint`, Client
