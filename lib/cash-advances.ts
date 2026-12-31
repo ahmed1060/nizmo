@@ -146,6 +146,20 @@ export function owedAsGiven(details: Record<string, unknown>): number {
     return Math.max(0, -before)
 }
 
+/**
+ * The same, from their other running custody entries, once the audit entry has
+ * been cleared after its 90 days. Entries within a minute of it may have been
+ * written on either side of it, so those count only where they'd have it owe
+ * less: this never says more was owed than was.
+ */
+export function owedFromEntries(others: readonly { amount: number; createdAt: Date }[], givenAt: Date): number {
+    const before = others.reduce((sum, e) => {
+        const apart = e.createdAt.getTime() - givenAt.getTime()
+        return apart < -60_000 || (apart <= 60_000 && e.amount > 0) ? cents(sum + e.amount) : sum
+    }, 0)
+    return Math.max(0, -before)
+}
+
 /** A settlement can reduce a negative running balance as far as zero. */
 export function settlementBalanceAfter(balance: number, amount: number): number | null {
     return balance < 0 && amount > 0 && amount <= -balance ? cents(balance + amount) : null

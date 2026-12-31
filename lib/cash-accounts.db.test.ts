@@ -159,6 +159,11 @@ describe.skipIf(!maintenance)("cash accounts and custody in PostgreSQL", () => {
         // Given by mistake, it's taken back though they're still below zero:
         // the company owes them what it did before, and no more.
         const movement = await prisma.cashAccountMovement.findFirstOrThrow({ where: { accountId: account.id, kind: "CUSTODY" } })
+        // Not once they've left, though: their final settlement has paid it.
+        await db.query(`UPDATE "User" SET status = 'ARCHIVED' WHERE id = $1`, [receiver])
+        await expect(custody.reverseAccountFunding(manager, "one", account.id, movement.id, "Entered in error"))
+            .rejects.toThrow("CASH_ACCOUNT_REVERSAL_SPENT")
+        await db.query(`UPDATE "User" SET status = 'ACTIVE' WHERE id = $1`, [receiver])
         await custody.reverseAccountFunding(manager, "one", account.id, movement.id, "Entered in error")
         expect(await custody.heldBy("one", receiver)).toBe(-2663)
         expect(Number((await prisma.cashAccount.findUniqueOrThrow({ where: { id: account.id } })).balance)).toBe(-155)

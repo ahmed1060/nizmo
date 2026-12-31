@@ -7249,6 +7249,7 @@ role may hold custody are given it.
   must not invent. What the company owed them already as they were given it is
   the exception: that part paid the debt and was never held, so taking it back
   only has it owed again. Rolling custody back (§7.66) follows the same rule.
+  Not once they've left: their final settlement has paid what was owed.
 - **Kept from before:** the check that a giver may give custody to that
   person, §7.42's rules for custody below zero and settling it, and §7.42's
   switch for custody for a task or a client.
