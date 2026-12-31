@@ -12,8 +12,8 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-31",
-        en: "While you have an open task for a client, you now see that client and its records, even if you weren't added to it. What you can open and change there is what your role allows. Its records' expiry reminders reach you too. Once the task is approved or rejected, or given to someone else, only the client's name on it stays.",
-        ar: "أصبح يظهر لك العميل وسجلاته ما دامت لديك مهمة مفتوحة له، حتى إن لم تكن مضافًا إليه. ويبقى ما يمكنك فتحه وتعديله بحسب دورك، وتصلك تنبيهات انتهاء سجلاته أيضًا. وبعد قبول المهمة أو رفضها أو نقلها إلى غيرك، يبقى اسم العميل فقط ظاهرًا عليها.",
+        en: "While you have an open task or obligation for a client, you now see that client and its records, even if you weren't added to it. What you can open and change there is what your role allows. Its records' expiry reminders reach you too. Once that work is approved or rejected, or given to someone else, only the client's name on it stays.",
+        ar: "أصبح يظهر لك العميل وسجلاته ما دام لديك مهمة مفتوحة أو التزام مفتوح له، حتى إن لم تكن مضافًا إليه. ويبقى ما يمكنك فتحه وتعديله بحسب دورك، وتصلك تنبيهات انتهاء سجلاته أيضًا. وبعد قبول هذا العمل أو رفضه أو نقله إلى غيرك، يبقى اسم العميل فقط ظاهرًا عليه.",
     },
     {
         on: "2026-12-31",

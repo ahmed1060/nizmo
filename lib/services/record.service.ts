@@ -280,10 +280,10 @@ async function removeFiles(files: readonly RecordFile[], companyId: string) {
  * Who a record's notices go to: everyone at work who sees its client and may
  * open its records, whoever added it (the owner, 31 December;
  * CLIENTS_PLAN.md §9.2). That's the client's responsible accountant, the
- * others who work on it, whoever has an open task for it, and whoever sees
- * every client; each once, however many ways they see it. Null in a company
- * whose package has no records: its people aren't owed one, as its link
- * opens for nobody there.
+ * others who work on it, whoever has an open task or obligation for it, and
+ * whoever sees every client; each once, however many ways they see it. Null
+ * in a company whose package has no records: its people aren't owed one, as
+ * its link opens for nobody there.
  */
 async function toldOf(tx: Prisma.TransactionClient, clientId: string): Promise<string[] | null> {
     const client = await tx.client.findUnique({ where: { id: clientId }, select: { companyId: true } })

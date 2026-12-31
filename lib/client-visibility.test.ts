@@ -6,29 +6,30 @@ import { stripComments } from "./strip-comments"
 import { PERMISSIONS } from "./permissions/catalogue"
 import { BUILT_IN_GRANTS } from "./permissions/built-in"
 import { decodeGrants, encodeGrants } from "./permissions/grants"
-import { OPEN_TASK_STATUSES, REVIEWED_TASK_STATUSES } from "./task-reviewed"
+import { UNREVIEWED_STATUSES, REVIEWED_TASK_STATUSES } from "./task-reviewed"
 
 /**
  * Who sees which clients (CLIENTS_PLAN.md §9.2): those they're on, as the
  * responsible accountant or one of the others who work on the client; those
- * they have an open task for; every one of the company's with See all clients, the built-in Admin's alone until
+ * they have an open task or obligation for; every one of the company's with See all clients, the built-in Admin's alone until
  * the owner gives it; every company's for a Super Admin.
  *
  * The rule here, and that nothing reads a client without it. What the records
  * routes answer is lib/client-visibility-routes.test.ts's.
  */
 
-type TaskFixture = { status: string; assignees: { id: string }[]; formerAssignees: { id: string }[] }
-type Fixture = { id: string; companyId: string; responsibleAccountantId: string | null; staff: { userId: string }[]; tasks: TaskFixture[] }
-const task = (status: string, on: string[], former: string[] = []): TaskFixture => ({ status, assignees: on.map(id => ({ id })), formerAssignees: former.map(id => ({ id })) })
+type WorkFixture = { status: string; assignees: { id: string }[]; formerAssignees?: { id: string }[] }
+type Fixture = { id: string; companyId: string; responsibleAccountantId: string | null; staff: { userId: string }[]; tasks: WorkFixture[]; obligations: WorkFixture[] }
+const task = (status: string, on: string[], former: string[] = []): WorkFixture => ({ status, assignees: on.map(id => ({ id })), formerAssignees: former.map(id => ({ id })) })
+const obligation = (status: string, on: string[]): WorkFixture => ({ status, assignees: on.map(id => ({ id })) })
 const CLIENTS: Fixture[] = [
-    { id: "answers", companyId: "c1", responsibleAccountantId: "e1", staff: [], tasks: [] },
-    { id: "works", companyId: "c1", responsibleAccountantId: "l1", staff: [{ userId: "e2" }, { userId: "e1" }], tasks: [] },
+    { id: "answers", companyId: "c1", responsibleAccountantId: "e1", staff: [], tasks: [], obligations: [] },
+    { id: "works", companyId: "c1", responsibleAccountantId: "l1", staff: [{ userId: "e2" }, { userId: "e1" }], tasks: [], obligations: [] },
     // With work of e1's that's finished, and an open task that isn't theirs.
-    { id: "another", companyId: "c1", responsibleAccountantId: "l1", staff: [{ userId: "e2" }], tasks: [task("COMPLETED", ["e1"]), task("PENDING", ["e2"], ["e1"])] },
-    { id: "nobody", companyId: "c1", responsibleAccountantId: null, staff: [], tasks: [] },
+    { id: "another", companyId: "c1", responsibleAccountantId: "l1", staff: [{ userId: "e2" }], tasks: [task("COMPLETED", ["e1"]), task("PENDING", ["e2"], ["e1"])], obligations: [obligation("APPROVED", ["e1"]), obligation("PENDING", ["e2"])] },
+    { id: "nobody", companyId: "c1", responsibleAccountantId: null, staff: [], tasks: [], obligations: [] },
     // Another company's, with someone of the first still on it, as after a mistake in the data.
-    { id: "theirs", companyId: "c2", responsibleAccountantId: "e1", staff: [{ userId: "e1" }], tasks: [task("PENDING", ["e1"])] },
+    { id: "theirs", companyId: "c2", responsibleAccountantId: "e1", staff: [{ userId: "e1" }], tasks: [task("PENDING", ["e1"])], obligations: [obligation("PENDING", ["e1"])] },
 ]
 
 /** Whether a row is one a condition asks for, as Prisma reads it: the parts this rule uses. */
@@ -99,15 +100,54 @@ describe("which clients someone sees", () => {
         expect(CLIENTS.filter(client => matches(client, seenClients(EMPLOYEE))).map(client => client.id)).not.toContain("theirs")
     })
 
+    it("are the ones they have an open obligation for too, by who's on it now", async () => {
+        const { seenClients, seesClient } = await rule()
+        const nobody = CLIENTS.find(client => client.id === "nobody")!
+        const sees = async (id: string) => {
+            const user = who(id, "EMPLOYEE")
+            const one = await seesClient(user, { clientId: "nobody", companyId: "c1" })
+            expect(matches(nobody, seenClients(user)), id).toBe(one)
+            return one
+        }
+        for (const status of ["PENDING", "IN_PROGRESS", "PENDING_CONFIRMATION"]) {
+            nobody.obligations = [obligation(status, ["e7"])]
+            expect(await sees("e7"), status).toBe(true)
+            expect(await sees("e8"), status).toBe(false)
+            // Given to someone else while it's open.
+            nobody.obligations = [obligation(status, ["e8"])]
+            expect(await sees("e7"), status).toBe(false)
+            expect(await sees("e8"), status).toBe(true)
+        }
+        // Archived is an obligation's alone.
+        for (const status of ["APPROVED", "AWAITING_RATING", "COMPLETED", "REJECTED", "ARCHIVED"]) {
+            nobody.obligations = [obligation(status, ["e7"])]
+            expect(await sees("e7"), status).toBe(false)
+            // Its next repeat, made for other people: e7 is out with the last one closed.
+            nobody.obligations = [obligation(status, ["e7"]), obligation("PENDING", ["e8"])]
+            expect(await sees("e7"), status).toBe(false)
+            expect(await sees("e8"), status).toBe(true)
+            // Made for the same one, it lets them back in.
+            nobody.obligations = [obligation(status, ["e7"]), obligation("PENDING", ["e7"])]
+            expect(await sees("e7"), status).toBe(true)
+        }
+        // The last one still open, and still theirs, until it's reviewed.
+        nobody.obligations = [obligation("IN_PROGRESS", ["e7"]), obligation("PENDING", ["e8"])]
+        expect(await sees("e7")).toBe(true)
+        nobody.obligations[0].status = "APPROVED"
+        expect(await sees("e7")).toBe(false)
+        nobody.obligations = []
+    })
+
     it("count a task as open until it's reviewed, whatever the status", () => {
         const statuses = readFileSync("prisma/schema.prisma", "utf8").match(/enum TaskStatus \{([^}]*)\}/)![1].trim().split(/\s+/)
-        expect([...OPEN_TASK_STATUSES, ...REVIEWED_TASK_STATUSES].sort()).toEqual(statuses.sort())
+        expect([...UNREVIEWED_STATUSES, ...REVIEWED_TASK_STATUSES].sort()).toEqual(statuses.sort())
     })
 
     it("are asked for a team the same way", async () => {
         const { clientsOf, clientsOfAny } = await rule()
         const e1 = { id: "e1" }
-        expect(clientsOfAny(e1)).toEqual({ OR: [{ responsibleAccountant: e1 }, { staff: { some: { user: e1 } } }, clientsOf("e1").OR[2]] })
+        expect(clientsOfAny(e1)).toEqual({ OR: [{ responsibleAccountant: e1 }, { staff: { some: { user: e1 } } }, ...clientsOf("e1").OR.slice(2)] })
+        expect(clientsOf("e1").OR.slice(2).map(way => Object.keys(way)[0])).toEqual(["tasks", "obligations"])
     })
 
     it("are who's told of the client", async () => {
@@ -116,6 +156,7 @@ describe("which clients someone sees", () => {
             { accountantFor: { some: { id: "nobody" } } },
             { clientStaff: { some: { clientId: "nobody" } } },
             { tasks: { some: { clientId: "nobody", status: { in: ["PENDING", "IN_PROGRESS", "PENDING_CONFIRMATION"] } } } },
+            { obligations: { some: { clientId: "nobody", status: { in: ["PENDING", "IN_PROGRESS", "PENDING_CONFIRMATION"] } } } },
         ]))
     })
 
@@ -157,8 +198,9 @@ describe("which clients someone sees", () => {
         const { andSeenClient } = await rule()
         for (const user of [ADMIN, GIVEN, SUPER]) expect(andSeenClient(user).sql).toBe("")
         const { sql, values } = andSeenClient(EMPLOYEE)
-        expect(sql.replace(/\s+/g, " ")).toBe(`AND c."companyId" = ? AND (c."responsibleAccountantId" = ? OR EXISTS (SELECT 1 FROM "ClientStaff" cs WHERE cs."clientId" = c.id AND cs."userId" = ?) OR EXISTS (SELECT 1 FROM "Task" ct JOIN "_MultipleAssignees" ca ON ca."A" = ct.id WHERE ct."clientId" = c.id AND ca."B" = ? AND ct.status::text IN (?,?,?)))`)
-        expect(values).toEqual(["c1", "e1", "e1", "e1", "PENDING", "IN_PROGRESS", "PENDING_CONFIRMATION"])
+        expect(sql.replace(/\s+/g, " ")).toBe(`AND c."companyId" = ? AND (c."responsibleAccountantId" = ? OR EXISTS (SELECT 1 FROM "ClientStaff" cs WHERE cs."clientId" = c.id AND cs."userId" = ?) OR EXISTS (SELECT 1 FROM "Task" ct JOIN "_MultipleAssignees" ca ON ca."A" = ct.id WHERE ct."clientId" = c.id AND ca."B" = ? AND ct.status::text IN (?,?,?)) OR EXISTS (SELECT 1 FROM "Obligation" co JOIN "_ObligationAssignees" cp ON cp."A" = co.id WHERE co."clientId" = c.id AND cp."B" = ? AND co.status IN (?,?,?)))`)
+        const open = ["PENDING", "IN_PROGRESS", "PENDING_CONFIRMATION"]
+        expect(values).toEqual(["c1", "e1", "e1", "e1", ...open, "e1", ...open])
     })
 })
 
