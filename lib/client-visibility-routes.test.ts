@@ -38,7 +38,7 @@ const ASKED: [string, (f: Fixture) => Promise<Response>][] = [
     ["renaming a section", async f => (await sections()).PUT(withBody("PUT", "/api/records/sections", { id: f.section, title: "Renamed" }), P)],
     ["a record", async f => (await records()).GET(GET(`/api/records?id=${f.record}`), P)],
     ["adding a record", async f => (await records()).POST(withBody("POST", "/api/records", { sectionId: f.section, content: "Hello" }), P)],
-    ["adding a record to a new section", async f => (await records()).POST(withBody("POST", "/api/records", { clientId: f.client, sectionTitle: "Licences", content: "Hello" }), P)],
+    ["adding a record to a new section", async f => (await records()).POST(withBody("POST", "/api/records", { clientId: f.client, sectionTitle: "Notes", sectionKind: "TEXT", content: "Hello" }), P)],
     ["editing a record", async f => (await records()).PUT(withBody("PUT", "/api/records", { id: f.record, content: "Edited", filesBefore: [] }), P)],
     ["its details", async f => (await clients()).GET(GET(`/api/clients?id=${f.client}`), P)],
     ["who's responsible for it", async f => (await staff()).GET(GET(`/api/clients/staff?clientId=${f.client}`), P)],
