@@ -125,12 +125,13 @@ export class DayOffCarryService {
         return { person, snapshot }
     }
 
-    private static async log(tx: Prisma.TransactionClient, session: any, action: "CARRY_DAY_OFF_CREDIT" | "UNDO_CARRY_DAY_OFF_CREDIT", person: Person, year: number, days: number) {
+    /** Whose act it was, and what it was, for its entry in the audit log. */
+    private static entry(tx: Prisma.TransactionClient, session: any, person: Person, year: number, days: number) {
         const superAdmin = session.user.role === 'SUPER_ADMIN'
-        const by = { tx, userId: superAdmin ? null : session.user.id, superAdminId: superAdmin ? session.user.id : null }
-        const details = { oldYear: year, newYear: year + 1, days, userName: `${person.firstName} ${person.lastName ?? ''}`.trim() }
-        if (action === "CARRY_DAY_OFF_CREDIT") await AuditLogService.log("CARRY_DAY_OFF_CREDIT", 'USER', person.id, { ...by, details })
-        else await AuditLogService.log("UNDO_CARRY_DAY_OFF_CREDIT", 'USER', person.id, { ...by, details })
+        return {
+            tx, userId: superAdmin ? null : session.user.id, superAdminId: superAdmin ? session.user.id : null,
+            details: { oldYear: year, newYear: year + 1, days, userName: `${person.firstName} ${person.lastName ?? ''}`.trim() },
+        }
     }
 
     /**
@@ -149,7 +150,7 @@ export class DayOffCarryService {
                 if (problem === 'more' || snapshot.carriedDays > 0) throw new Error("DAY_OFF_CARRY_CHANGED")
                 await tx.dayOffCreditSnapshot.update({ where: { userId_year: { userId, year } }, data: { carriedDays: days } })
                 await tx.user.update({ where: { id: userId }, data: { dayOffCredit: { increment: days } } })
-                await DayOffCarryService.log(tx, session, "CARRY_DAY_OFF_CREDIT", person, year, days)
+                await AuditLogService.log("CARRY_DAY_OFF_CREDIT", 'USER', person.id, DayOffCarryService.entry(tx, session, person, year, days))
             }
         }, { timeout: 60_000 })
     }
@@ -163,7 +164,7 @@ export class DayOffCarryService {
             if (person.dayOffCredit < days) throw new Error("DAY_OFF_CARRY_USED")
             await tx.dayOffCreditSnapshot.update({ where: { userId_year: { userId, year } }, data: { carriedDays: 0 } })
             await tx.user.update({ where: { id: userId }, data: { dayOffCredit: { decrement: days } } })
-            await DayOffCarryService.log(tx, session, "UNDO_CARRY_DAY_OFF_CREDIT", person, year, days)
+            await AuditLogService.log("UNDO_CARRY_DAY_OFF_CREDIT", 'USER', person.id, DayOffCarryService.entry(tx, session, person, year, days))
         })
     }
 }

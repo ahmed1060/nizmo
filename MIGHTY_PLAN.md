@@ -8989,6 +8989,7 @@ closed year's record would have shown too little left, too.
 - **After it,** a day in a closed year is that year's: approving a late request,
   Reconsider, and rolling either back change that year's record and never go
   below what it had left. The rest is the balance's.
+  Approving shows what's left in the year the leave is in.
 - **Saving someone's profile** works their balance out again. It now comes to
   the same figure: it left out leave starting in another year whole, so a save
   in January would have given back every January day of leave begun in December.
@@ -9026,8 +9027,9 @@ at a time. The owner approved the mockup on 31 December 2026.
 - **Changing the allowance, or saving a profile,** works the balance out again
   with the days carried on top, holding the person as it's written.
 - **Reconsidering leave in the closed year** can take what that year still has,
-  less what was carried, so no day is taken twice. Days given back are that
-  year's; carrying them too is an undo and a new carry.
+  less what was carried, so no day is taken twice. The same goes for approving a
+  late request, which shows what that year still has, and for rolling back. Days
+  given back are that year's; carrying them too is an undo and a new carry.
 - **The next reset** starts from the allowance alone, so days carried end with
   the year they went into. What was left of them is in that year's record.
 - Both acts are in the audit log.

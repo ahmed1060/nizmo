@@ -205,9 +205,8 @@ describe("days carried, whatever changes after", () => {
         expect(left("mona")).toBe(23)
         expect([await saved("mona", 21), await saved("mona", 30)]).toEqual([23, 32])
         const service = readFileSync("lib/services/user.service.ts", "utf8")
-        expect(service).toContain("return baseDayOffCredit + await carriedInto(tx, id) - await takenFromBalance(tx, id)")
-        // Under the person's lock, so nothing carried meanwhile is written over.
-        expect(service).toMatch(/await holdCredit\(tx, id\)\s+return baseDayOffCredit/)
+        // Under the person's lock, which takenFromBalance takes, so nothing carried meanwhile is written over.
+        expect(service).toMatch(/const taken = await takenFromBalance\(tx, id\)[\s\S]{0,120}updateData\.dayOffCredit = allowance \+ await carriedInto\(tx, id\) - taken/)
     })
 
     it("aren't taken a second time by leave in the closed year reconsidered", async () => {

@@ -562,25 +562,13 @@ export class UserService {
                 // below, in the same transaction as the rest of the update.
                 updateData.salary = salary
             }
-            // Worked out as it's written, with the person held: days carried or
-            // taken by leave meanwhile are in it, not written over.
-            let balanceFrom: ((tx: Prisma.TransactionClient) => Promise<number>) | null = null
+            let allowance: number | null = null
             if (can(session.user, "dayoff.adjust_credit", person) && sessionHasModule(session, "DAY_OFF")) {
                 if (dayOffCredit !== undefined) updateData.dayOffCredit = dayOffCredit
                 if (baseDayOffCredit !== undefined) {
                     updateData.baseDayOffCredit = baseDayOffCredit
-                    // Sent with every save of the profile, changed or not, so
-                    // it has to come to what approving their leave left: a day
-                    // in a closed year isn't this balance's, and one approved
-                    // early for next year is (LATER_CHANGES_PLAN.md §7.81).
-                    // Days carried in from the year before are on top of the
-                    // allowance, whatever it's changed to (§7.82).
-                    const { holdCredit, takenFromBalance } = await import("./day-off-credit.service")
-                    const { carriedInto } = await import("./day-off-carry.service")
-                    balanceFrom = async tx => {
-                        await holdCredit(tx, id)
-                        return baseDayOffCredit + await carriedInto(tx, id) - await takenFromBalance(tx, id)
-                    }
+                    // The balance is worked out again as it's written, below.
+                    allowance = baseDayOffCredit
                 }
             }
 
@@ -754,7 +742,7 @@ export class UserService {
             // An owner's role stays Admin (LATER_CHANGES_PLAN.md §7.3, step 3b2, PR 428).
             const leavesAdmin = regularUser.role === 'ADMIN' && updateData.role !== undefined && updateData.role !== 'ADMIN'
             let suspension: SuspensionAnswer | null = null
-            const updated = await (handOff || keepFrom || leavesAdmin || salaryPlan || lifting || balanceFrom
+            const updated = await (handOff || keepFrom || leavesAdmin || salaryPlan || lifting || allowance !== null
                 ? prisma.$transaction(async (tx) => {
                     // First, as its months are locked in order, the salary's after them.
                     if (lifting) {
@@ -765,7 +753,18 @@ export class UserService {
                     if (leavesAdmin) await keepsOwnerAnAdmin(tx, id)
                     if (handOff) await TeamHandOff.apply(tx, id, handOff, { id: session.user.id, role: userRole })
                     const kept = keepFrom ? await keepAsWritten(tx, 'User', id, keepFrom) : null
-                    if (balanceFrom) updateData.dayOffCredit = await balanceFrom(tx)
+                    // Sent with every save of the profile, changed or not, so
+                    // it has to come to what approving their leave left: a day
+                    // in a closed year isn't this balance's, and one approved
+                    // early for next year is (LATER_CHANGES_PLAN.md §7.81).
+                    if (allowance !== null) {
+                        const { takenFromBalance } = await import("./day-off-credit.service")
+                        // Held by the first, before the second reads. Days carried in from
+                        // the year before are on top of the allowance (§7.82).
+                        const taken = await takenFromBalance(tx, id)
+                        const { carriedInto } = await import("./day-off-carry.service")
+                        updateData.dayOffCredit = allowance + await carriedInto(tx, id) - taken
+                    }
                     // With the salary: their page shows the salary set last, next
                     // month's too (DESIGN.md, A salary change's payroll); each
                     // month's payslip pays the salary for it, from the history.

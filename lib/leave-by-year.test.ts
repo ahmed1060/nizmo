@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
-import { creditByYear } from "./day-off-credit"
+import { creditByYear, creditCovers, creditFor } from "./day-off-credit"
 
 /**
  * Every day of leave comes out of the credit of the year it falls in
@@ -75,6 +75,25 @@ describe("days of leave by year", () => {
         expect(creditByYear({ date: day("2027-01-02"), endDate: day("2027-01-04") }, 3)).toEqual([{ year: 2027, days: 3 }])
         expect(creditByYear({ date: day("2026-12-30"), endDate: null }, 0.333)).toEqual([{ year: 2026, days: 0.333 }])
         expect(creditByYear({ date: day("2026-12-31"), endDate: day("2027-01-02") }, 0)).toEqual([])
+    })
+})
+
+describe("the credit a leave can draw on", () => {
+    const overNewYear = { date: day("2026-12-30"), endDate: day("2027-01-02") } // Two work days of 2026, one of 2027.
+    const from = (balance: number, closed: [number, number][] = []) => ({ balance, closed: new Map(closed) })
+
+    it("is the balance until its year is closed, then that year's own", () => {
+        expect(creditFor({ date: day("2026-12-26") }, from(29))).toBe(29)
+        expect(creditFor({ date: day("2026-12-26") }, from(0, [[2026, 4]]))).toBe(4)
+        expect(creditFor({ date: day("2027-01-05") }, from(0, [[2026, 4]]))).toBe(0)
+        expect(creditFor(overNewYear, from(13))).toBe(13)
+    })
+
+    it("over a closed year and this one is what both cover together, and no more", () => {
+        const left = from(30, [[2026, 2]])
+        expect(creditFor(overNewYear, left)).toBe(3)
+        expect([creditCovers(overNewYear, 0, 3, left), creditCovers(overNewYear, 0, 3.5, left)]).toEqual([true, false])
+        expect(creditFor(overNewYear, from(0, [[2026, 9]]))).toBeLessThan(1)
     })
 })
 

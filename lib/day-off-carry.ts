@@ -50,6 +50,9 @@ export const CARRY_AT_ONCE_MAX = 100
 /** Days added or taken as they're kept, to the hundredth: 12.1 and 0.2 make 12.3. */
 export const sumDays = (...days: number[]) => Math.round(days.reduce((sum, d) => sum + d, 0) * 100) / 100
 
+/** What a closed year still has for leave in it: what was left, less the days carried out of it. */
+export const stillLeft = (closed: { remainingCredit: number; carriedDays: number }) => sumDays(Number(closed.remainingCredit), -Number(closed.carriedDays))
+
 /**
  * What's wrong with a number of days to carry, if anything: 'days' where it
  * isn't one, 'more' where it's more than was left. In whole and half days, as
