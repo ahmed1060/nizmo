@@ -134,12 +134,24 @@ describe("a rise in refused check-ins", () => {
         expect(open()[0].messageParams.count).toBe(10)
     })
 
-    it("goes with a company deleted since", async () => {
+    it("goes where everyone it was of has been deleted, or the company, and stays while any of them is left", async () => {
         refused(12, 4, hoursAgo(1))
         await check()
+        db.tables.checkInRefusal = db.tables.checkInRefusal.filter(r => r.userId === "u0")
         await RefusalAlerts.clearOrphans()
         expect(open()).toHaveLength(2)
+        // Not one for an approved payroll's month either: it's in no rise.
+        db.tables.checkInRefusal = [{ ...db.tables.checkInRefusal[0], reason: "MONTH_LOCKED" }]
+        await RefusalAlerts.clearOrphans()
+        expect(open()).toEqual([])
+
+        db.tables.checkInRefusal = []
+        refused(12, 4, hoursAgo(1))
+        await check()
+        expect(open()).toHaveLength(2)
+        // A company's refused check-ins are deleted with it.
         db.tables.company = []
+        db.tables.checkInRefusal = []
         await RefusalAlerts.clearOrphans()
         expect(open()).toEqual([])
     })

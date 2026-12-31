@@ -84,8 +84,7 @@ export class RefusalAlerts {
 
     /** Those open now, the newest first, for the Super Admin's Check-in review. */
     static async open(): Promise<RefusalRise[]> {
-        const notices = await prisma.notification.findMany({ where: { type: REFUSALS_ALERT, priority: "CRITICAL", read: false }, select: { relatedId: true }, orderBy: { createdAt: "desc" } })
-        const ids = [...new Set(notices.map(n => n.relatedId!.slice(PAGE.length)))]
+        const ids = await RefusalAlerts.withOneOpen()
         const companies = new Map((await prisma.company.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, nameAr: true, timezone: true } })).map(c => [c.id, c]))
         const rises = await Promise.all(ids.map(async id => {
             const company = companies.get(id)
@@ -114,16 +113,25 @@ export class RefusalAlerts {
     }
 
     /**
-     * A deleted company's: its refusals went with it, and nothing on the page
-     * is left to review, so the notice would stay pinned for good.
+     * Those with nothing left to review: refused check-ins go with the person
+     * they were of, and with the company. The page has none to show, nor its
+     * button, so the notice would stay pinned for good (review on #664).
      */
     static async clearOrphans() {
-        const open = await prisma.notification.findMany({ where: { type: REFUSALS_ALERT, priority: "CRITICAL", read: false }, select: { id: true, relatedId: true } })
-        if (open.length === 0) return
-        const companyOf = (n: { relatedId: string | null }) => n.relatedId!.slice(PAGE.length)
-        const there = new Set((await prisma.company.findMany({ where: { id: { in: open.map(companyOf) } }, select: { id: true } })).map(c => c.id))
-        const orphans = open.filter(n => !there.has(companyOf(n)))
-        if (orphans.length > 0) await prisma.notification.updateMany({ where: { id: { in: orphans.map(n => n.id) } }, data: { read: true } })
+        for (const companyId of await RefusalAlerts.withOneOpen()) {
+            await prisma.$transaction(async tx => {
+                await RefusalAlerts.lock(tx, companyId)
+                const from = await RefusalAlerts.countedFrom(tx, companyId)
+                if (!from.open || (await tx.checkInRefusal.count({ where: { companyId, reason: { not: NOT_A_SIGN }, at: { gt: from.at } } })) > 0) return
+                await tx.notification.updateMany({ where: openOf(companyId), data: { read: true } })
+            }, LOCK_WAIT)
+        }
+    }
+
+    /** The companies with a rise nobody has reviewed yet, the newest first. */
+    private static async withOneOpen(): Promise<string[]> {
+        const notices = await prisma.notification.findMany({ where: { type: REFUSALS_ALERT, priority: "CRITICAL", read: false }, select: { relatedId: true }, orderBy: { createdAt: "desc" } })
+        return [...new Set(notices.map(n => n.relatedId!.slice(PAGE.length)))]
     }
 
     /** One check or review at a time for a company: two refused at once raise it once. */

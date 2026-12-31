@@ -27,7 +27,7 @@ export const GET = withStandardHandler(async (req, session) => {
         const scope = session.user.role === "SUPER_ADMIN" ? "ALL" : session.user.companyId ? { companyId: session.user.companyId } : null
         if (scope && due(scope === "ALL" ? "ALL" : scope.companyId, scope === "ALL" ? 300_000 : 60_000)) {
             after(() => TerminalAlerts.check(scope).catch(e => console.error("Terminal alerts check failed", e)))
-            // A rise in refused check-ins is told as they're refused; here, only one of a company deleted since goes.
+            // A rise in refused check-ins is told as they're refused; here, only one with nothing left to review goes.
             if (scope === "ALL") after(() => RefusalAlerts.clearOrphans().catch(e => console.error("Refused check-ins alerts check failed", e)))
         }
         const result = await NotificationService.getByUser(session.user.id)
