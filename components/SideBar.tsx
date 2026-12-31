@@ -153,7 +153,8 @@ export default function SideBar({ groups, modules, company, pathname, drawer, op
 
     return (
         <>
-            {asDialog && <div className="ui-side-scrim" aria-hidden="true" onClick={onClose} />}
+            {/* Always there on a phone, out of sight while it's closed: it dims with the swipe (components/useSidebarSwipe.ts). */}
+            {drawer && <div className="ui-side-scrim" data-open={open ? 'true' : 'false'} aria-hidden="true" onClick={onClose} />}
             <div className="ui-side-bar" data-open={asDialog ? 'true' : 'false'} {...(asDialog ? dialog.panelProps : {})}>
                 <div className="ui-side-head">
                     <CompanyMark name={company.name} logoUrl={company.logoUrl} />

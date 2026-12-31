@@ -41,6 +41,9 @@ const config: CapacitorConfig = {
     },
     android: { allowMixedContent: false },
     plugins: {
+        // Nizmo's pages reach the screen's edges (README, The whole screen). Known from the start, the
+        // first page isn't drawn between the phone's bars and then moved.
+        SystemBars: { initialViewportFitValueHint: "cover" },
         // Play Integrity (§9.4): the Google Cloud project the server decodes tokens with,
         // NIZMO_CLOUD_PROJECT_NUMBER. A build installed from Play can do without it.
         NizmoCheckIn: { cloudProjectNumber: process.env.NIZMO_CLOUD_PROJECT_NUMBER ?? "" },

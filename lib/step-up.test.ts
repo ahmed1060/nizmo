@@ -88,6 +88,8 @@ describe("every high-risk action asks", () => {
         "lib/services/company-report-month.service.ts": "expenses.pay for whose approved expenses the month's report adds up, with no writes",
         // Which lists a team's count on Home opens narrowed (LATER_CHANGES_PLAN.md §7.74): it counts, and decides nothing.
         "lib/services/decisions.service.ts": "salary_advances.approve for whether a link says it's the team's alone; approving asks, in its own service",
+        // The same, for the Payroll page's warning of debts over the limit (LATER_CHANGES_PLAN.md §7.12).
+        "app/api/payroll/[year]/[month]/route.ts": "salary_advances.manage for whether the warning offers to move an installment; moving asks, in SalaryAdvanceManageService",
         "app/api/users/[id]/salary-advances/route.ts": "salary_advances.manage for whether the card offers its buttons; settling and moving ask, in SalaryAdvanceManageService",
     }
     const uses = (source: string, p: string) => new RegExp(`["']${p.replace(".", "\\.")}["']`).test(source)
