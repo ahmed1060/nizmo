@@ -1400,8 +1400,20 @@ each question.
 
 ## 9. Later (future enhancements)
 
-- Nothing waits here now. An advance for a particular task or client
-  moved to §7.9 on 2026-11-09.
+### 9.1 Client Records (Not started)
+
+- Keep the sidebar Records page as the company-wide search view, within the user's access. On each client page, show the five most recently added, edited, or renewed records, one row per record, followed by clickable sections. **View all records** opens Records filtered to that client.
+- Give each section one type, **Documents** or **Text records**. Show its type badge and record count on the section row. Each section opens a dedicated page with search, expiry filters, and **Add record** where permitted. Individual records open in the existing details dialog.
+- New Documents require at least one attachment. Text records keep the other fields, including expiry and reminders, without an attachment field. For account records, use a password-vault reference.
+- Keep linked renewal task requests and **View request**. Show expiry alongside renewal progress. Renewing a Document requires a new expiry date and a replacement file. Keep the previous file in history. Renewing a Text record requires a new expiry date and allows editing the text without a file.
+- Classify existing records and sections as Documents while preserving attachments and renewal history. Check for legacy entries without files before migration. Keep any such entries in their current sections and require a replacement file at renewal.
+
+### 9.2 Client visibility by assignment (Not started)
+
+- Default client visibility is limited to clients assigned to the signed-in user. An unassigned client is outside that user's default view.
+- Add a role permission labeled **View all clients**. It expands client visibility to all clients in the user's authorized company, including unassigned clients. It grants no other actions.
+- Enforce the visibility rule on the client list and direct client links at the server. Verify that Records links and client selectors cannot expose clients outside the same scope.
+- Keep one **Responsible accountant** per client and allow additional employees from the same company to be assigned to that client. The responsible accountant and all additional assignees can see that client under the default visibility rule. Assigning an additional employee leaves the responsible accountant in place and gives that employee visibility for that client only. Existing action permissions still apply.
 
 ---
 

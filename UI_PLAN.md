@@ -412,6 +412,28 @@ The colour in style A (§7.2) isn't fixed: it's a setting.
 
 ---
 
+### 4.7 Full-height mobile layout (Not started, mockup approved)
+
+- On iOS and Android, extend the app background behind the system bars to both display edges. The bottom should have no white strip and the footer should be fully reachable.
+- Position the Nizmo toolbar below the device-reported top safe area. On a phone with a notch or Dynamic Island, keep the toolbar clear of it. On a phone without a notch, such as iPhone 8, place the toolbar directly below the status bar without an added notch gap.
+- Use the bottom safe area to keep controls and footer content clear of system gestures while the app background reaches the display edge. Use the reported insets rather than matching phone models.
+
+### 4.8 Rounded sidebar and mobile drawer (Not started, mockup pending review)
+
+- **Web:** Use an inset, floating sidebar with rounded corners and a subtle shadow.
+- **iOS and Android:** Keep the drawer flush with the opening edge, with rounded corners on the side facing the page. Open from the left in English and from the right in Arabic. Swipe back toward the same edge or tap outside to close.
+- Investigate why edge swipes sometimes fail to register or respond late. Test a more forgiving edge zone, direct tracking during a horizontal drag, and animation after release. Preserve vertical scrolling and verify both directions on iOS and Android.
+
+For implementation, use focused PRs. Check CI, the Vercel preview, and Codex review on each PR. Merge only after the owner approves.
+
+### 4.9 Archive on Obligations and Tasks (Not started, mockup approved)
+
+- Put **Archive** beside the filters on desktop web and below Search and Filters on mobile web and in the iOS and Android apps.
+- The default list excludes **Completed** and **Rejected**. **Awaiting rating** and overdue work remain visible. For obligations and standalone tasks, toggling Archive replaces the results on the same page with only Completed and Rejected. Toggling it again restores the default list.
+- Match the status filter to the selected view. In Archive, offer Completed and Rejected, plus **All archived statuses**.
+- Use Nizmo's existing button styling with a nearly white yellow tint for **Archive** and a soft yellow tint for **Viewing archive**. Keep the leading archive icon in both states and use the changed label to indicate selection without a checkmark.
+- Keep a nested task group together as one card. While the original task has no `finishedAt` timestamp, the group stays in the default list as **In progress**, even when individual tasks have reached a final status. The card shows the first task's creation date and has no finish date. When someone uses **Finish nested task** and the group is marked **Finished**, the recorded **Finished at** date moves the whole group to Archive. In the Tasks archive, include **Finished** as a filter option for those groups.
+
 ## 5. Order of work, across both plans (Decided)
 
 1. **Settle the names and the side bar groups.** Done on 2026-10-15 (§2,
