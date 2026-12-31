@@ -1,10 +1,12 @@
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { can } from "@/lib/permissions/can"
+import { mayAddNestedTask } from "@/lib/nested-task-access"
 import type { Permission } from "@/lib/permissions/catalogue"
 import { googleMapsLink } from "@/lib/attendance/geo"
 import { locationLabel } from "@/lib/locations"
 import { SystemSettingsService } from "./system-settings.service"
+import { ofSeenClientsOrNone, seesAllClients, seesClient } from "./client-visibility"
 import type { CreateLocationInput, PlaceInput, UpdateLocationInput } from "@/lib/validations/location.schema"
 
 /**
@@ -17,7 +19,8 @@ import type { CreateLocationInput, PlaceInput, UpdateLocationInput } from "@/lib
  * and archive or restore one with locations.archive (split from
  * locations.manage, LATER_CHANGES_PLAN.md §2, PR 377), and delete one no
  * task has used with locations.delete (§7.21, PR 450). Another company's
- * is "not found", never "not allowed".
+ * is "not found", never "not allowed", and so is a client's that the person
+ * doesn't see (client-visibility.ts); the shared ones are everyone's.
  *
  * Until step 2 moves tasks onto locations, the task form still copies a
  * client's own location fields into a new task: those follow its HQ here
@@ -39,6 +42,12 @@ function actor(session: Session) {
 function allow(session: Session, permission: Permission, companyId: string) {
     if (!isSuperAdmin(session) && session.user.companyId !== companyId) throw new Error("TASK_LOCATION_NOT_FOUND")
     if (!can(session.user as any, permission, { companyId })) throw new Error("TASK_LOCATION_FORBIDDEN")
+}
+
+/** One location, as above, and a client's only for whoever sees that client. */
+async function allowOne(session: Session, permission: Permission, of: { companyId: string; clientId: string | null }) {
+    allow(session, permission, of.companyId)
+    if (of.clientId && !await seesClient(session.user, { clientId: of.clientId, companyId: of.companyId })) throw new Error("TASK_LOCATION_NOT_FOUND")
 }
 
 const likeText = (text: string) => text.replace(/[\\%_]/g, c => `\\${c}`)
@@ -132,6 +141,7 @@ export class LocationService {
             ...(companyId ? { companyId } : {}),
             ...(query.clientId === "shared" ? { clientId: null } : query.clientId ? { clientId: query.clientId } : {}),
             archivedAt: query.archived ? { not: null } : null,
+            AND: [ofSeenClientsOrNone(session.user)],
             ...(search ? { OR: [{ name: { contains: search, mode: "insensitive" } }, { client: { OR: [{ name: { contains: search, mode: "insensitive" } }, { nameAr: { contains: search, mode: "insensitive" } }] } }] } : {}),
         }
         const [data, total] = await Promise.all([
@@ -150,10 +160,10 @@ export class LocationService {
     }
 
     static async get(session: Session, id: string) {
-        const found = await prisma.location.findUnique({ where: { id }, select: { ...ROW, companyId: true } })
+        const found = await prisma.location.findUnique({ where: { id }, select: { ...ROW, companyId: true, clientId: true } })
         if (!found) throw new Error("TASK_LOCATION_NOT_FOUND")
-        const { companyId, ...location } = found
-        allow(session, "locations.view", companyId)
+        const { companyId, clientId, ...location } = found
+        await allowOne(session, "locations.view", { companyId, clientId })
         return rowOf(location, editsLocations(session, companyId))
     }
 
@@ -173,6 +183,7 @@ export class LocationService {
                 if (!isSuperAdmin(session) && session.user.companyId !== client.companyId) throw new Error("CLIENT_NOT_FOUND")
                 companyId = client.companyId
                 allow(session, "locations.create", companyId)
+                if (!await seesClient(session.user, { clientId: input.clientId, companyId }, tx)) throw new Error("CLIENT_NOT_FOUND")
                 await holdClient(tx, input.clientId)
                 // An archived client takes nothing new (CLIENTS_PLAN.md §4.3).
                 if ((await tx.client.findUnique({ where: { id: input.clientId }, select: { archivedAt: true } }))?.archivedAt) throw new Error("CLIENT_ARCHIVED")
@@ -218,8 +229,8 @@ export class LocationService {
         if (!found) throw new Error("TASK_LOCATION_NOT_FOUND")
         const archives = input.archived !== undefined
         const edits = input.name !== undefined || input.latitude !== undefined || input.radiusMeters !== undefined || input.hq === true
-        if (edits || !archives) allow(session, "locations.edit", found.companyId)
-        if (archives) allow(session, "locations.archive", found.companyId)
+        if (edits || !archives) await allowOne(session, "locations.edit", found)
+        if (archives) await allowOne(session, "locations.archive", found)
         await prisma.$transaction(async tx => {
             if (found.clientId) await holdClient(tx, found.clientId)
             const before = await tx.location.findUnique({ where: { id: input.id }, select: { name: true, latitude: true, longitude: true, radiusMeters: true, archivedAt: true, isHq: true, clientId: true } })
@@ -263,9 +274,9 @@ export class LocationService {
      */
     static async delete(session: Session, id: string) {
         const who = actor(session)
-        const found = await prisma.location.findUnique({ where: { id }, select: { companyId: true } })
+        const found = await prisma.location.findUnique({ where: { id }, select: { companyId: true, clientId: true } })
         if (!found) throw new Error("TASK_LOCATION_NOT_FOUND")
-        allow(session, "locations.delete", found.companyId)
+        await allowOne(session, "locations.delete", found)
         await prisma.$transaction(async tx => {
             // Made its client's HQ meanwhile, it's waited for and read as one.
             const held = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "Location" WHERE id = ${id} FOR UPDATE`
@@ -287,23 +298,51 @@ export class LocationService {
      * What a task's location picker offers (§2.3): the task client's
      * locations in use, its HQ first, then the shared ones; only the shared
      * ones for a task with no client. A Super Admin names the company.
+     *
+     * For a client they don't see, the shared ones alone, as for one that
+     * isn't there: a task that has it is edited all the same, and keeps the
+     * location it has. The client of an approved request they make the task
+     * for (`requestId`), or of the task they add one under (`under`), came
+     * with the work, so its locations are offered.
      */
-    static async pickable(session: Session, query: { companyId?: string | null; clientId?: string | null }) {
+    static async pickable(session: Session, query: { companyId?: string | null; clientId?: string | null; requestId?: string | null; under?: string | null }) {
         const companyId = isSuperAdmin(session) ? query.companyId || null : session.user.companyId ?? null
         if (!companyId) throw new Error("COMPANY_SELECTION_REQUIRED")
         allow(session, "locations.view", companyId)
+        let clientId: string | null = null
         if (query.clientId) {
             const client = await prisma.client.findUnique({ where: { id: query.clientId }, select: { companyId: true } })
-            if (!client || client.companyId !== companyId) throw new Error("CLIENT_NOT_FOUND")
+            const theirs = client?.companyId === companyId
+                && (await seesClient(session.user, { clientId: query.clientId, companyId }) || await LocationService.cameWith(session, query, query.clientId))
+            if (!theirs && seesAllClients(session.user)) throw new Error("CLIENT_NOT_FOUND")
+            clientId = theirs ? query.clientId : null
         }
         const [client, shared] = await Promise.all([
-            query.clientId
-                ? prisma.location.findMany({ where: { clientId: query.clientId, archivedAt: null }, select: PICK, orderBy: [{ isHq: "desc" }, { name: "asc" }, { id: "asc" }], take: PICK_LIMIT })
+            clientId
+                ? prisma.location.findMany({ where: { clientId, archivedAt: null }, select: PICK, orderBy: [{ isHq: "desc" }, { name: "asc" }, { id: "asc" }], take: PICK_LIMIT })
                 : [],
             prisma.location.findMany({ where: { companyId, clientId: null, archivedAt: null }, select: PICK, orderBy: [{ name: "asc" }, { id: "asc" }], take: PICK_LIMIT }),
         ])
         // The default for "+ New location"'s form, for whoever may add one (§7.22).
         return { client: client.map(pickRow), shared: shared.map(pickRow), ...(await defaultRadiusFor(session, companyId)) }
+    }
+
+    /** Whether this client came with work they may make: an approved request's, or the task's they add one under. */
+    private static async cameWith(session: Session, { requestId, under }: { requestId?: string | null; under?: string | null }, clientId: string) {
+        if (under) {
+            const task = await prisma.task.findFirst({
+                where: { id: under, clientId, nestedUnderTaskId: null, nestedFinishedAt: null },
+                select: { companyId: true, assignees: { select: { id: true, teamLeaderId: true } } },
+            })
+            if (task && mayAddNestedTask(session.user, task)) return true
+        }
+        if (!requestId) return false
+        const request = await prisma.taskRequest.findFirst({
+            where: { id: requestId, clientId, status: "APPROVED", taskCreatedAt: null, closedAt: null },
+            select: { companyId: true, requesterId: true, requester: { select: { teamLeaderId: true } } },
+        })
+        const { mayMakeRequestedTask } = await import("./task-request.service")
+        return !!request && mayMakeRequestedTask(session.user as Parameters<typeof mayMakeRequestedTask>[0], request)
     }
 
     /**
@@ -318,7 +357,7 @@ export class LocationService {
         // All of them, as the template's Locations sheet lists them: a row
         // naming one past a cap was refused, though the sheet offered it.
         const all = await prisma.location.findMany({
-            where: { companyId, archivedAt: null },
+            where: { companyId, archivedAt: null, ...ofSeenClientsOrNone(session.user) },
             select: PICK,
             orderBy: [{ isHq: "desc" }, { name: "asc" }, { id: "asc" }],
         })
@@ -335,7 +374,7 @@ export class LocationService {
         if (!companyId) throw new Error("COMPANY_SELECTION_REQUIRED")
         allow(session, "locations.view", companyId)
         const all = await prisma.location.findMany({
-            where: { companyId },
+            where: { companyId, ...ofSeenClientsOrNone(session.user) },
             select: { ...PICK, archivedAt: true },
             orderBy: [{ name: "asc" }, { id: "asc" }],
         })

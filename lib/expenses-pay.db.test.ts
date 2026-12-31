@@ -4,6 +4,7 @@ import { Client } from "pg"
 import { randomUUID } from "node:crypto"
 import { withGrants } from "./permissions/test-actors"
 import { EXPENSE_PAGE } from "./expenses"
+import { EVERYONE_ON_CLIENTS } from "@/lib/permissions/on-clients.harness"
 
 /**
  * Paying an expense back (LATER_CHANGES_PLAN.md §7.25, 25b-1; DESIGN.md §5.5,
@@ -97,6 +98,7 @@ describe.skipIf(!ADMIN_URL)("paying expenses back, in Postgres", () => {
             if (m === "20260920000000_team_leader") await db.query(PEOPLE)
         }
         // Today, by the company's day, is after the made-up days below.
+        await db.query(EVERYONE_ON_CLIENTS)
         process.env.POSTGRES_PRISMA_URL = url.toString()
         Expenses = (await import("@/lib/services/expense.service")).ExpenseService
         receiptLockKey = (await import("@/lib/services/cost-receipts")).receiptLockKey

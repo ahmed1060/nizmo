@@ -21,6 +21,36 @@ export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     },
     {
         on: "2026-12-31",
+        prs: [661],
+        en: "Which clients someone sees is checked on the server wherever a client, or what's a client's, is read or changed (lib/services/client-visibility.ts): those they answer for (Client.responsibleAccountantId) or are on (ClientStaff), and every one with the new permission clients.view_all. The migration adds an empty table and gives that permission to the built-in Admin alone; other roles get it from the role editor. A client someone isn't on is answered as one that isn't there. Picking who's responsible no longer needs the client portal module. Record expiry notices (NOTE_REMINDER, NOTE_EXPIRING) go to everyone at work who sees the client and holds records.view, no longer to createdById or a Super Admin who added the record, and aren't marked as sent while there's nobody to tell.",
+        ar: "أصبح العملاء الظاهرون لكل شخص يُحددون على الخادم في كل موضع يُقرأ فيه عميل أو ما يخصه أو يُعدّل (lib/services/client-visibility.ts): من يكون محاسبهم المسؤول (Client.responsibleAccountantId) أو مضافًا إليهم (ClientStaff)، وكل العملاء مع الصلاحية الجديدة clients.view_all. ويضيف الترحيل جدولًا فارغًا، ويمنح الصلاحية لدور الأدمن الأساسي وحده، وتُمنح لبقية الأدوار من محرر الأدوار. والعميل غير المتاح للشخص يُجاب عنه كأنه غير موجود. ولم يعد اختيار المسؤولين يحتاج وحدة بوابة العملاء. وتذهب تنبيهات انتهاء السجلات (NOTE_REMINDER وNOTE_EXPIRING) إلى كل من على رأس العمل ممن يظهر لهم العميل ولديهم records.view، لا إلى createdById أو السوبر أدمن الذي أضاف السجل، ولا تُسجَّل مرسلة ما دام لا يوجد من يستلمها.",
+    },
+    {
+        on: "2026-12-31",
+        prs: [660],
+        en: "The archive is lib/work-archive.ts: one rule for the lists, their APIs and every link, kept in the address. What counts as completed or awaiting its rating is lib/completed-work.ts: work completed with no rating (completedUnratedAt) counts as Awaiting rating where the company's Rating optional switch is off, and as completed where it's on. The database's own status isn't changed. The status filter's Not rated yet is gone. Performance scores are as they were. No migration, no new permission.",
+        ar: "قاعدة الأرشيف في lib/work-archive.ts: واحدة للقوائم وواجهاتها البرمجية وكل الروابط، ومحفوظة في عنوان الصفحة. وما يُحسب مكتملًا أو بانتظار التقييم في lib/completed-work.ts: العمل المكتمل بلا تقييم (completedUnratedAt) يُحسب بانتظار التقييم في الشركة التي أوقفت إعداد التقييم الاختياري، ومكتملًا في التي شغّلته. ولا تتغير الحالة المحفوظة في قاعدة البيانات. وأُزيل «لم يُقيّم بعد» من فلتر الحالة. وتبقى درجات الأداء كما هي. بلا ترحيل ولا صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-31",
+        prs: [659],
+        en: "Sections of client records have a kind (ClientSection.kind), Documents or Text records. RecordService asks for a file, or refuses one, as a record is added, edited, moved or renewed, and the kind changes only while the section is empty. The migration only adds the column, with Documents for every section there. An older record with no file opens as before, and is asked for one when it's edited or renewed. No new permission.",
+        ar: "أصبح لأقسام سجلات العملاء نوع (ClientSection.kind): مستندات أو سجلات نصية. ويطلب RecordService ملفًا أو يرفضه عند إضافة السجل أو تعديله أو نقله أو تجديده، ولا يتغير النوع إلا والقسم فارغ. ويضيف الترحيل العمود فقط، وقيمته «مستندات» لكل الأقسام الموجودة. والسجل القديم الذي ليس له ملف يُفتح كما كان، ويُطلب له ملف عند تعديله أو تجديده. بلا صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-31",
+        prs: [673],
+        en: "Leave credit by year, from Employees, lists everyone in a closed year and carries what was left into the year after, by hand: for one person or up to 100 at once, with undo (lib/services/day-off-carry.service.ts). The annual reset still carries nothing by itself, and days carried end with the year they went into. Seen with See leave requests and changed with Adjust leave balances, never one's own. One migration adds a column: the days carried out of each closed year. No new permission.",
+        ar: "تعرض صفحة أرصدة الإجازات، من صفحة الموظفين، أرصدة الجميع في كل سنة منتهية، ومنها يُرحَّل المتبقي إلى السنة التالية يدويًا: لموظف واحد أو لما يصل إلى ١٠٠ موظف معًا، مع إمكان التراجع (lib/services/day-off-carry.service.ts). ولا يزال التجديد السنوي لا يرحّل شيئًا تلقائيًا، وتنتهي الأيام المرحّلة بنهاية السنة التي رُحّلت إليها. يراها من يملك صلاحية عرض طلبات الإجازة، ويرحّل من يملك صلاحية تعديل أرصدة الإجازات، ولا يرحّل أحد لنفسه. ترحيل واحد لقاعدة البيانات يضيف عمودًا: الأيام المرحّلة من كل سنة منتهية. بلا صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-31",
+        prs: [672],
+        en: "The annual leave reset takes leave already approved for the new year out of the new year's credit, and gives those days back to the year it closes (lib/services/day-off-credit.service.ts). Late approvals, Reconsider and rolling back change the year each day is in, and saving a profile no longer gives January's days back. The reset runs daily, at 3:00 in Cairo in winter, with work to do once a year, so whoever it fails for is tried again the next day, and System health shows it failing until then. No migration, no new permission.",
+        ar: "يخصم التجديد السنوي لرصيد الإجازات أيام الإجازات المعتمدة مسبقًا للسنة الجديدة من رصيد السنة الجديدة، ويعيدها إلى السنة التي يغلقها (lib/services/day-off-credit.service.ts). والاعتماد المتأخر وإعادة النظر والتراجع تغيّر رصيد السنة التي يقع فيها كل يوم، ولم يعد حفظ الملف الشخصي يعيد أيام يناير. وتعمل المهمة يوميًا، الساعة ٣:٠٠ بتوقيت القاهرة شتاءً، وإن كان عملها مرة في السنة، فمن تعذّر تجديد رصيده يُعاد تجديده في اليوم التالي، وتظهر المهمة متعثرة في صحة النظام حتى ذلك الحين. بلا ترحيل ولا صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-31",
         prs: [662],
         en: "Give custody's form (CashAdvanceDialog) shows the recipient's balance before and after under the amount, then what's left at the source. A running balance below zero reads as what the company owes, with no minus (givenBalances in lib/cash-advances.ts). Custody for a task or a client reads as held for that alone. Nothing is worked out differently. No migration, no new permission.",
         ar: "تعرض نافذة صرف العهدة (CashAdvanceDialog) رصيد المستلم قبل التحويل وبعده أسفل المبلغ، ثم المتبقي في المصدر. ويظهر الرصيد العام الأقل من الصفر على أنه المستحق على الشركة، دون علامة سالب (givenBalances في lib/cash-advances.ts). وتظهر العهدة لمهمة أو لعميل على أنها المخصّص لها أو له وحده. ولم تتغير طريقة الحساب. بلا ترحيل ولا صلاحية جديدة.",

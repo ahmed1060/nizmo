@@ -1,6 +1,5 @@
-import { NOT_RATED_YET, UNRATED_COMPLETED } from "@/lib/rating"
+import { tasksWithStatus } from "@/lib/work-archive"
 import { OVERDUE, overdueWork } from "@/lib/deadline-extension"
-import { isValidTaskStatus } from "@/lib/valid-enums"
 import { assignedToTeamWhere } from "@/lib/team-scope"
 import { grantFor } from "@/lib/permissions/can"
 import { dayRange } from "@/lib/day-range"
@@ -96,13 +95,12 @@ export function buildTaskWhereClause(
         filters.push({ assignees: { some: { teamLeaderId: teamFilter } } })
     }
 
-    if (statusFilter === NOT_RATED_YET) filters.push(UNRATED_COMPLETED)
-    else if (statusFilter === OVERDUE) filters.push(overdueWork(new Date()))
+    if (statusFilter === OVERDUE) filters.push(overdueWork(new Date()))
     else if (statusFilter) {
         // F-13: Task.status is a Postgres enum now — an invalid value would
         // make Postgres reject the whole query instead of the harmless
         // zero-match a plain String column gave. Preserve that zero-match.
-        filters.push(isValidTaskStatus(statusFilter) ? { status: statusFilter } : { id: '__no_match__' })
+        filters.push(tasksWithStatus(statusFilter) ?? { id: '__no_match__' })
     }
 
     if (searchFilter) {

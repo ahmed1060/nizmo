@@ -14,6 +14,7 @@ import { storedPath, storedUrl } from "@/lib/stored-files"
 import { chargesWhere } from "./charge.service"
 import { seesClientExpenseReceipt } from "./client-expense.service"
 import { ExpenseService } from "./expense.service"
+import { ofSeenClients } from "./client-visibility"
 
 /**
  * Who opens an uploaded file (LATER_CHANGES_PLAN.md §7.77): whoever sees
@@ -115,12 +116,12 @@ async function onObligation(session: Session, url: string, companyId: string | u
     return null
 }
 
-/** On a client's record, one a renewal replaced included, for whoever sees that company's records. */
+/** On a client's record, one a renewal replaced included, for whoever sees that company's records and the client. */
 async function onRecord(session: Session, url: string, companyId: string | undefined) {
     if (!sessionHasModule(session, "RECORDS")) return null
     const records = await prisma.clientRecord.findMany({
         where: {
-            ...(companyId && { section: { client: { companyId } } }),
+            section: { client: { ...(companyId && { companyId }), ...ofSeenClients(session.user).client } },
             OR: [{ attachment: { contains: url } }, { earlierFiles: { contains: url } }],
         },
         select: { attachment: true, earlierFiles: true, section: { select: { client: { select: { companyId: true } } } } },
@@ -156,11 +157,11 @@ async function seesReceipt(session: Session, url: string, companyId: string | un
         || await onStatement(user, url, companyId)
 }
 
-/** Kept with a statement a client was sent, whatever became of its cost since. */
+/** Kept with a statement a client was sent, whatever became of its cost since, for whoever sees the client. */
 async function onStatement(user: any, url: string, companyId: string | undefined): Promise<boolean> {
     if (!canCompanyWide(user, "charges.view")) return false
     return !!(await prisma.issuedClientStatement.findFirst({
-        where: { receiptUrls: { has: url }, ...(companyId && { client: { companyId } }) }, select: { id: true },
+        where: { receiptUrls: { has: url }, client: { ...(companyId && { companyId }), ...ofSeenClients(user).client } }, select: { id: true },
     }))
 }
 

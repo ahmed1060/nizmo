@@ -14,7 +14,8 @@ const clientRow = (id: string) =>
 
 const sectionRow = (id: string) => {
     const clientId = ({ "s-1": "v-1", "s-2": "v-2" } as Record<string, string>)[id]
-    return clientId ? { id, title: "A section", clientId, client: { companyId: clientRow(clientId).companyId } } : null
+    // Of text records, so adding and editing one needs no file.
+    return clientId ? { id, title: "A section", kind: "TEXT", clientId, client: { companyId: clientRow(clientId).companyId } } : null
 }
 
 const recordRow = (id: string) => {
@@ -40,8 +41,23 @@ const model = (row: (id: string) => any) => ({
     delete: async ({ where }: any) => row(where.id),
 })
 
+/**
+ * Who's on the clients (CLIENTS_PLAN.md §9.2): everyone, unless a test says
+ * otherwise, so what's recorded is what each permission opens on a client
+ * someone sees. Which clients they see is lib/client-visibility.test.ts's.
+ */
+export const onClients = { has: (_userId: string, _clientId: string): boolean => true }
+
+/** Whether the client is one this asks for: by its id, in a company, and with this person on it (client-visibility.ts). */
+const clientSeen = async ({ where }: any) => {
+    const [byId, seen] = where?.AND ?? []
+    const row = byId?.id ? clientRow(byId.id) : null
+    if (!row || (seen.companyId && row.companyId !== seen.companyId)) return null
+    return !seen.OR || onClients.has(seen.OR[0].responsibleAccountantId, row.id) ? row : null
+}
+
 const models: Record<string, any> = {
-    client: model(clientRow),
+    client: { ...model(clientRow), findFirst: clientSeen },
     recordSection: model(sectionRow),
     clientRecord: model(recordRow),
     removedRecordFile: { count: async () => 0, createMany: async () => ({ count: 0 }) },
@@ -59,7 +75,7 @@ export const prismaMock: any = new Proxy({}, {
             if (text.includes("WITH matching")) return [{ total: 0, page: [] }]
             if (text.includes('FROM "Client"')) return clientRow(values[0]) ? [{ id: values[0] }] : []
             // The section's: by its id, or a client's section by name, which none of the fixtures is.
-            if (text.includes('FROM "ClientSection" WHERE id')) return sectionRow(values[0]) ? [{ id: values[0] }] : []
+            if (text.includes('FROM "ClientSection" WHERE id')) return sectionRow(values[0]) ? [{ id: values[0], kind: "TEXT" }] : []
             if (text.includes('FROM "ClientSection"')) return []
             if (text.includes('FROM "ClientNote" WHERE id')) return recordRow(values[0]) ? [{ id: values[0] }] : []
             if (text.includes('FROM "ClientNote"')) return []

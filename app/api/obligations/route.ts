@@ -1,4 +1,4 @@
-import { NOT_RATED_YET, UNRATED_COMPLETED } from "@/lib/rating"
+import { obligationsWithStatus } from "@/lib/work-archive"
 import { OVERDUE, overdueWork } from "@/lib/deadline-extension"
 import { withStandardHandler } from "@/lib/api-utils"
 import { prisma } from "@/lib/prisma"
@@ -55,9 +55,8 @@ export const GET = withStandardHandler(async (req, session) => {
         and(whereClause, { assignees: { some: { id: employeeIdFilter } } })
     }
 
-    if (statusFilter === NOT_RATED_YET) and(whereClause, UNRATED_COMPLETED)
-    else if (statusFilter === OVERDUE) and(whereClause, overdueWork(new Date()))
-    else if (statusFilter) whereClause.status = statusFilter
+    if (statusFilter === OVERDUE) and(whereClause, overdueWork(new Date()))
+    else if (statusFilter) and(whereClause, obligationsWithStatus(statusFilter))
 
     // Its client, or none (LATER_CHANGES_PLAN.md §7.7, 7a): narrowing what's
     // in scope, never widening it, and not for someone who sees only their own.

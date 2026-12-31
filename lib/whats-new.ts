@@ -17,6 +17,36 @@ export const WHATS_NEW: WhatsNewItem[] = [
     },
     {
         on: "2026-12-31",
+        en: "You now see the clients you're responsible for or were added to, and their records, unless your role has See all clients. A task for another client still shows its name. A client's page says who's responsible for it: the accountant, and any other employees, who can be added and removed there. The Clients page names them in a column, and whoever sees every client can list the ones with no responsible accountant. A record's expiry reminder now reaches everyone who sees its client, and not only whoever added it.",
+        ar: "أصبح يظهر لك العملاء المسؤول عنهم أو المضاف إليهم فقط، وسجلاتهم، ما لم يكن في دورك «عرض جميع العملاء». والمهمة الخاصة بعميل آخر يبقى اسمه ظاهرًا عليها. وتوضح صفحة العميل المسؤولين عنه: المحاسب، وأي موظفين آخرين، وتمكن إضافتهم وإزالتهم منها. وتعرض صفحة العملاء أسماءهم في عمود، ولمن يظهر له كل العملاء تصفية لمن ليس لهم محاسب مسؤول. وأصبح تذكير انتهاء السجل يصل إلى كل من يظهر له العميل، لا إلى من أضاف السجل فقط.",
+    },
+    {
+        on: "2026-12-31",
+        en: "Tasks and Obligations now have an Archive, with a button beside the one that adds new work. Work moves there once it's completed and rated, or rejected, so the list keeps only what still needs something. A group of tasks moves together, after it's finished. If what you search for is in the archive, the page says so, with a button to it.",
+        ar: "أصبح للمهام والالتزامات أرشيف، بزر بجوار زر الإضافة. ينتقل إليه العمل بعد اكتماله وتقييمه، أو عند رفضه، فلا يبقى في القائمة إلا ما يحتاج إلى إجراء. وتنتقل مجموعة المهام معًا بعد إنهائها. وإذا كان ما تبحث عنه في الأرشيف، توضح الصفحة ذلك مع زر للوصول إليه.",
+    },
+    {
+        on: "2026-12-31",
+        en: "Completed now counts only work that has been rated, on the Dashboard, in the lists and in the reports. Work that's finished and not rated yet is under Awaiting rating, older work included, and can be rated from its page.",
+        ar: "أصبحت «مكتملة» تشمل الأعمال التي تم تقييمها فقط، في لوحة التحكم والقوائم والتقارير. أما الأعمال المنتهية التي لم تُقيّم بعد، ومنها القديمة، فتظهر ضمن «بانتظار التقييم»، ويمكن تقييمها من صفحتها.",
+    },
+    {
+        on: "2026-12-31",
+        en: "A client's page now shows its latest 5 records, and each section opens on a page of its own, with search and a filter by expiry. A section holds either documents, each with at least one file, or text records, such as notes, with none. You choose which as you add the section, and can change it until its first record. The sections you have hold documents.",
+        ar: "أصبحت صفحة العميل تعرض آخر ٥ سجلات، ويُفتح كل قسم في صفحة خاصة به، مع بحث وتصفية حسب الانتهاء. والقسم إما للمستندات، ولكل سجل فيه ملف واحد على الأقل، أو للسجلات النصية، مثل الملاحظات، دون ملفات. ويُختار النوع عند إضافة القسم، ويمكن تغييره حتى إضافة أول سجل. والأقسام الموجودة الآن للمستندات.",
+    },
+    {
+        on: "2026-12-31",
+        en: "Leave credit by year, on the Employees page, shows what every employee had in each year that ended, what was taken and what was left. Whoever may adjust leave balances can carry days left into the new year from there, for one employee or several at once, and undo it. Nothing is carried over by itself.",
+        ar: "تعرض «أرصدة الإجازات» في صفحة الموظفين رصيد كل موظف في كل سنة انتهت، وما خُصم منه وما تبقى. ويمكن لمن له تعديل أرصدة الإجازات ترحيل الأيام المتبقية إلى السنة الجديدة، لموظف واحد أو لعدة موظفين معًا، والتراجع عن ذلك. ولا يُرحَّل شيء تلقائيًا.",
+    },
+    {
+        on: "2026-12-31",
+        en: "Each day off now comes out of the credit of the year it falls in. Days in January approved before the new year are taken from the new year's credit, and the year that ended keeps its own. Time off over the new year is listed under both years, with each year's days.",
+        ar: "أصبح كل يوم إجازة يُخصم من رصيد السنة التي يقع فيها. فأيام يناير المعتمدة قبل بداية السنة الجديدة تُخصم من رصيدها، وتحتفظ السنة المنتهية برصيدها كما هو. وتظهر الإجازة الممتدة بين سنتين تحت السنتين، ومع كل سنة أيامها.",
+    },
+    {
+        on: "2026-12-31",
         en: "Give custody now shows what it comes to right under the amount, as you type it. A balance below zero is shown as the amount still owed to that person, in place of a number with a minus. Given for a task or a client, it says how much is held for that task or client alone.",
         ar: "أصبحت نافذة صرف العهدة تعرض النتيجة أسفل المبلغ مباشرةً أثناء كتابته. ويظهر الرصيد الأقل من الصفر على أنه المبلغ المستحق لصاحب العهدة، بدلًا من رقم بعلامة سالب. وعند صرفها لمهمة أو لعميل، يظهر المبلغ على أنه المخصّص لهذه المهمة أو لهذا العميل وحده.",
     },

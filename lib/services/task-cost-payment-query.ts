@@ -8,6 +8,7 @@ import { costNamed } from "@/lib/saved-lists"
 import { asRecord, namedParts } from "@/lib/costs-total"
 import { taskCostsForPayment } from "@/lib/task-cost-reimbursement"
 import { partSettled, shareWaitsOnPart } from "@/lib/former-parts"
+import { shownStatus } from "@/lib/rating"
 import { isReviewed } from "@/lib/task-reviewed"
 import { paidTaskCosts } from "@/lib/paid-task-costs"
 import { filterTimeZone } from "@/lib/services/filter-zone"
@@ -18,6 +19,9 @@ const taskSelect = {
     companyId: true,
     title: true,
     status: true,
+    // What its status shows as (lib/rating.ts, shownStatus).
+    completedUnratedAt: true,
+    company: { select: { taskRatingOptional: true } },
     updatedAt: true,
     totalCost: true,
     memberCosts: true,
@@ -96,13 +100,13 @@ export async function taskCostPaymentQuote(
                 if ("costId" in scope) return []
                 const amount = namedLegacy ? namedLegacy.get(part.userId) ?? 0 : part.amount
                 if (amount > 0) legacy.push({
-                    taskId: task.id, userId: part.userId, amount, title: task.title, status: task.status,
+                    taskId: task.id, userId: part.userId, amount, title: task.title, status: shownStatus(task, task.company?.taskRatingOptional),
                     updatedAt: task.updatedAt.toISOString(), recipient, ...(part.userId === null && { assignees: displayPeople }),
                 })
                 return []
             }
             if (("costId" in scope && part.costId !== scope.costId) || (named && !named.has(part.costId))) return []
-            return [{ ...part, title: task.title, companyId: task.companyId, recipient, status: task.status, updatedAt: task.updatedAt.toISOString(), fromAdvance: Number(costs.get(part.costId)?.fromAdvance ?? 0), automaticPaymentFailure: costs.get(part.costId)?.automaticPaymentFailure }]
+            return [{ ...part, title: task.title, companyId: task.companyId, recipient, status: shownStatus(task, task.company?.taskRatingOptional), updatedAt: task.updatedAt.toISOString(), fromAdvance: Number(costs.get(part.costId)?.fromAdvance ?? 0), automaticPaymentFailure: costs.get(part.costId)?.automaticPaymentFailure }]
         })
     })
     const lines = rows.map(row => JSON.stringify([row.companyId, row.taskId, row.costId, row.userId, row.amount.toFixed(2), row.reopenedReceiptId ?? null])).sort()
@@ -129,7 +133,7 @@ export async function paidCostsList(actor: Actor & { id: string }, filters: Cost
     const tasks = await prisma.task.findMany({
         where,
         select: {
-            id: true, companyId: true, title: true, status: true, updatedAt: true, totalCost: true, paymentStatus: true,
+            id: true, companyId: true, title: true, status: true, completedUnratedAt: true, company: taskSelect.company, updatedAt: true, totalCost: true, paymentStatus: true,
             memberCosts: true, memberPaymentStatus: true,
             // The people as the due list has them, so each shows the same.
             assignees: taskSelect.assignees,
@@ -176,7 +180,7 @@ export async function paidCostsList(actor: Actor & { id: string }, filters: Cost
             return [{
                 ...rest,
                 title: task.title,
-                status: task.status,
+                status: shownStatus(task, task.company?.taskRatingOptional),
                 updatedAt: task.updatedAt.toISOString(),
                 recipient,
                 ...(part.userId === null && { assignees: [...people.values()] }),

@@ -4,8 +4,7 @@ import { useState, type ReactNode } from 'react'
 import useSWR from 'swr'
 import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
-import { HourglassIcon, WarningCircleIcon } from '@phosphor-icons/react/ssr'
-import { Button, EmptyState, Field, Section, Select, type SelectOption } from '@/components/ui'
+import { Field, Select, type SelectOption } from '@/components/ui'
 import { fetcher } from '@/lib/swr-fetcher'
 import type { AccountantCandidate, ClientAccountant } from '@/lib/client-accountant'
 import { nameIn, namedInOrder } from '@/lib/names'
@@ -26,20 +25,26 @@ function named(sentence: string, name: string): ReactNode {
 }
 
 /**
- * The responsible accountant at the foot of a client's Tax position
- * (CLIENT_PORTAL_PLAN.md §7, §12 step 9b; DESIGN.md §5.5; PR 343), as the
- * owner's mockup draws it: who it is, a select for whoever may pick one, and
- * beside it the accountant's WhatsApp number, or why the client's people
- * can't write to anyone, with the way to fix it.
+ * A client's responsible accountant, in Who's responsible for this client on
+ * its page (CLIENT_PORTAL_PLAN.md §7; CLIENTS_PLAN.md §9.2; DESIGN.md §5.5),
+ * as the owner's mockup draws it: who it is, a select for whoever may pick
+ * one, and beside it the accountant's WhatsApp number, or why the client's
+ * people can't write to anyone, with the way to fix it. In a company without
+ * the client portal the client's people write to no one there, so it's who it
+ * is and nothing beside it. The others who work on the client come under it.
  *
  * What's beside the select is read out when a pick changes it.
  */
-export function AccountantPanel({ accountant, picker, editsProfile }: {
+export function AccountantPanel({ accountant, picker, editsProfile, portal = true, children }: {
     accountant: ClientAccountant
     /** Null for whoever may only see it, and on an archived client. */
     picker: Picker | null
     /** Whether the viewer may edit the accountant's profile, where their number is changed. */
     editsProfile: boolean
+    /** Whether the company has the client portal, where the client's people see the accountant. */
+    portal?: boolean
+    /** The others who work on the client. */
+    children?: ReactNode
 }) {
     const { t, locale } = useLanguage()
     const { person, reach } = accountant
@@ -64,7 +69,7 @@ export function AccountantPanel({ accountant, picker, editsProfile }: {
         <div className="ui-panel ui-accountant">
             <div className="ui-accountant-pick">
                 {picker ? (
-                    <Field label={t('client_accountant_label')} hint={t('client_accountant_hint')}>
+                    <Field label={t('client_accountant_label')} hint={portal ? t('client_accountant_hint') : undefined}>
                         {control => (
                             <Select
                                 {...control}
@@ -82,7 +87,7 @@ export function AccountantPanel({ accountant, picker, editsProfile }: {
                     </dl>
                 )}
             </div>
-            <div className="ui-accountant-reach" data-reach={reach} aria-live="polite">
+            {portal && <div className="ui-accountant-reach" data-reach={reach} aria-live="polite">
                 {reach === 'whatsapp' && person && (
                     <>
                         <dl className="ui-accountant-fact">
@@ -98,17 +103,18 @@ export function AccountantPanel({ accountant, picker, editsProfile }: {
                     profile && <a className="ui-text-link" href={profile}>{t('client_accountant_add_number')}</a>,
                 )}
                 {reach === 'ended' && person && note(named(t('client_accountant_ended'), name))}
-            </div>
+            </div>}
+            {children}
         </div>
     )
 }
 
 /**
- * The panel on a client's page. For whoever picks, on a client that isn't
+ * The panel on a client's page, with the others who work on it as `children`. For whoever picks, on a client that isn't
  * archived, it lists who may be picked and saves each pick as it's made;
  * for anyone else it's what's kept, as text.
  */
-export default function ResponsibleAccountant({ clientId, accountant, archived, picks, editsProfile, onSaved }: {
+export default function ResponsibleAccountant({ clientId, accountant, archived, picks, editsProfile, portal, onSaved, children }: {
     clientId: string
     accountant: ClientAccountant
     archived: boolean
@@ -116,25 +122,33 @@ export default function ResponsibleAccountant({ clientId, accountant, archived, 
     picks: boolean
     /** Whether the viewer may edit a person's profile, where their number is changed (lib/profile-access.ts). */
     editsProfile: (person: { id: string; role: string }) => boolean
+    /** Whether the company has the client portal. */
+    portal: boolean
     /** Reads the section again, which brings the new accountant. */
     onSaved: () => Promise<unknown>
+    children?: ReactNode
 }) {
     const edits = !!accountant.person && editsProfile(accountant.person)
-    if (picks && !archived) return <AccountantPicker clientId={clientId} accountant={accountant} editsProfile={edits} onSaved={onSaved} />
-    return <AccountantPanel accountant={accountant} picker={null} editsProfile={edits} />
+    if (picks && !archived) return <AccountantPicker clientId={clientId} accountant={accountant} editsProfile={edits} portal={portal} onSaved={onSaved}>{children}</AccountantPicker>
+    return <AccountantPanel accountant={accountant} picker={null} editsProfile={edits} portal={portal}>{children}</AccountantPanel>
 }
 
+/** Who may be picked for a client, as its accountant or as one of the others who work on it. */
+export const candidatesUrl = (clientId: string) => `/api/clients/accountant?clientId=${encodeURIComponent(clientId)}`
+
 /** The select, with who may be picked, saving each pick as it's made. */
-function AccountantPicker({ clientId, accountant, editsProfile, onSaved }: {
+function AccountantPicker({ clientId, accountant, editsProfile, portal, onSaved, children }: {
     clientId: string
     accountant: ClientAccountant
     editsProfile: boolean
+    portal: boolean
     onSaved: () => Promise<unknown>
+    children?: ReactNode
 }) {
     const { t } = useLanguage()
     const { showToast } = useToast()
     const [pending, setPending] = useState<string | null>(null)
-    const { data } = useSWR<{ data: { people: AccountantCandidate[] } }>(`/api/clients/accountant?clientId=${encodeURIComponent(clientId)}`, fetcher)
+    const { data } = useSWR<{ data: { people: AccountantCandidate[] } }>(candidatesUrl(clientId), fetcher)
 
     const pick = async (id: string) => {
         setPending(id)
@@ -160,37 +174,5 @@ function AccountantPicker({ clientId, accountant, editsProfile, onSaved }: {
     }
 
     const picker = { people: data?.data.people ?? null, value: pending ?? accountant.person?.id ?? '', busy: pending !== null, onPick: (id: string) => { void pick(id) } }
-    return <AccountantPanel accountant={accountant} picker={picker} editsProfile={editsProfile} />
-}
-
-/**
- * The responsible accountant on its own, for whoever may pick one but not see
- * the tax position (LATER_CHANGES_PLAN.md §7.43): the tax figures stay behind
- * See the tax position, the picker doesn't.
- */
-export function AccountantCard({ clientId, archived, editsProfile }: {
-    clientId: string
-    // Whether the client is archived, as the page knows it: restored there, the picker comes back at once
-    // instead of waiting for this card to be read again.
-    archived: boolean
-    editsProfile: (person: { id: string; role: string }) => boolean
-}) {
-    const { t } = useLanguage()
-    const { data, error, isValidating, mutate } = useSWR<{ data: { people: AccountantCandidate[]; accountant: ClientAccountant; archived: boolean } }>(
-        `/api/clients/accountant?clientId=${encodeURIComponent(clientId)}`, fetcher)
-    if (!data) {
-        // It's the only place this person can pick the accountant, so a failed read says so and can be tried again.
-        return (
-            <Section title={t('client_accountant_label')}>
-                {error
-                    ? <div className="ui-panel"><EmptyState icon={WarningCircleIcon} title={t('client_accountant_load_failed')} action={<Button busy={isValidating} onClick={() => { void mutate() }}>{t('try_again')}</Button>} /></div>
-                    : <div className="ui-panel" role="status"><EmptyState icon={HourglassIcon} title={t('client_accountant_loading')} /></div>}
-            </Section>
-        )
-    }
-    return (
-        <Section title={t('client_accountant_label')}>
-            <ResponsibleAccountant clientId={clientId} accountant={data.data.accountant} archived={archived} picks editsProfile={editsProfile} onSaved={() => mutate()} />
-        </Section>
-    )
+    return <AccountantPanel accountant={accountant} picker={picker} editsProfile={editsProfile} portal={portal}>{children}</AccountantPanel>
 }

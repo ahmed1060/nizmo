@@ -3,6 +3,7 @@ import type { EarlierRecordFile, RecordFile } from '@/lib/record-files'
 import { personName, type PersonNames } from '@/lib/names'
 import type { ClientName } from '@/lib/client-list'
 import type { Locale } from '@/lib/translations'
+import type { RecordSectionKind } from '@/lib/record-sections'
 
 /** A record as GET /api/records sends it (RecordService.list). */
 export type RecordItem = {
@@ -30,13 +31,13 @@ export type RecordItem = {
     /** Whoever's missing above was a Super Admin; otherwise a user since deleted. */
     createdBySuperAdmin: boolean
     lastEditedBySuperAdmin: boolean
-    section: { id: string; title: string }
+    section: { id: string; title: string; kind: RecordSectionKind }
     /** The client it's kept for, and its company in a Super Admin's view of every company. */
     client: ClientName & { id: string; company?: string; companyAr?: string | null }
 }
 
-/** One of a client's sections, with how many records it holds. */
-export type SectionItem = { id: string; title: string; records: number; shared?: boolean }
+/** One of a client's sections, with what it holds and how many records. */
+export type SectionItem = { id: string; title: string; kind: RecordSectionKind; records: number; shared?: boolean }
 
 const lang = (locale: string) => (locale === 'ar' ? 'ar-EG' : 'en-GB')
 

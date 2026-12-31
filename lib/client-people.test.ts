@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest"
 import { readFileSync } from "node:fs"
 import { clientPeopleUrl, personActions, personRefusal, personStatus } from "./client-people"
+import { ar } from "./translations/ar"
+import { en } from "./translations/en"
 
 /**
  * People who can sign in, on a client's page (CLIENT_PORTAL_PLAN.md §5.2,
@@ -123,13 +125,55 @@ describe("the section on a client's page", () => {
     })
 })
 
-describe("the privacy policy", () => {
-    const privacy = () => readFileSync("app/(legal)/privacy/page.tsx", "utf8")
+describe("what a client's people see, as the office is told it", () => {
+    it.each(["client_people_line", "client_person_note"] as const)("%s says all of it, as the privacy policy does, not the tax position alone", key => {
+        for (const seen of ["tax position", "approved account statements", "documents shared with it", "Tax Authority's letters, alerts and notifications", "responsible accountant", "WhatsApp number"]) {
+            expect(en[key], seen).toContain(seen)
+        }
+        expect(en[key]).not.toMatch(/only|nothing else/)
+        for (const seen of ["الضريبي", "كشوف حسابه المعتمدة", "المستندات", "مصلحة الضرائب", "المحاسب المسؤول", "رقم واتساب"]) {
+            expect(ar[key], seen).toContain(seen)
+        }
+        expect(ar[key]).not.toContain("إلا")
+    })
+})
 
-    it("says what's kept of a client's people the office invites, and that they're emailed", () => {
-        const source = privacy()
-        expect(source).toContain("<dt>A client&rsquo;s people</dt>")
-        expect(source).toMatch(/name and email address[\s\S]*invitation[\s\S]*tax position/)
-        expect(source).toContain("invitations to a client&rsquo;s people")
+describe("the privacy policy", () => {
+    // As it reads, whatever line its words are on.
+    const privacy = () => readFileSync("app/(legal)/privacy/page.tsx", "utf8").replace(/\s+/g, " ").replaceAll("&rsquo;", "'")
+    const theirPart = () => {
+        const page = privacy()
+        const from = page.indexOf("<dt>A client's people</dt>")
+        return page.slice(from, page.indexOf("</dd>", from))
+    }
+
+    it("says what's kept of a client's people the office invites, and that they're invited by email", () => {
+        const part = theirPart()
+        expect(part).toContain("name and email address, the language their emails are sent in, and when they last signed in.")
+        expect(part).toContain("emailed an invitation with a link to set it.")
+    })
+
+    it("says all they see in the portal, not the tax position alone", () => {
+        const part = theirPart()
+        for (const seen of ["tax position", "account statements the company has approved", "documents the company shares with them", "Tax Authority's letters, alerts and notifications that the company shows them", "client's responsible accountant", "WhatsApp number"]) {
+            expect(part, seen).toContain(seen)
+        }
+        expect(part).not.toContain("only.")
+    })
+
+    it("says which emails they get, that they can turn them off, and that security emails still come", () => {
+        const part = theirPart()
+        expect(part).toContain("emailed when that client's tax position is updated, when an account statement is approved, and when a document shared with them is about to expire.")
+        expect(part).toContain("each person can turn them off in the portal.")
+        expect(part).toMatch(/Emails about the security of their account, [^.]* are sent either way\./)
+        expect(privacy()).toContain("and invitations and updates to a client's people.")
+    })
+
+    it("tells the company's own people what of theirs a client's people see", () => {
+        const page = privacy()
+        expect(page).toContain("First and last name, email address, mobile phone number,")
+        expect(page).toContain("your own employer, with one exception: the people of your employer's clients who are invited to sign in.")
+        expect(page).toContain("they see your name, and your WhatsApp number if your profile has one.")
+        expect(page).toContain("gives your name and email address.")
     })
 })

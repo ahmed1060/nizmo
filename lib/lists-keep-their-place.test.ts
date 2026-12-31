@@ -128,6 +128,18 @@ describe("a list opened at an address with its place", () => {
         expect(await asks(() => import("@/components/locations/LocationsList"), "/api/locations", "page=5&archived=1&client=k7")).toMatchObject({ page: "5", archived: "1", clientId: "k7" })
     })
 
+    it("Records on one client's alone, by that client and not by the company picked, which lets go of it when it changes (Codex on #659)", async () => {
+        const records = () => import("@/components/records/RecordsList")
+        const every = await asks(records, "/api/records", "clientId=k1", { linkedCompanyId: "c2" })
+        expect(every).toMatchObject({ companyId: "c2" })
+        const one = await asks(records, "/api/records", "clientId=k1&page=2", { linkedCompanyId: "c2", only: { id: "k1", clear: () => {} } })
+        expect(one).toMatchObject({ page: "2", clientId: "k1" })
+        expect(one).not.toHaveProperty("companyId")
+        const page = stripComments(readFileSync("app/(dashboard)/dashboard/records/page.tsx", "utf8"))
+        expect(page).toContain("useCompanyChange(selectedCompanyId, () => { setClientId(''); setAdding(false) })")
+        expect(stripComments(readFileSync("components/records/RecordsList.tsx", "utf8"))).toContain("useCompanyChange(companyId, () => { setPage(1); if (!clientId) setSectionId('') })")
+    })
+
     it("a client's page, each of its lists under its own name, so one's page isn't another's", async () => {
         const at = "records.page=2&locations.page=3&charges.page=4&charges.status=all&page=9"
         expect(await asks(() => import("@/components/records/RecordsList"), "/api/records", at, { clientId: "k1" })).toMatchObject({ page: "2", clientId: "k1" })
