@@ -14,13 +14,14 @@ import { AuditLogService } from "./audit-log.service"
 import { NotificationService } from "./notification.service"
 import { OPEN_RENEWAL, OPEN_RENEWAL_TASK, recordsToday } from "./record.service"
 import { expiryDay, expiryState } from "@/lib/record-expiry"
+import { clientsOf, seenClients, seesClient } from "./client-visibility"
 
 const clientNames = { id: true, name: true, nameAr: true } as const
 const requester = { id: true, teamLeaderId: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true } as const
 const include = {
     requester: { select: requester }, client: { select: clientNames },
     // The record it asks to renew (§7.62), named on the request.
-    record: { select: { id: true, content: true, expiryDate: true } },
+    record: { select: { id: true, content: true, expiryDate: true, section: { select: { clientId: true } } } },
 } as const
 type RequestRow = Prisma.TaskRequestGetPayload<{ include: typeof include }>
 type Viewer = TaskRequestViewer
@@ -50,12 +51,18 @@ function scopeWhere(viewer: Viewer, permission: "task_requests.approve" | "tasks
     return null
 }
 
+/**
+ * The clients a request can be for (CLIENTS_PLAN.md §9.2): the ones whoever
+ * asks is on; and for a reviewer who changes it, the ones they see, a team's
+ * reviewer their team's of those.
+ */
 function clientWhere(viewer: Viewer, companyId: string, forReview: boolean): Prisma.ClientWhereInput {
+    const team = teamMemberWhere(viewer.id ?? "")
     return {
         companyId, archivedAt: null,
-        ...(!forReview ? { responsibleAccountantId: viewer.id! }
-            : grantFor(viewer, "task_requests.approve") === "TEAM"
-                ? { responsibleAccountant: teamMemberWhere(viewer.id!) } : {}),
+        AND: !forReview ? [clientsOf(viewer.id ?? "")]
+            : [seenClients(viewer), ...(grantFor(viewer, "task_requests.approve") === "TEAM"
+                ? [{ OR: [{ responsibleAccountant: team }, { staff: { some: { user: team } } }] }] : [])],
     }
 }
 
@@ -91,17 +98,21 @@ async function renewedRecord(tx: Prisma.TransactionClient, viewer: Viewer, id: s
     if (!record || !client || client.companyId !== viewer.companyId || !can(viewer, "records.view", { companyId: client.companyId })) {
         throw new Error("RECORD_NOT_FOUND")
     }
+    if (!await seesClient(viewer, { clientId: client.id, companyId: client.companyId }, tx)) throw new Error("RECORD_NOT_FOUND")
     // An archived client takes no new requests, as an ordinary one's choice doesn't offer it (Codex on PR 558).
     if (client.archivedAt) throw new Error("TASK_REQUEST_CLIENT")
     if (record.awaitingIssueAt || record.renewalRequests.length || record.renewalTasks.length) throw new Error("RECORD_RENEWAL_OPEN")
     return { id: record.id, client: { id: client.id, name: client.name, nameAr: client.nameAr } }
 }
 
-/** A request's record as its screen names it (§7.62): its text, and the day it expired or expires. */
-export function linkedRecord(viewer: Viewer, companyId: string, record: { id: string; content: string; expiryDate: Date | null }, timeZone?: string | null): LinkedRecord {
+/**
+ * A request's record as its screen names it (§7.62): its text, and the day it
+ * expired or expires. It opens for whoever sees the records of its client.
+ */
+export function linkedRecord(viewer: Viewer, companyId: string, record: { id: string; content: string; expiryDate: Date | null }, seesItsClient: boolean, timeZone?: string | null): LinkedRecord {
     return {
         id: record.id, content: record.content,
-        canOpen: viewer.companyId === companyId && can(viewer, "records.view", { companyId }),
+        canOpen: seesItsClient && viewer.companyId === companyId && can(viewer, "records.view", { companyId }),
         day: record.expiryDate ? expiryDay(record.expiryDate) : null,
         expired: expiryState(record.expiryDate, recordsToday(timeZone)) === "expired",
     }
@@ -266,7 +277,7 @@ export const TaskRequestService = {
         const canCreate = row.status === "APPROVED" && mayMakeRequestedTask(viewer, row)
         if (!(viewer.id === row.requesterId && viewer.companyId === row.companyId) && !mayDecide && !canCreate) return null
         const zone = row.record ? (await prisma.company.findUnique({ where: { id: row.companyId }, select: { timezone: true } }))?.timezone : null
-        const record = row.record ? linkedRecord(viewer, row.companyId, row.record, zone) : null
+        const record = row.record ? linkedRecord(viewer, row.companyId, row.record, await seesClient(viewer, { clientId: row.record.section.clientId, companyId: row.companyId }), zone) : null
         return { row, record, mayDecide: mayDecide && row.status === "PENDING", mayCreate: canCreate && !row.taskCreatedAt && !row.closedAt }
     },
 
@@ -279,7 +290,7 @@ export const TaskRequestService = {
         if (!viewer.companyId || !can(viewer, "records.view", { companyId: viewer.companyId })) return null
         const record = await prisma.clientRecord.findFirst({
             where: {
-                id: recordId, awaitingIssueAt: null, section: { client: { companyId: viewer.companyId, archivedAt: null } },
+                id: recordId, awaitingIssueAt: null, section: { client: { archivedAt: null, AND: [{ companyId: viewer.companyId }, seenClients(viewer)] } },
                 renewalRequests: { none: OPEN_RENEWAL }, renewalTasks: { none: OPEN_RENEWAL_TASK },
             },
             select: { id: true, content: true, expiryDate: true, section: { select: { client: { select: { ...clientNames, company: { select: { timezone: true } } } } } } },
@@ -287,7 +298,7 @@ export const TaskRequestService = {
         const client = record?.section.client
         if (!record || !client) return null
         const { company, ...names } = client
-        return { record: linkedRecord(viewer, viewer.companyId, record, company.timezone), client: names }
+        return { record: linkedRecord(viewer, viewer.companyId, record, true, company.timezone), client: names }
     },
 
     clients(viewer: Viewer, companyId: string, forReview = false) {

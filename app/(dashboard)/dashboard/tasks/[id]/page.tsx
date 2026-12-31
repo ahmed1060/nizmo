@@ -15,6 +15,7 @@ import { shapeTask } from '@/lib/permissions/shape'
 import type { CostRow } from '@/lib/task-costs'
 import { arabicNames } from "@/lib/names/arabic"
 import { RatingService } from '@/lib/services/rating.service'
+import { RecordService } from '@/lib/services/record.service'
 
 const taskDetails = {
     // Select, not `assignees: true` — the latter fetches every User
@@ -31,7 +32,7 @@ const taskDetails = {
         select: { id: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true, status: true, role: true, teamLeaderId: true }
     },
     // In Arabic too, for Edit details' client picker (PR 412).
-    client: { select: { name: true, nameAr: true } },
+    client: { select: { name: true, nameAr: true, archivedAt: true } },
     // Where it's done (CLIENTS_PLAN.md §2.3): its name and pin as they
     // are now, a pin corrected since included. A task from before
     // locations has none, and shows its own text.
@@ -107,7 +108,8 @@ export default async function TaskDetailPage(props: { params: Promise<{ id: stri
     const hasFinished = !!original.nestedFinishedAt
     const mayFinish = grouped && !hasFinished && canSeeAll && all.every(item => mayFinishNestedTask(viewer, item))
     const addTo = !hasFinished && original.companyId && seesOriginal && mayAddNestedTask(viewer, original)
-        ? { id: originalId, companyId: original.companyId, clientId: can(viewer, "clients.view") ? original.clientId ?? undefined : undefined }
+        ? { id: originalId, companyId: original.companyId, client: can(viewer, "clients.view") && original.clientId && original.client && !original.client.archivedAt
+            ? { id: original.clientId, name: original.client.name, nameAr: original.client.nameAr } : null }
         : null
 
     // Open assigned tasks before rendering so their cards and details use the same status.
@@ -195,7 +197,7 @@ async function TaskOnPage({ task, session, now, nested }: {
         ...task,
         record: undefined,
         // Only for whoever may renew it, whose hand-in asks for a file or its text by what its section holds (CLIENTS_PLAN.md §9.1).
-        renews: task.record && can(viewer, 'records.contribute') ? { kind: task.record.section.kind, content: task.record.content } : null,
+        renews: task.record && task.recordId && await RecordService.mayRenew({ user: viewer }, task.companyId, task.recordId) ? { kind: task.record.section.kind, content: task.record.content } : null,
         nestedUnderTaskId: undefined,
         nestedFinishedAt: undefined,
         totalCost: Number(task.totalCost),

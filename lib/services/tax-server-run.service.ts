@@ -1,4 +1,6 @@
 import { prisma } from "@/lib/prisma"
+import type { Actor } from "@/lib/permissions/can"
+import { seenClients } from "./client-visibility"
 import { problemsOf, type RunState, type StrangerClient, type UnfinishedClient } from "@/lib/tax-server/received"
 
 /**
@@ -42,7 +44,15 @@ export async function notMatched(companyId: string, now = new Date()): Promise<S
     return rows.filter(row => !byKey.has(row.taxNumberKey)).map(row => ({ taxNumber: row.taxNumber, name: row.name, lastSentAt: row.lastSentAt.toISOString() }))
 }
 
-/** The clients one may be matched to: in use, and without a tax number. */
-export async function clientsToMatch(companyId: string) {
-    return prisma.client.findMany({ where: { companyId, archivedAt: null, taxNumberKey: null }, select: { id: true, name: true, nameAr: true }, orderBy: [{ name: "asc" }, { id: "asc" }] })
+/** What the last run didn't finish, of the clients they see. How many there are of all of them is its server's card's to say. */
+export async function runStateFor(user: Actor, companyId: string): Promise<RunState | null> {
+    const run = await runState(companyId)
+    if (!run?.unfinished.length) return run
+    const seen = new Set((await prisma.client.findMany({ where: { AND: [{ id: { in: run.unfinished.map(client => client.id) } }, seenClients(user)] }, select: { id: true } })).map(client => client.id))
+    return { ...run, unfinished: run.unfinished.filter(client => seen.has(client.id)) }
+}
+
+/** The clients one may be matched to: those they see, in use, and without a tax number. */
+export async function clientsToMatch(user: Actor, companyId: string) {
+    return prisma.client.findMany({ where: { AND: [{ companyId, archivedAt: null, taxNumberKey: null }, seenClients(user)] }, select: { id: true, name: true, nameAr: true }, orderBy: [{ name: "asc" }, { id: "asc" }] })
 }

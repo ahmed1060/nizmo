@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterAll, vi } from "vitest"
 import { readFileSync, readdirSync } from "node:fs"
 import { Client } from "pg"
 import { withGrants } from "@/lib/permissions/test-actors"
+import { EVERYONE_ON_CLIENTS } from "@/lib/permissions/on-clients.harness"
 
 /**
  * A client's records against a real Postgres (CLIENTS_PLAN.md §0.2): the
@@ -135,6 +136,7 @@ describe.skipIf(!ADMIN_URL)("records on clients, in Postgres", () => {
             ('v1', 'c1', 'Acme', 'Mona', '0100', 'Cairo', now()),
             ('v2', 'c1', 'Beta', 'Omar', '0101', 'Giza', now()),
             ('v3', 'c2', 'Gamma', 'Sara', '0102', 'Alex', now())`)
+        await db.query(EVERYONE_ON_CLIENTS)
         process.env.POSTGRES_PRISMA_URL = url.toString()
         process.env.NEXT_PUBLIC_SUPABASE_URL = "https://abc.supabase.co"
         // Today is 16 October 2026 where the company is; only the clock is faked.
@@ -521,15 +523,17 @@ describe.skipIf(!ADMIN_URL)("records on clients, in Postgres", () => {
             }
         })
 
-        it("reminds whoever added a record, the chosen days before and on the day, once per deadline", async () => {
+        it("reminds everyone who sees the client, the chosen days before and on the day, once per deadline (CLIENTS_PLAN.md §9.2)", async () => {
             // The licence expires on the 20th, four days away, with a 7-day reminder.
             await db.query(`UPDATE "ClientNote" SET "expiryDate" = '2026-10-16' WHERE id = $1`, [gamma])
             expect(await Records.checkExpiries()).toMatchObject({ expiringToday: 1, reminded: 1 })
-            const { rows } = await db.query(`SELECT "userId", type, "messageKey", "messageParams", "relatedId" FROM "Notification" ORDER BY type`)
+            const { rows } = await db.query(`SELECT "userId", type, "messageKey", "messageParams", "relatedId" FROM "Notification" ORDER BY type, "userId"`)
             expect(rows).toEqual([
                 { userId: "a2", type: "NOTE_EXPIRING", messageKey: "notice_note_expiring_today", messageParams: { snippet: "Gamma licence", client: "Gamma" }, relatedId: `/dashboard/records/${gamma}` },
-                { userId: "a1", type: "NOTE_REMINDER", messageKey: "notice_note_expiring", messageParams: { snippet: "Commercial register", client: "Acme", days: 4 }, relatedId: `/dashboard/records/${licence}` },
-            ].sort((a, b) => a.type.localeCompare(b.type)))
+                // The Admin, who sees every client and is on this one too, once; and the others on it, whoever added it.
+                ...(await db.query(`SELECT id FROM "User" WHERE "companyId" = 'c1' AND status IN ('ACTIVE', 'OFFLINE') ORDER BY id`)).rows.map(({ id }) => (
+                    { userId: id, type: "NOTE_REMINDER", messageKey: "notice_note_expiring", messageParams: { snippet: "Commercial register", client: "Acme", days: 4 }, relatedId: `/dashboard/records/${licence}` })),
+            ])
             // The old section's note expiring today is nobody's record now.
             expect(await Records.checkExpiries()).toMatchObject({ expiringToday: 0, reminded: 0 })
         })
@@ -870,11 +874,32 @@ describe.skipIf(!ADMIN_URL)("records on clients, in Postgres", () => {
             expect((await Records.get(admin, id)).client).not.toHaveProperty("company")
         })
 
-        it("reminds a Super Admin who added a record, as anyone who did", async () => {
+        it("reminds the client's people of a record a Super Admin added, and not the Super Admin", async () => {
             const id = (await Records.create(superAdmin, { content: "Support's permit", files: [], expiryDate: "2026-10-20", reminderDays: 7, clientId: "v1", sectionTitle: "Permits by support" })).id
             await Records.checkExpiries()
             const { rows } = await db.query(`SELECT "userId", "superAdminId", type FROM "Notification" WHERE "relatedId" = $1`, [`/dashboard/records/${id}`])
-            expect(rows).toEqual([{ userId: null, superAdminId: superAdmin.user.id, type: "NOTE_REMINDER" }])
+            expect(rows).toContainEqual({ userId: "a1", superAdminId: null, type: "NOTE_REMINDER" })
+            expect(rows.filter(row => row.superAdminId)).toEqual([])
+        })
+
+        it("keeps a notice owed while nobody sees its client, then sends it to whoever does, one nobody added included", async () => {
+            const id = (await Records.create(admin, { content: "Token", files: [], expiryDate: "2026-10-16", reminderDays: null, clientId: "v1", sectionTitle: "Tokens" })).id
+            await db.query(`UPDATE "ClientNote" SET "createdById" = NULL WHERE id = $1`, [id])
+            const marked = async () => (await db.query(`SELECT "notifiedOnExpiry" AS sent FROM "ClientNote" WHERE id = $1`, [id])).rows[0].sent
+            const told = async () => (await db.query(`SELECT "userId" FROM "Notification" WHERE "relatedId" = $1`, [`/dashboard/records/${id}`])).rows.map(row => row.userId)
+            const { rows: were } = await db.query(`SELECT id, status FROM "User" WHERE "companyId" = 'c1'`)
+            await db.query(`UPDATE "User" SET status = 'SUSPENDED' WHERE "companyId" = 'c1'`)
+            try {
+                await Records.checkExpiries()
+                expect([await marked(), await told()]).toEqual([false, []])
+                // On the client, back at work; the Admin, who sees them all, still away.
+                await db.query(`UPDATE "User" SET status = 'ACTIVE' WHERE id = 'e1'`)
+                await Records.checkExpiries()
+                await Records.checkExpiries()
+                expect([await marked(), await told()]).toEqual([true, ["e1"]])
+            } finally {
+                for (const { id: person, status } of were) await db.query(`UPDATE "User" SET status = $2::"UserStatus" WHERE id = $1`, [person, status])
+            }
         })
 
         it("tells a Super Admin's record from one by a user since deleted", async () => {

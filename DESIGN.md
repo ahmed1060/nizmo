@@ -2237,39 +2237,6 @@ These are built once, in the building-blocks PR, and every page uses them
   - When it didn't load, the section's place says so, with Try again (A
     list that didn't load). So does a page of its claims that didn't
     load: the claims kept up from another page don't stand in for it.
-  - **The responsible accountant** (`CLIENT_PORTAL_PLAN.md` §7), at the
-    section's foot in a panel of its own, under the claims, as the
-    owner's mockup draws it. It's there before the first file too.
-    - For whoever may manage clients, on a client that isn't archived: a
-      select, Responsible accountant, up to 320px wide. Its hint says the
-      client sees this name on their page, and the contact button opens
-      WhatsApp on this accountant's own number. Its options are No one,
-      then the company's people whose contracts haven't ended, by name.
-    - Picking one saves it at once. The select is off while it's sent,
-      and a toast says it's saved, or removed for No one. One that
-      couldn't be saved says so in a toast, and the select shows what's
-      kept.
-    - For anyone else, and on an archived client, the label and the name,
-      or No one, as text.
-    - Beside it, under it on phones, where the client's people can write
-      to them: "{name}'s WhatsApp number", the number left to right as
-      it's kept, and a link to their profile in `--text-sm`, Change it on
-      their profile, for whoever may edit it.
-    - Otherwise, in the number's place and across the section's width, a
-      note on `--status-waiting-bg` in `--status-waiting-fg` says why the
-      client's people can't write to anyone, with the way to fix it:
-      - no one picked: "This client has no responsible accountant, so its
-        people can't contact anyone on WhatsApp. Pick a responsible
-        accountant.";
-      - no number on their profile: "There's no WhatsApp number on
-        {name}'s profile, so the client's people can't contact them.",
-        then Add the number, a link to their profile, for whoever may
-        edit it;
-      - their contract has ended: "{name}'s contract has ended, so the
-        client's people can't contact them. Pick another responsible
-        accountant."
-    - What's beside the select, the number or the note, is read out when
-      a pick changes it.
 - **From the Tax Authority, for the company's people:** a section of its own
   under Tax position on a client's page (`TAX_SERVER_PLAN.md`), where the
   company's claims come from the office's server, or once anything has come.
@@ -2477,6 +2444,55 @@ These are built once, in the building-blocks PR, and every page uses them
   sections of records, and issued statements on its statement's page. Each
   has the pager at its foot (§5.4) once there's a second page. The same
   lists' own pages, such as Locations and Records, keep 20.
+- **Who's responsible for this client** (`CLIENTS_PLAN.md` §9.2): a section
+  on a client's page under its details, for whoever sees the client, in one
+  panel: its responsible accountant (`CLIENT_PORTAL_PLAN.md` §7), as the
+  owner's mockup draws it, then the others who work on it.
+  - For whoever may pick them, on a client that isn't archived: a
+    select, Responsible accountant, up to 320px wide. Its hint says the
+    client sees this name on their page, and the contact button opens
+    WhatsApp on this accountant's own number. Its options are No one,
+    then the company's people whose contracts haven't ended, by name.
+  - Picking one saves it at once. The select is off while it's sent,
+    and a toast says it's saved, or removed for No one. One that
+    couldn't be saved says so in a toast, and the select shows what's
+    kept.
+  - For anyone else, and on an archived client, the label and the name,
+    or No one, as text.
+  - Beside it, under it on phones, where the client's people can write
+    to them: "{name}'s WhatsApp number", the number left to right as
+    it's kept, and a link to their profile in `--text-sm`, Change it on
+    their profile, for whoever may edit it.
+  - Otherwise, in the number's place and across the section's width, a
+    note on `--status-waiting-bg` in `--status-waiting-fg` says why the
+    client's people can't write to anyone, with the way to fix it:
+    - no one picked: "This client has no responsible accountant, so its
+      people can't contact anyone on WhatsApp. Pick a responsible
+      accountant.";
+    - no number on their profile: "There's no WhatsApp number on
+      {name}'s profile, so the client's people can't contact them.",
+      then Add the number, a link to their profile, for whoever may
+      edit it;
+    - their contract has ended: "{name}'s contract has ended, so the
+      client's people can't contact them. Pick another responsible
+      accountant."
+  - What's beside the select, the number or the note, is read out when
+    a pick changes it.
+  - In a company without the client portal the client's people write to no
+    one there, so the hint, the number and the notes aren't shown.
+  - Under a line across the panel, Other employees: a row each by name, with
+    Remove at its end, and Add employees beside the title, both for whoever
+    may pick them on a client that isn't archived. None says so in a line.
+  - Add employees opens a dialog with the company's people who aren't on the
+    client yet, found by name, as many as are ticked. A line says they'll see
+    the client and its records.
+  - Someone who takes themselves off a client, and doesn't see every client,
+    goes back to the Clients page.
+- **The Clients page** names each client's people in a Responsible column, its
+  accountant first: an avatar and the name, or the first and "+2" for more,
+  and No one where there's none. On a phone it's a line of the card. Whoever
+  sees every client also has a filter for the ones with no responsible
+  accountant.
 - **A client's records** (`CLIENTS_PLAN.md` §9.1): its page shows the latest
   5, added, edited or renewed, a row each with its section and expiry date,
   and no search, filters or pager. "View all records" beside the title opens

@@ -1,5 +1,6 @@
 import { hasModule, resolveBundles } from "@/lib/features/bundles"
-import { PACKAGE_FACTS } from "./company-package"
+import { companyHasModule, PACKAGE_FACTS } from "./company-package"
+import { andSeenClient, ofSeenClients, seenClients, seersOf, seesClient } from "./client-visibility"
 import { addDocumentReminder, notifyDocumentChange, remindOfMovedRecord } from "./portal-documents.service"
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
@@ -9,6 +10,7 @@ import { supabase } from "@/lib/storage"
 import { calendarDateStr, endOfDayIn } from "@/lib/time"
 import { resolveTimeZone } from "@/lib/timezone"
 import { can } from "@/lib/permissions/can"
+import { holdersOf } from "@/lib/permissions/holders"
 import { changesOf } from "@/lib/audit-changes"
 import { mayOpenWaitingTaskRequest, type TaskRequestViewer } from "@/lib/task-request-access"
 import type { Permission } from "@/lib/permissions/catalogue"
@@ -31,8 +33,10 @@ import { checkRecordFiles, type RecordSectionKind } from "@/lib/record-sections"
  * records.edit; delete with records.delete, which the route confirms with a
  * code first.
  *
- * Another company's record is "not found", never "not allowed", so its
- * existence isn't confirmed to anyone outside it.
+ * They're the clients' the person sees (client-visibility.ts), listed,
+ * counted, searched and opened. Another company's record, or one of a client
+ * they aren't on, is "not found", never "not allowed", so its existence isn't
+ * confirmed to anyone who doesn't see it.
  */
 
 type Session = { user: { id: string; role: string; companyId?: string | null; [key: string]: unknown } }
@@ -175,13 +179,14 @@ function actor(session: Session) {
 }
 
 /**
- * The company a record, section or client belongs to, checked against the
- * person: another company's is not found, and one in their own company
- * without the permission is refused.
+ * The client a record or section belongs to, checked against the person:
+ * another company's is not found, one in their own company without the
+ * permission is refused, and one they don't see isn't found either.
  */
-function allow(session: Session, permission: Permission, companyId: string, notFound: string) {
-    if (!isSuperAdmin(session) && session.user.companyId !== companyId) throw new Error(notFound)
-    if (!can(session.user as any, permission, { companyId })) throw new Error("RECORD_FORBIDDEN")
+async function allow(session: Session, permission: Permission, of: { companyId: string; clientId: string }, notFound: string) {
+    if (!isSuperAdmin(session) && session.user.companyId !== of.companyId) throw new Error(notFound)
+    if (!can(session.user, permission, { companyId: of.companyId })) throw new Error("RECORD_FORBIDDEN")
+    if (!await seesClient(session.user, of)) throw new Error(notFound)
 }
 
 /**
@@ -272,27 +277,45 @@ async function removeFiles(files: readonly RecordFile[], companyId: string) {
 }
 
 /**
+ * Who a record's notices go to: everyone at work who sees its client and may
+ * open its records, whoever added it (the owner, 31 December;
+ * CLIENTS_PLAN.md §9.2). That's the client's responsible accountant, the
+ * others who work on it, and whoever sees every client; each once, however
+ * many ways they see it. Null in a company whose package has no records:
+ * its people aren't owed one, as its link opens for nobody there.
+ */
+async function toldOf(tx: Prisma.TransactionClient, clientId: string): Promise<string[] | null> {
+    const client = await tx.client.findUnique({ where: { id: clientId }, select: { companyId: true } })
+    if (!client || !await companyHasModule(client.companyId, "RECORDS", tx)) return null
+    const people = await tx.user.findMany({
+        where: { companyId: client.companyId, status: { in: ["ACTIVE", "OFFLINE"] }, AND: [seersOf(clientId), holdersOf("records.view")] },
+        select: { id: true },
+    })
+    return people.map(person => person.id)
+}
+
+/**
  * A record's notice, in its own transaction, with the record held and
  * whoever it goes to held too, so they can't be deleted while it's sent.
  * The record is held first, as an edit and its company's deletion hold it
  * before the people its company deletes. A user's own deletion holds them
  * before their records, so they're asked for without waiting: one being
- * deleted means letting go, and going again once they are, when the record
- * no longer names them (Codex on #82). A Super Admin who added it is held
- * the same way. Null for nobody to send it to.
+ * deleted means letting go, and going again once they are (Codex on #82).
+ *
+ * With nobody at work who sees the client, it isn't sent, and not marked as
+ * sent either, nor is the client reminded yet: it's still owed, and goes once
+ * somebody does, while its day lasts.
  */
-type Recipient = { userId: string } | { superAdminId: string } | null
-
-async function withNotice(recordId: string, send: (tx: Prisma.TransactionClient, to: Recipient) => Promise<void>) {
+async function withNotice(recordId: string, send: (tx: Prisma.TransactionClient, to: string[]) => Promise<void>) {
     for (let attempt = 1; ; attempt++) {
         try {
             return await prisma.$transaction(async tx => {
-                const [held] = await tx.$queryRaw<{ createdById: string | null; createdBySuperAdminId: string | null }[]>`SELECT "createdById", "createdBySuperAdminId" FROM "ClientNote" WHERE id = ${recordId} FOR NO KEY UPDATE`
-                if (!held) return
-                let to: Recipient = null
-                if (held.createdById && (await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "User" WHERE id = ${held.createdById} FOR KEY SHARE NOWAIT`).length) to = { userId: held.createdById }
-                else if (held.createdBySuperAdminId && (await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "SuperAdmin" WHERE id = ${held.createdBySuperAdminId} FOR KEY SHARE NOWAIT`).length) to = { superAdminId: held.createdBySuperAdminId }
-                await send(tx, to)
+                const [held] = await tx.$queryRaw<{ clientId: string | null }[]>`SELECT (SELECT s."clientId" FROM "ClientSection" s WHERE s.id = "ClientNote"."sectionId") AS "clientId" FROM "ClientNote" WHERE id = ${recordId} FOR NO KEY UPDATE`
+                if (!held?.clientId) return
+                const people = await toldOf(tx, held.clientId)
+                if (!people) return await send(tx, [])
+                const there = people.length ? await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "User" WHERE id = ANY(${people}) ORDER BY id FOR KEY SHARE NOWAIT` : []
+                if (there.length) await send(tx, there.map(person => person.id))
             })
         } catch (error) {
             if (attempt >= 5 || !lockNotAvailable(error)) throw error
@@ -344,8 +367,9 @@ export type RecordListQuery = {
     limit: number
 }
 
-/** Distances from each active client's local day, shared by counts and linked lists. */
+/** Distances from each active client's local day, of the clients they see, shared by counts and linked lists. */
 function expiryAlertRows(
+    user: Session["user"],
     companyId: string | null,
     days: { timezone: string | null; today: string }[],
     query: Pick<RecordListQuery, "clientId" | "sectionId" | "search"> = {},
@@ -364,6 +388,7 @@ function expiryAlertRows(
         JOIN (VALUES ${localDays}) AS d(zone, today) ON (d.zone IS NULL OR co.timezone = d.zone)
         WHERE c."archivedAt" IS NULL AND n."expiryDate" IS NOT NULL
             ${companyId ? Prisma.sql`AND c."companyId" = ${companyId}` : Prisma.empty}
+            ${andSeenClient(user)}
             ${query.clientId ? Prisma.sql`AND c.id = ${query.clientId}` : Prisma.empty}
             ${query.sectionId ? Prisma.sql`AND s.id = ${query.sectionId}` : Prisma.empty}
             ${pattern ? Prisma.sql`AND (n.content ILIKE ${pattern} OR s.title ILIKE ${pattern}
@@ -393,7 +418,7 @@ export class RecordService {
         const [counts] = await prisma.$queryRaw<{ soon: number; expired: number }[]>`
             SELECT COUNT(*) FILTER (WHERE ${EXPIRY_FILTERS.soon})::int AS soon,
                 COUNT(*) FILTER (WHERE ${EXPIRY_FILTERS.expired})::int AS expired
-            FROM (${expiryAlertRows(companyId, days)}) AS records
+            FROM (${expiryAlertRows(session.user, companyId, days)}) AS records
         `
         return counts
     }
@@ -426,7 +451,7 @@ export class RecordService {
                     page: { id: string; daysLeft: number }[]
                 }[]>`
                     WITH matching AS (
-                        SELECT * FROM (${expiryAlertRows(companyId ?? null, localDays, query)}) AS records
+                        SELECT * FROM (${expiryAlertRows(session.user, companyId ?? null, localDays, query)}) AS records
                         WHERE ${EXPIRY_FILTERS[expiry]}
                     )
                     SELECT (SELECT COUNT(*)::int FROM matching) AS total,
@@ -462,7 +487,7 @@ export class RecordService {
             section: {
                 ...(query.clientId ? { clientId: query.clientId } : {}),
                 ...(query.sectionId ? { id: query.sectionId } : {}),
-                ...(companyId || archived ? { client: { ...(companyId ? { companyId } : {}), ...(archived ? { archivedAt: { not: null } } : {}) } } : {}),
+                ...(companyId || archived ? { client: { ...(companyId ? { companyId } : {}), ...(archived ? { archivedAt: { not: null } } : {}), ...ofSeenClients(session.user).client } } : {}),
             },
             ...(state && !days ? { expiryDate: expiryRange(state, today) } : {}),
             ...(state && days ? {
@@ -513,7 +538,7 @@ export class RecordService {
     /** One record, for the link in its reminder. */
     static async get(session: Session, id: string) {
         const found = await recordWithCompany(id)
-        allow(session, "records.view", found.companyId, "RECORD_NOT_FOUND")
+        await allow(session, "records.view", found, "RECORD_NOT_FOUND")
         // With its company for a Super Admin, who sees every company's: two
         // may have clients of the same name (Codex on #82).
         const row = await prisma.clientRecord.findUnique({ where: { id }, select: ROW(isSuperAdmin(session)) })
@@ -543,6 +568,8 @@ export class RecordService {
             where: {
                 archivedAt: null,
                 ...(company ? { companyId: company } : {}),
+                // Those they see, beside the name's own OR.
+                AND: [seenClients(session.user)],
                 ...(name ? { OR: [{ name: { contains: name, mode: "insensitive" as const } }, { nameAr: { contains: name, mode: "insensitive" as const } }] } : {}),
             },
             select: { id: true, name: true, nameAr: true, ...(company ? {} : { company: { select: { name: true, nameAr: true } } }) },
@@ -560,7 +587,7 @@ export class RecordService {
     static async sectionsOf(session: Session, clientId: string) {
         const client = await prisma.client.findUnique({ where: { id: clientId }, select: { id: true, name: true, nameAr: true, companyId: true, archivedAt: true, company: { select: { package: PACKAGE_FACTS } } } })
         if (!client) throw new Error("CLIENT_NOT_FOUND")
-        allow(session, "records.view", client.companyId, "CLIENT_NOT_FOUND")
+        await allow(session, "records.view", { companyId: client.companyId, clientId: client.id }, "CLIENT_NOT_FOUND")
         const sharingEnabled = !!client.company?.package && hasModule(resolveBundles(client.company.package), "TAX_POSITION")
         const sections = await prisma.recordSection.findMany({
             where: { clientId },
@@ -583,7 +610,7 @@ export class RecordService {
         const kind = input.kind ?? "DOCUMENTS"
         const client = await prisma.client.findUnique({ where: { id: input.clientId }, select: { companyId: true } })
         if (!client) throw new Error("CLIENT_NOT_FOUND")
-        allow(session, "records.contribute", client.companyId, "CLIENT_NOT_FOUND")
+        await allow(session, "records.contribute", { companyId: client.companyId, clientId: input.clientId }, "CLIENT_NOT_FOUND")
         const who = actor(session)
         try {
             return await prisma.$transaction(async tx => {
@@ -614,7 +641,7 @@ export class RecordService {
      */
     static async renameSection(session: Session, input: RenameSectionInput) {
         const section = await sectionWithCompany(input.id)
-        allow(session, "records.edit", section.companyId, "RECORD_SECTION_NOT_FOUND")
+        await allow(session, "records.edit", section, "RECORD_SECTION_NOT_FOUND")
         const who = actor(session)
         try {
             return await prisma.$transaction(async tx => {
@@ -650,7 +677,7 @@ export class RecordService {
     /** A section and every record in it, with their files. */
     static async deleteSection(session: Session, id: string) {
         const section = await sectionWithCompany(id)
-        allow(session, "records.delete", section.companyId, "RECORD_SECTION_NOT_FOUND")
+        await allow(session, "records.delete", section, "RECORD_SECTION_NOT_FOUND")
         const who = actor(session)
         const records = await prisma.$transaction(async tx => {
             // Its client held first, as adding a record, renaming a section and
@@ -691,12 +718,12 @@ export class RecordService {
             const found = await sectionWithCompany(input.sectionId)
             companyId = found.companyId
             section = found
-            allow(session, "records.contribute", companyId, "RECORD_SECTION_NOT_FOUND")
+            await allow(session, "records.contribute", found, "RECORD_SECTION_NOT_FOUND")
         } else {
             const client = await prisma.client.findUnique({ where: { id: input.clientId! }, select: { companyId: true } })
             if (!client) throw new Error("CLIENT_NOT_FOUND")
             companyId = client.companyId
-            allow(session, "records.contribute", companyId, "CLIENT_NOT_FOUND")
+            await allow(session, "records.contribute", { companyId, clientId: input.clientId! }, "CLIENT_NOT_FOUND")
         }
         checkFiles(session, input.files, companyId)
         await checkStored(input.files, companyId)
@@ -763,7 +790,7 @@ export class RecordService {
 
     static async update(session: Session, input: UpdateRecordInput) {
         const record = await recordWithCompany(input.id)
-        allow(session, "records.contribute", record.companyId, "RECORD_NOT_FOUND")
+        await allow(session, "records.contribute", record, "RECORD_NOT_FOUND")
         if (input.sectionId && input.sectionId !== record.sectionId) {
             // Another of the same client's sections; never another client's.
             const target = await sectionWithCompany(input.sectionId)
@@ -854,12 +881,16 @@ export class RecordService {
 
     /**
      * Whether someone may record a renewed document (LATER_CHANGES_PLAN.md
-     * §7.62): they add and edit their company's records. Never a Super Admin,
-     * who sends no renewal.
+     * §7.62): they add and edit their company's records, and see the client
+     * it's of (CLIENTS_PLAN.md §9.2). Whoever has a renewal's task for a
+     * client they aren't on hands it in as one who can't renew it does, and
+     * the record waits. Never a Super Admin, who sends no renewal. A record
+     * deleted since is left to renewIn.
      */
-    static mayRenew(session: Session, companyId: string | null | undefined) {
-        return !isSuperAdmin(session) && !!companyId && session.user.companyId === companyId
-            && can(session.user as any, "records.contribute", { companyId })
+    static async mayRenew(session: Session, companyId: string | null | undefined, recordId: string, db: Prisma.TransactionClient = prisma) {
+        if (isSuperAdmin(session) || !companyId || session.user.companyId !== companyId || !can(session.user, "records.contribute", { companyId })) return false
+        const record = await db.clientRecord.findUnique({ where: { id: recordId }, select: { section: { select: { clientId: true } } } })
+        return !record || seesClient(session.user, { clientId: record.section.clientId, companyId }, db)
     }
 
     /** A renewed record's files, checked before the transaction that saves them. */
@@ -917,8 +948,8 @@ export class RecordService {
      */
     static async completeRenewal(session: Session, input: RenewalInput & { id: string }) {
         const record = await recordWithCompany(input.id)
-        allow(session, "records.contribute", record.companyId, "RECORD_NOT_FOUND")
-        if (!RecordService.mayRenew(session, record.companyId)) throw new Error("RECORD_FORBIDDEN")
+        await allow(session, "records.contribute", record, "RECORD_NOT_FOUND")
+        if (!await RecordService.mayRenew(session, record.companyId, input.id)) throw new Error("RECORD_FORBIDDEN")
         await RecordService.checkRenewal(session, record.companyId, input)
         await prisma.$transaction(async tx => {
             if (!await RecordService.renewIn(tx, session, input.id, record.companyId, input, { awaiting: true })) throw new Error("RECORD_NOT_FOUND")
@@ -928,7 +959,7 @@ export class RecordService {
 
     static async delete(session: Session, id: string) {
         const record = await recordWithCompany(id)
-        allow(session, "records.delete", record.companyId, "RECORD_NOT_FOUND")
+        await allow(session, "records.delete", record, "RECORD_NOT_FOUND")
         const who = actor(session)
         const files = await prisma.$transaction(async tx => {
             // The record as it's deleted: an edit just before may have added files.
@@ -992,10 +1023,10 @@ export class RecordService {
     }
 
     /**
-     * The daily reminder (vercel.json): whoever added a record hears about
-     * it the day it expires, and the chosen number of days before, each day
-     * counted where the record's company is. Each is sent once per deadline;
-     * changing the date owes them again.
+     * The daily reminder (vercel.json): everyone who sees a record's client and
+     * its records (toldOf) hears about it the day it expires, and the chosen
+     * number of days before, each day counted where the record's company is.
+     * Each is sent once per deadline; changing the date owes them again.
      */
     static async checkExpiries() {
         let expiringToday = 0
@@ -1027,16 +1058,8 @@ export class RecordService {
                 const claimed = await tx.clientRecord.updateMany({ where: { id: record.id, expiryDate: record.expiryDate, notifiedOnExpiry: false }, data: { notifiedOnExpiry: true } })
                 if (!claimed.count) return
                 expiring++
-                if (to) {
-                    await tx.notification.create({
-                        data: {
-                            ...to,
-                            type: "NOTE_EXPIRING",
-                            ...noticeRow({ key: "notice_note_expiring_today", params: { snippet: record.content.slice(0, 20), client: clientParam(record.section.client!) } }),
-                            relatedId: link(record.id),
-                        },
-                    })
-                }
+                const notice = { type: "NOTE_EXPIRING", ...noticeRow({ key: "notice_note_expiring_today", params: { snippet: record.content.slice(0, 20), client: clientParam(record.section.client!) } }), relatedId: link(record.id) }
+                await tx.notification.createMany({ data: to.map(userId => ({ userId, ...notice })) })
             })
         }
 
@@ -1055,16 +1078,8 @@ export class RecordService {
                 })
                 if (!claimed.count) return
                 reminded++
-                if (to) {
-                    await tx.notification.create({
-                        data: {
-                            ...to,
-                            type: "NOTE_REMINDER",
-                            ...noticeRow({ key: "notice_note_expiring", params: { snippet: record.content.slice(0, 20), client: clientParam(record.section.client!), days: daysBetween(today, expires) } }),
-                            relatedId: link(record.id),
-                        },
-                    })
-                }
+                const notice = { type: "NOTE_REMINDER", ...noticeRow({ key: "notice_note_expiring", params: { snippet: record.content.slice(0, 20), client: clientParam(record.section.client!), days: daysBetween(today, expires) } }), relatedId: link(record.id) }
+                await tx.notification.createMany({ data: to.map(userId => ({ userId, ...notice })) })
                 // Not from the section as read above: the helper reads whether it's shared now. A share in
                 // progress locks the section's records before its catch-up, so it waits for this claim, or
                 // this waits for it (PR 576). No section lock here: deleting one locks it before its records.

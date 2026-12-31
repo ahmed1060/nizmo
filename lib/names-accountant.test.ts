@@ -10,7 +10,7 @@ import type { TaxStatement } from "./tax-statement"
 /**
  * The responsible accountant and the tax statement with each name in the
  * page's language (LATER_CHANGES_PLAN.md §3.1, step 8g; PR 418): the
- * accountant on a client's Tax position, with its picker's people in the
+ * accountant on a client's page, with its picker's people in the
  * page's order, on the client's area's home and its Contact on WhatsApp, and
  * on the tax statement; and the statement's client, on the sheet and in the
  * title that names its PDF. Each name is in the page's language, or in the
@@ -94,11 +94,11 @@ describe("who the accountant is", () => {
     })
 })
 
-describe("the accountant on a client's Tax position", () => {
+describe("the accountant on a client's page", () => {
     const person = { id: "u1", name: "Tamer Saleh", nameAr: "تامر صالح", role: "EMPLOYEE", whatsappNumber: "+201001234567", ended: false }
     const PEOPLE = [{ id: "u3", name: "Adel Nour", nameAr: "عادل نور" }, { id: "u2", name: "Bob Brown", nameAr: null }, { id: "u1", name: "Tamer Saleh", nameAr: "تامر صالح" }]
     const panel = async (locale: "en" | "ar", props: object = {}) => {
-        const { AccountantPanel } = await import("@/components/tax/ResponsibleAccountant")
+        const { AccountantPanel } = await import("@/components/clients/ResponsibleAccountant")
         return render(h(AccountantPanel, { accountant: { person, reach: "whatsapp" }, picker: null, editsProfile: false, ...props } as any), locale)
     }
     const options = (html: string) => (html.match(/<option value="u\d"[^>]*>[^<]*<\/option>/g) ?? []).map(o => o.replace(/<[^>]*>/g, ""))

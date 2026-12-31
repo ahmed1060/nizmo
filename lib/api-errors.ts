@@ -219,7 +219,11 @@ export const KNOWN_REFUSALS: Record<string, { status: 400 | 403 | 404 | 409; mes
     CLIENT_ACCOUNTS_MANAGE_REQUIRED: { status: 403, message: "You may not manage who signs in for a client." },
     // A client's responsible accountant (CLIENT_PORTAL_PLAN.md §7, PR 343).
     CLIENTS_EDIT_REQUIRED: { status: 403, message: "You may not edit clients." },
-    CLIENTS_PICK_ACCOUNTANT_REQUIRED: { status: 403, message: "You may not pick a client's responsible accountant." },
+    CLIENTS_PICK_ACCOUNTANT_REQUIRED: { status: 403, message: "You may not pick who's responsible for a client." },
+    CLIENT_STAFF_FORBIDDEN: { status: 403, message: "You may not change who works on a client." },
+    CLIENT_STAFF_PEOPLE_REQUIRED: { status: 400, message: "Pick who works on this client." },
+    CLIENT_STAFF_NOT_IN_COMPANY: { status: 400, message: "Only the client's company's people can work on it." },
+    CLIENT_STAFF_CONTRACT_ENDED: { status: 409, message: "The contract of one of these people has ended, so they can't be added." },
     ACCOUNTANT_CLIENT_REQUIRED: { status: 400, message: "Say which client's responsible accountant this is." },
     ACCOUNTANT_PERSON_INVALID: { status: 400, message: "Pick one of the company's people, or no one." },
     ACCOUNTANT_NOT_IN_COMPANY: { status: 400, message: "Only one of the client's company's people can be its responsible accountant." },

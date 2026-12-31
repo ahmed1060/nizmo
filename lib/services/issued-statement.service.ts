@@ -9,6 +9,7 @@ import { nameInArabic } from "@/lib/names"
 import { type IssuedStatementRow, type StaffStatementRow, type Statement, type StatementDecision } from "@/lib/client-statement"
 import { AuditLogService } from "./audit-log.service"
 import { lockExpenseClient } from "./client-expense.service"
+import { seesClient } from "./client-visibility"
 import { statementIssueOrder, statementsEnabled } from "./client-statement.service"
 import { filterTimeZone } from "./filter-zone"
 import { isPortalPreviewScope } from "./client-portal-preview.service"
@@ -75,7 +76,7 @@ async function legacyApprovable(db: Prisma.TransactionClient, ids: string[], act
 export async function staffIssuedStatements(actor: Staff, clientId: string): Promise<{ client: { name: string; nameAr: string | null }; rows: StaffStatementRow[] } | null> {
     if (!canCompanyWide(actor, "charges.view")) throw new Error("STATEMENT_COMPANY_WIDE")
     const client = await prisma.client.findUnique({ where: { id: clientId }, select: { companyId: true, name: true, nameAr: true } })
-    if (!client || (actor.role !== "SUPER_ADMIN" && actor.companyId !== client.companyId)) throw new Error("CLIENT_NOT_FOUND")
+    if (!client || (actor.role !== "SUPER_ADMIN" && actor.companyId !== client.companyId) || !await seesClient(actor, { clientId, companyId: client.companyId })) throw new Error("CLIENT_NOT_FOUND")
     if (!await statementsEnabled(prisma, client.companyId)) return null
 
     const [copies, zone, approve] = await Promise.all([
@@ -118,7 +119,7 @@ export async function decideIssuedStatement(actor: Staff, clientId: string, id: 
     return prisma.$transaction(async tx => {
         // Issue, decide and unlock serialize on the same client row.
         const client = await lockExpenseClient(tx, clientId)
-        if (!client || (actor.role !== "SUPER_ADMIN" && actor.companyId !== client.companyId) || !await statementsEnabled(tx, client.companyId)) throw new Error("CLIENT_NOT_FOUND")
+        if (!client || (actor.role !== "SUPER_ADMIN" && actor.companyId !== client.companyId) || !await seesClient(actor, { clientId, companyId: client.companyId }, tx) || !await statementsEnabled(tx, client.companyId)) throw new Error("CLIENT_NOT_FOUND")
         const allowed = decision === "delete"
             ? can(actor, "client_statements.delete", client)
             : await mayApprove(tx, actor, client.companyId)

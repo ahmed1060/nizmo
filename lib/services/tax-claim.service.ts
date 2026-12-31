@@ -10,9 +10,9 @@ import { daysLate, figuresAge, type TaxPosition } from "@/lib/tax-claims"
 import { summarise, type PortalTaxPosition } from "@/lib/portal-tax"
 import type { StaffTaxStatement } from "@/lib/tax-statement"
 import { compareClaims, fileNamesClient, namedCompany, sentUpload, type ClaimDraft, type TaxClaimsNow, type TaxUploadSaved } from "@/lib/tax-file"
-import { accountantOf } from "@/lib/services/client-accountant.service"
 import { sendTaxUpdateEmails, taxEmailPlan, TAX_EMAILS_WITHIN_MS } from "@/lib/services/tax-update-email.service"
 import { PRODUCTION_ORIGIN } from "@/lib/app-origin"
+import { seesClient } from "@/lib/services/client-visibility"
 
 /** A date column's day, as it was written. */
 const dayOf = (date: Date) => date.toISOString().slice(0, 10)
@@ -54,14 +54,14 @@ const draftOf = (row: KeptRow): ClaimDraft => ({
  *
  * Late is counted here, in the days of the client's own company (§3.4), so
  * every screen agrees, wherever its reader is. Read from the client's own
- * company, so a Super Admin gets any client's; another company's reads as
- * not there, whatever the address says.
+ * company, so a Super Admin gets any client's; another company's, and one
+ * they don't see, reads as not there, whatever the address says.
  */
 export async function taxPositionOf(user: Actor, clientId: string | null | undefined, paging: Paging, now: Date = new Date()): Promise<TaxPosition> {
     if (!clientId) throw new Error("TAX_CLIENT_REQUIRED")
     if (!can(user, "tax.view")) throw new Error("TAX_VIEW_REQUIRED")
     const client = await prisma.client.findUnique({ where: { id: clientId }, select: { id: true, name: true, companyId: true, archivedAt: true, taxNumberKey: true, company: { select: { taxClaimsSource: true } } } })
-    if (!client || (user.role !== "SUPER_ADMIN" && client.companyId !== user.companyId)) throw new Error("CLIENT_NOT_FOUND")
+    if (!client || (user.role !== "SUPER_ADMIN" && client.companyId !== user.companyId) || !await seesClient(user, { clientId: client.id, companyId: client.companyId })) throw new Error("CLIENT_NOT_FOUND")
     const refused = client.taxNumberKey && !client.archivedAt && client.company.taxClaimsSource === "OFFICE_SERVER"
         ? await prisma.taxServerClient.findUnique({ where: { companyId_taxNumberKey: { companyId: client.companyId, taxNumberKey: client.taxNumberKey } }, select: { passwordRefusedAt: true } })
         : null
@@ -72,7 +72,7 @@ export async function taxPositionOf(user: Actor, clientId: string | null | undef
     // Its last day to pay has passed. Every claim kept has something left to pay (§3.2).
     const late = { ...its, dueDate: { lt: new Date(`${today}T00:00:00Z`) } }
 
-    const [position, rows, sums, lateCount, accountant, notices] = await Promise.all([
+    const [position, rows, sums, lateCount, notices] = await Promise.all([
         prisma.clientTaxPosition.findUnique({ where: { clientId: client.id }, select: { asOf: true, uploadedAt: true, uploadedByName: true, fromServer: true } }),
         prisma.taxClaim.findMany({
             where: its,
@@ -83,8 +83,6 @@ export async function taxPositionOf(user: Actor, clientId: string | null | undef
         }),
         prisma.taxClaim.aggregate({ where: its, _sum: { originalAmount: true, paidAmount: true, remainingAmount: true }, _count: true }),
         prisma.taxClaim.count({ where: late }),
-        // Its responsible accountant, at the section's foot (§7, PR 343).
-        accountantOf(client.id),
         prisma.taxNotice.findFirst({ where: its, select: { id: true } }),
     ])
     const total = sums._count
@@ -107,7 +105,6 @@ export async function taxPositionOf(user: Actor, clientId: string | null | undef
         }),
         total,
         totalPages: Math.ceil(total / paging.limit),
-        accountant,
     }
 }
 
@@ -140,7 +137,7 @@ export async function taxStatementOf(user: Actor, clientId: string | null | unde
     if (!clientId) throw new Error("TAX_CLIENT_REQUIRED")
     if (!can(user, "tax.view")) throw new Error("TAX_VIEW_REQUIRED")
     const client = await prisma.client.findUnique({ where: { id: clientId }, select: { id: true, name: true, nameAr: true, companyId: true, company: { select: { name: true, nameAr: true, logoUrl: true } } } })
-    if (!client || (user.role !== "SUPER_ADMIN" && client.companyId !== user.companyId)) throw new Error("CLIENT_NOT_FOUND")
+    if (!client || (user.role !== "SUPER_ADMIN" && client.companyId !== user.companyId) || !await seesClient(user, { clientId: client.id, companyId: client.companyId })) throw new Error("CLIENT_NOT_FOUND")
     // Its name in Arabic too, shown in the page's language (PR 418).
     return { client: client.name, clientAr: client.nameAr, company: client.company, position: await positionOf(client, now) }
 }
@@ -212,7 +209,7 @@ async function clientToUpload(user: Actor, clientId: string | null | undefined) 
     if (!clientId) throw new Error("TAX_CLIENT_REQUIRED")
     if (!can(user, "tax.manage")) throw new Error("TAX_MANAGE_REQUIRED")
     const client = ID.test(clientId) ? await prisma.client.findUnique({ where: { id: clientId }, select: { id: true, name: true, companyId: true, archivedAt: true, company: { select: { taxClaimsSource: true } } } }) : null
-    if (!client || (user.role !== "SUPER_ADMIN" && client.companyId !== user.companyId)) throw new Error("CLIENT_NOT_FOUND")
+    if (!client || (user.role !== "SUPER_ADMIN" && client.companyId !== user.companyId) || !await seesClient(user, { clientId: client.id, companyId: client.companyId })) throw new Error("CLIENT_NOT_FOUND")
     if (client.archivedAt) throw new Error("CLIENT_ARCHIVED")
     if (client.company.taxClaimsSource !== "BOOKMARK") throw new Error("TAX_FROM_OFFICE_SERVER")
     return client

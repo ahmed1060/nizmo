@@ -22,7 +22,7 @@ const money = (n: string) => new Prisma.Decimal(n)
 type Row = Record<string, any>
 const state = {
     expense: null as Row | null, clientExpense: null as Row | null, fee: null as Row | null, posted: 0,
-    logged: [] as { action: string; entity: string; id: string; details: Row; who: string }[], removed: [] as string[], where: null as any,
+    logged: [] as { action: string; entity: string; id: string; details: Row; who: string }[], removed: [] as string[], where: null as any, onClient: true,
 }
 /** Deletes the row held under `key`, as Prisma's delete and deleteMany do. */
 const drop = (key: "expense" | "clientExpense" | "fee") => { state[key] = null }
@@ -47,6 +47,8 @@ vi.mock("@/lib/prisma", () => {
             count: async () => state.posted,
         },
         clientFeeSchedule: { findUnique: async () => state.fee, delete: async () => drop("fee") },
+        // Whether they're on the client (lib/services/client-visibility.ts).
+        client: { findFirst: async () => state.onClient ? { id: "noor" } : null },
     }
     return { prisma: db }
 })
@@ -89,7 +91,7 @@ const remove = (user: Row, seenAt?: string | null) => refusal(ExpenseService.rem
 const removeClient = (user: Row, seenAt: unknown = AT.toISOString()) => refusal(deleteClientExpense(user as never, "x", seenAt))
 const removeFee = (user: Row, seenAt: unknown = AT.toISOString()) => refusal(deleteClientFee(user as never, "f", seenAt))
 
-beforeEach(() => { Object.assign(state, { expense: null, clientExpense: null, fee: null, posted: 0, logged: [], removed: [], where: null }) })
+beforeEach(() => { Object.assign(state, { expense: null, clientExpense: null, fee: null, posted: 0, logged: [], removed: [], where: null, onClient: true }) })
 
 describe("the permission", () => {
     it("is one, for the whole company, and in no built-in role", () => {
@@ -195,6 +197,9 @@ describe("a client expense", () => {
         expect(await removeClient(APPROVER)).toBe("CLIENT_EXPENSE_FORBIDDEN")
         expect(await removeClient(NOBODY)).toBe("CLIENT_EXPENSE_FORBIDDEN")
         expect(await removeClient(ELSEWHERE)).toBe("EXPENSE_NOT_FOUND")
+        // Nor whoever isn't on its client, as if it weren't there (CLIENTS_PLAN.md §9.2).
+        state.onClient = false
+        for (const user of [ADDER, DELETER]) expect(await removeClient(user), user.id).toBe("EXPENSE_NOT_FOUND")
         expect(state.clientExpense).not.toBeNull()
     })
 
@@ -226,6 +231,9 @@ describe("a recurring fee", () => {
         expect(await removeFee(ADDER)).toBe("CLIENT_FEE_FORBIDDEN")
         expect(await removeFee(APPROVER)).toBe("CLIENT_FEE_FORBIDDEN")
         expect(await removeFee(ELSEWHERE)).toBe("CLIENT_FEE_NOT_FOUND")
+        state.onClient = false
+        expect(await removeFee(DELETER)).toBe("CLIENT_FEE_NOT_FOUND")
+        expect(state.fee).not.toBeNull()
     })
 
     it("stays once it's approved, once it has added a charge, or if it was changed since the list showed it", async () => {
