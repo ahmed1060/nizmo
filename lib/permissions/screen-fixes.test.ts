@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest"
 import { readFileSync } from "node:fs"
 import { stripComments } from "@/lib/strip-comments"
+import { obligationsIn } from "@/lib/work-archive"
 import { withGrants } from "./test-actors"
 
 /**
@@ -188,7 +189,7 @@ describe("the obligations page shows a Team Leader their team's", () => {
     })
 
     it("leaves a Super Admin every company unless one is picked", async () => {
-        expect(await obligationsWhereFor({ id: "sa", role: "SUPER_ADMIN", companyId: null })).not.toContain("companyId")
+        expect(await obligationsWhereFor({ id: "sa", role: "SUPER_ADMIN", companyId: null })).toBe(JSON.stringify({ AND: [obligationsIn(false)] }))
     })
 
     it("keeps the team scope when filtered to one employee", async () => {

@@ -173,7 +173,7 @@ const GATES: Gate[] = [
     { what: "task page: sees others' tasks", file: D + "tasks/[id]/page.tsx", uses: "const seesOthersTasks = can(viewer, 'tasks.view')", before: r => r !== "EMPLOYEE", now: p => p.can("tasks.view") },
     { what: "tasks: tabs", file: D + "tasks/TasksClient.tsx", uses: "{reach === 'TEAM' && (", before: r => r === "TEAM_LEADER", now: p => p.scope("tasks.view") === "TEAM" },
     { what: "tasks: employee filters", file: D + "tasks/TasksClient.tsx", uses: "const ownTasksOnly = reach === null", before: r => r === "EMPLOYEE", now: p => p.scope("tasks.view") === null },
-    { what: "tasks: create", file: D + "tasks/TasksClient.tsx", uses: "can('tasks.create') && (", before: managers, now: p => p.can("tasks.create") },
+    { what: "tasks: create", file: D + "tasks/TasksClient.tsx", uses: "can('tasks.create') && <ButtonLink", before: managers, now: p => p.can("tasks.create") },
     { what: "task: overdue lock (flag: on the task)", file: TASK, uses: "const isRestrictedRole = !seesOthersTasks || (teamReach && isUserAssignee)", before: (r, on) => r === "EMPLOYEE" || (r === "TEAM_LEADER" && on), now: (p, on) => !p.can("tasks.view") || (p.scope("tasks.view") === "TEAM" && on) },
     { what: "task: acts as assignee (flag: on the task)", file: TASK, uses: "(!seesOthersTasks || isOnTask)", before: (r, on) => r === "EMPLOYEE" || on, now: (p, on) => !p.can("tasks.view") || on },
     { what: "task: transfer", file: TASK, uses: "const canTransfer = can('tasks.transfer')", before: managers, now: p => p.can("tasks.transfer") },
@@ -193,7 +193,7 @@ const GATES: Gate[] = [
 
     // --- Obligations -------------------------------------------------------------
     // obligations.manage split by what is done to one (PR 367): each built-in role holds all four or none, at one scope.
-    { what: "obligations: create", file: D + "obligations/ObligationsClient.tsx", uses: "permissions.can('obligations.create') && (", before: managers, now: p => p.can("obligations.create") },
+    { what: "obligations: create", file: D + "obligations/ObligationsClient.tsx", uses: "permissions.can('obligations.create') && <ButtonLink", before: managers, now: p => p.can("obligations.create") },
     { what: "obligations: employee filters", file: D + "obligations/ObligationsClient.tsx", uses: "const ownObligationsOnly = !permissions.can('obligations.view')", before: r => r === "EMPLOYEE", now: p => !p.can("obligations.view") },
     // The team-only pickers are the server's now: the names-only list for each action (PR 371, lib/assignees.test.ts).
     { what: "obligation: overdue lock (flag: on it)", file: OBL, uses: "const isRestrictedRole = !seesOthers || (teamReach && isUserAssignee)", before: (r, on) => r === "EMPLOYEE" || (r === "TEAM_LEADER" && on), now: (p, on) => !p.can("obligations.view") || (p.scope("obligations.view") === "TEAM" && on) },

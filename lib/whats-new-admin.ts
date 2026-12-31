@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-31",
+        prs: [660],
+        en: "The archive is lib/work-archive.ts: one rule for the lists, their APIs and every link, kept in the address. What counts as completed or awaiting its rating is lib/completed-work.ts: work completed with no rating (completedUnratedAt) counts as Awaiting rating where the company's Rating optional switch is off, and as completed where it's on. The database's own status isn't changed. The status filter's Not rated yet is gone. Performance scores are as they were. No migration, no new permission.",
+        ar: "قاعدة الأرشيف في lib/work-archive.ts: واحدة للقوائم وواجهاتها البرمجية وكل الروابط، ومحفوظة في عنوان الصفحة. وما يُحسب مكتملًا أو بانتظار التقييم في lib/completed-work.ts: العمل المكتمل بلا تقييم (completedUnratedAt) يُحسب بانتظار التقييم في الشركة التي أوقفت إعداد التقييم الاختياري، ومكتملًا في التي شغّلته. ولا تتغير الحالة المحفوظة في قاعدة البيانات. وأُزيل «لم يُقيّم بعد» من فلتر الحالة. وتبقى درجات الأداء كما هي. بلا ترحيل ولا صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-31",
         prs: [659],
         en: "Sections of client records have a kind (ClientSection.kind), Documents or Text records. RecordService asks for a file, or refuses one, as a record is added, edited, moved or renewed, and the kind changes only while the section is empty. The migration only adds the column, with Documents for every section there. An older record with no file opens as before, and is asked for one when it's edited or renewed. No new permission.",
         ar: "أصبح لأقسام سجلات العملاء نوع (ClientSection.kind): مستندات أو سجلات نصية. ويطلب RecordService ملفًا أو يرفضه عند إضافة السجل أو تعديله أو نقله أو تجديده، ولا يتغير النوع إلا والقسم فارغ. ويضيف الترحيل العمود فقط، وقيمته «مستندات» لكل الأقسام الموجودة. والسجل القديم الذي ليس له ملف يُفتح كما كان، ويُطلب له ملف عند تعديله أو تجديده. بلا صلاحية جديدة.",

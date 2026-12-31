@@ -37,7 +37,7 @@ import { fetchRetrying } from '@/lib/swr-fetcher'
 import { decidedByName } from '@/lib/decided-by'
 import { logAuthor } from '@/lib/task-authors'
 import { countOf } from '@/lib/plural'
-import { holdsTypedPoints, isApproved, type RatingPage } from '@/lib/rating'
+import { holdsTypedPoints, isApproved, shownStatus, type RatingPage } from '@/lib/rating'
 import WorkRating from '@/components/rating/WorkRating'
 import { locationLabel } from '@/lib/locations'
 import { parseTaskLocation } from '@/lib/task-place'
@@ -871,6 +871,8 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
         }
     }
 
+    // As the lists show it, completed without the rating its company asks for.
+    const status = shownStatus(task, initialTask.company?.taskRatingOptional)
     const decidedBy = DECIDED.includes(task.status) && task.lastStatusUpdateBy
         ? t('list_status_by').replace('{name}', decidedByName(task.lastStatusUpdateBy, locale))
         : undefined
@@ -926,7 +928,7 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
                     title={(
                         <span className="ui-title-with-badge">
                             <bdi>{task.title}</bdi>
-                            <StatusBadge tone={taskStatusTone(task.status)}>{t(`status_${task.status.toLowerCase()}` as TranslationKey)}</StatusBadge>
+                            <StatusBadge tone={taskStatusTone(status)}>{t(`status_${status.toLowerCase()}` as TranslationKey)}</StatusBadge>
                             {owesCosts && (
                                 <StatusBadge tone={task.paymentStatus === 'PAID' ? 'good' : 'waiting'}>{task.paymentStatus === 'PAID' ? t('task_payment_paid') : t('task_payment_pending')}</StatusBadge>
                             )}

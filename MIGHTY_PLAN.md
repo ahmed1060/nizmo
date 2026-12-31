@@ -5,7 +5,7 @@ word, with a status for each point. New plans go in it too. It was put together
 on 31 December 2026, from `main` at `4b57c297`, and the 14 files it came from
 were then deleted.
 
-It holds 1797 points: 1381 done, and 160 pieces of work still open (§2).
+It holds 1797 points: 1381 done, and 159 pieces of work still open (§2).
 Of the ones done, 70 are verified and 1311 aren't yet.
 
 ## 1. How to read it
@@ -62,7 +62,7 @@ View raw, or in an editor.
 
 | Plan | Points | Done | In progress | Not started | Dropped | Info | Done and verified |
 |---|---|---|---|---|---|---|---|
-| `LATER_CHANGES_PLAN.md` | 472 | 380 | 5 | 41 | 36 | 10 | 37 |
+| `LATER_CHANGES_PLAN.md` | 472 | 379 | 5 | 41 | 37 | 10 | 37 |
 | `THIRD_CHANGES_PLAN.md` | 38 | 22 | 2 | 7 | 3 | 4 | 0 |
 | `TAX_SERVER_PLAN.md` | 38 | 27 | 2 | 7 | 1 | 1 | 0 |
 | `TAX_SERVER_BUILD_PLAN.md` | 31 | 20 | 2 | 8 | 0 | 1 | 0 |
@@ -74,10 +74,10 @@ View raw, or in an editor.
 | `CLIENT_PORTAL_ROUND_2_HANDOFF.md` | 8 | 2 | 0 | 1 | 0 | 5 | 0 |
 | `ROLES_PLAN.md` | 72 | 51 | 0 | 2 | 13 | 6 | 0 |
 | `REALTIME_PLAN.md` | 32 | 17 | 0 | 5 | 7 | 3 | 3 |
-| `UI_PLAN.md` | 420 | 388 | 1 | 1 | 10 | 20 | 7 |
+| `UI_PLAN.md` | 420 | 389 | 1 | 0 | 10 | 20 | 7 |
 | `mobile/RELEASE_PLAN.md` | 52 | 4 | 5 | 41 | 0 | 2 | 0 |
 | Everything else (§5.15) | 34 | 25 | 2 | 3 | 2 | 2 | 1 |
-| **All** | 1797 | 1381 | 34 | 178 | 120 | 84 | 70 |
+| **All** | 1797 | 1381 | 34 | 177 | 121 | 84 | 70 |
 
 ## 2. What's open now
 
@@ -117,9 +117,8 @@ is listed once. The first groups are in the owner's order.
 - **Not started** · THIRD_CHANGES_PLAN.md §1.6 · try-other-sign-in: Try on a preview: another sign-in, or signing out, leaves an installed copy working
 - **Not started** · THIRD_CHANGES_PLAN.md §1.6 · notification-icon: A notification's own icon on Android and computers becomes the company's. "Found, not in this work"; nobody asked for it yet
 
-### Planned on 31 December 2026, not started (2)
+### Planned on 31 December 2026, not started (1)
 
-- **Not started** · UI_PLAN.md §4.9: Archive on Obligations and Tasks: completed and rejected work out of the way. Mockup approved. Decided 31 December: work goes to the archive once everything is over, rating included, so what waits for a rating stays in the list
 - **Not started** · CLIENTS_PLAN.md §9.2: Which clients someone sees: those assigned to them, unless their role has View all clients. More than one employee can be assigned to a client. Decided 31 December: at first only the Admin role sees all, and the owner hands out the permission
 
 ### Fake locations (last in the owner's order, to review together before any code) (12)
@@ -299,6 +298,10 @@ their own tries until they ask for this list, then to go through it one by one.
   a text record, changing what an empty section holds, a section's own page on a
   computer and a phone, and View all records from a client's page.
 - Lists that come back as they were left (§7.67, #589).
+- The archive on Tasks and Obligations (UI_PLAN.md §4.9, #660): the button on a
+  phone and a computer, a search whose result is in the archive, a group moving
+  once it's finished and rated, and rating an old task that had no rating, which
+  goes from Awaiting rating to the archive.
 - Suspended days: the question as a suspension is lifted, and the Payroll page's
   own (§7.69 and §7.71, #591, #593).
 - The annual leave reset's first run, on 1 January 2027: each person's 2026 on
@@ -793,7 +796,7 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | §7.36 | Done | No | Rating optional: work completes without a rating, by a company switch | #515 (first #495); lib/services/optional-rating.service.ts, migration 20270227000000_optional_ratings |
 | §7.36 · counted-month | Done | No | A late rating counts in the month the work was completed | #515; 4200-4202. a rating that doesn't count at all is later (§7.57) |
 | §7.36 · switch-on-moves | Done | No | Turning it on moves work awaiting rating to Completed, not rated | #515; optional-rating.service.ts, completedUnratedAt |
-| §7.36 · not-rated-filter | Done | No | No reminder; a "Not rated yet" filter on Tasks and Obligations | #515; NOT_RATED_YET in ObligationsClient.tsx, rating_not_rated_yet |
+| §7.36 · not-rated-filter | Dropped | - | No reminder; a "Not rated yet" filter on Tasks and Obligations | #515; the filter went in #660: that work is under Awaiting rating now (UI_PLAN.md §4.9). still no reminder, and the badge is rating_not_rated_yet |
 | §7.37 | Done | No | Send a task or obligation back to In progress, by permission, with a reason | #518 (first #496); tasks.revert (111), obligations.revert (112), ReturnToProgressDialog.tsx. no role was given them; a company ticks them |
 | §7.37 · paid-costs-guard | Done | No | Work with a cost paid back on its own, or queued for a payslip, isn't returned | #524 (7725); the rule on top of #518's |
 | §7.37 · deadline-rules | Done | No | Returning late work asks for a new deadline, also from Pending confirmation | #537; ReturnToProgressDialog.tsx uses the redo days. asking one person of several to hand in again is §7.52 (#538) |
@@ -2300,7 +2303,7 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | log 2026-11-20 #342 | Done | No | The app's top bar, titles, cards and spacing as the owner's mock-up draws them | --text-card in app/globals.css and components/ui/ui.css; #342. the owner chose it from a mock-up; no try of the finished app is recorded |
 | §4.7 | Done | No | Full-height mobile layout: the background reaches both edges, the toolbar clear of the notch | #658; lib/phone-screen.ts, The phone's whole screen in components/ui/ui.css, NizmoScreenPlugin.java. written by the owner with Codex on 31 December 2026, their mockup approved the same day. takes the place of #652's frame in the iPhone app. no try on a phone recorded |
 | §4.8 | Done | No | Rounded floating side bar on computers; a rounded drawer with a reliable swipe on phones | #658; lib/drawer-swipe.ts, components/useSidebarSwipe.ts. written by the owner with Codex on 31 December 2026, their mockup approved the same day. why swipes failed is in the section. no try on a phone recorded |
-| §4.9 | Not started | No | Archive on Obligations and Tasks: completed and rejected work out of the way | written by the owner with Codex on 31 December 2026 (branch codex/nizmo-ui-client-plan); no code. mockup approved. Decided 31 December: work goes to the archive once everything is over, rating included, so what waits for a rating stays in the list |
+| §4.9 | Done | No | Archive on Obligations and Tasks: completed and rejected work out of the way | #660; lib/work-archive.ts, lib/completed-work.ts, components/work/Archive.tsx. written by the owner with Codex on 31 December 2026, their mockup approved the same day. completed counts rated work alone from here on; what was decided is in the section |
 
 ### 5.14 The app in the stores, from `mobile/RELEASE_PLAN.md`
 
@@ -6688,7 +6691,8 @@ Only the last step, Awaiting rating, is skipped.
   rated on 2 December counts in November.
 - **Turning the switch off (decided):** only work approved after that goes
   to Awaiting rating. Work already completed without a rating stays
-  completed and can still be rated.
+  completed and can still be rated. Changed on 31 December: it shows and
+  counts as awaiting its rating until it's rated (`UI_PLAN.md` §4.9, #660).
 
 **The owner’s decisions:**
 1. **Turning the switch on (decided, the owner, 3 December):** work
@@ -24919,15 +24923,38 @@ The colour in style A (§7.2) isn't fixed: it's a setting.
 
 For implementation, use focused PRs. Check CI, the Vercel preview, and Codex review on each PR. Merge only after the owner approves.
 
-### UI_PLAN.md §4.9 Archive on Obligations and Tasks (Not started, mockup approved)
+### UI_PLAN.md §4.9 Archive on Obligations and Tasks (Done, mockup approved)
 
-> **Status: Not started** · **Verified: No**
+> **Status: Done** · **Verified: No**
 
 - Put **Archive** beside the filters on desktop web and below Search and Filters on mobile web and in the iOS and Android apps.
 - The default list excludes **Completed** and **Rejected**. **Awaiting rating** and overdue work remain visible. For obligations and standalone tasks, toggling Archive replaces the results on the same page with only Completed and Rejected. Toggling it again restores the default list.
 - Match the status filter to the selected view. In Archive, offer Completed and Rejected, plus **All archived statuses**.
 - Use Nizmo's existing button styling with a nearly white yellow tint for **Archive** and a soft yellow tint for **Viewing archive**. Keep the leading archive icon in both states and use the changed label to indicate selection without a checkmark.
 - Keep a nested task group together as one card. While the original task has no `finishedAt` timestamp, the group stays in the default list as **In progress**, even when individual tasks have reached a final status. The card shows the first task's creation date and has no finish date. When someone uses **Finish nested task** and the group is marked **Finished**, the recorded **Finished at** date moves the whole group to Archive. In the Tasks archive, include **Finished** as a filter option for those groups.
+
+**Decided by the owner on 31 December 2026, and built (#660):**
+
+- Work goes to the archive once everything is over, its rating included. What's
+  approved and still to be paid, and what waits for its rating, stay in the list.
+- The button sits beside the one that creates, after it, and under it on a
+  phone. Its words and place are the same whichever shows, so it doesn't move
+  when it's pressed.
+- A task group moves as one card, only after Finish nested tasks. One finished
+  with something in it still to rate waits in the list until that's rated.
+- A search says when what it looks for is in the archive, with a button to it.
+- **Completed counts what's rated, alone.** Work completed without a rating
+  while its company let it (`LATER_CHANGES_PLAN.md` §7.36) waits for its rating
+  like the rest, now the switch is off: on the owner's own company, 48 completed
+  in place of 77, and 60 waiting in place of 31. Home's chart keeps its look. The
+  month's report and its email, what's on time, both lists, Home's and the week
+  report's "waiting for your rating", the work's page and Costs all count it so.
+  Where a company still lets work complete without a rating, it's completed.
+- Such work can be rated from its page, as before. Rated, it's completed in the
+  month it was finished in, so an older month's number can rise, and it goes to
+  the archive. No reminder or notice goes out for it.
+- Performance scores, work finished before ratings, and work excluded from
+  rating are as they were. No database change.
 
 ## UI_PLAN.md §5. Order of work, across both plans (Decided)
 

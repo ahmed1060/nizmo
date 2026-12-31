@@ -667,6 +667,11 @@ These are built once, in the building-blocks PR, and every page uses them
   44px wide too: a short one, such as a mobile number of a few digits, is
   tapped 22px each way from its middle. A client's mobile number, on its
   page, is one.
+- **The Archive button** on Tasks and Obligations (§5.4): a secondary button
+  in the waiting status's yellow, nearly white (34% of `--status-waiting-bg`
+  on `--panel`) with `--status-waiting-fg` words, and an archive icon. While
+  the archive shows it has all of `--status-waiting-bg` and the filled icon.
+  Its words, size and place are the same either way, and it's `aria-pressed`.
 - **Busy and disabled states** follow the existing rules from the buttons
   work (global CSS, and a confirmation showing its work under way, §5.5,
   Dialog).
@@ -986,6 +991,30 @@ These are built once, in the building-blocks PR, and every page uses them
   statuses, and finds the same ones, then Due in the next 7 days («مستحقة
   خلال ٧ أيام»). Someone who sees only their own work has the search alone,
   and the status filter only while a link put it on, to say so and be cleared.
+- **The archive** of Tasks and Obligations (`UI_PLAN.md` §4.9): work that's
+  over, its rating included, on the same page in the list's place.
+  - **The button** Archive («الأرشيف», §5.2) is after the one that adds, and
+    under it on phones, for everyone who has the list. Pressed, the page shows
+    the archive, and pressed again the list. It doesn't move: the line under
+    the title changes in the room of the longer of the two. The address keeps
+    which one shows (`archive=1`), and a status or a period only the archive
+    has opens it.
+  - **In it:** what's Completed or Rejected. Approved work still to be paid and
+    all that's Awaiting rating stay in the list, so in neither is anything
+    missing. A task group moves as one card, once it's finished and everything
+    in it is completed and rated, or rejected.
+  - **The status filter** has each view's own: the list Overdue, Due in the
+    next 7 days and the five statuses up to Awaiting rating, and the archive
+    Completed, Rejected and, on Tasks, Finished (nested tasks), under All
+    archived statuses. A status finds every task that shows it, one in a group
+    that's still open too, so a number opens all it counted.
+  - **The orders** are the list's, without In progress first: it opens on
+    Newest. The period work was completed in is a filter here alone.
+  - **A search that finds nothing** in one while the other has some says so,
+    "No results in the current list" («لا توجد نتائج في القائمة الحالية»),
+    with a button to them and how many: "Search the archive (3)" («البحث في
+    الأرشيف (٣)»). With nothing left in the list and nothing looked for, it
+    says the rest is in the archive.
 
 ### 5.5 The other blocks
 
@@ -1393,6 +1422,8 @@ These are built once, in the building-blocks PR, and every page uses them
     end. The row opens the list that holds what it counted.
   - A row with none isn't there. With nothing to decide, or nothing overdue,
     one row says so.
+  - The month's has what was completed and, under it, what waits for its
+    rating now, whenever it was finished, opening the list on it.
   - The month's has its work and the expenses approved beside client records,
     top performers and, under Now, how many items wait for a decision, which
     opens the week's. The small line has the month before's, "month before:
@@ -3031,6 +3062,13 @@ These are built once, in the building-blocks PR, and every page uses them
   - **Waiting for your rating:** Home tells whoever may rate how many are
     waiting for them, under Needs your decision, opening Tasks or
     Obligations on Awaiting rating. Both lists' status filters have it.
+  - **Completed is rated** (`UI_PLAN.md` §4.9, the owner, 31 December):
+    everywhere a status or a number shows it, work completed without a rating
+    while its company let it is Awaiting rating, once the company asks for
+    ratings again: Home's chart, both lists, the work's page, Costs, the
+    company reports and their emails. Rated, it's completed in the month it
+    was finished in. Work from before ratings, and work excluded from rating,
+    is completed.
   - **The ratings,** on the page once it's completed: for each person, the
     points "8 / 10" and their word, the ten segments filled up to them, a
     pill in good's colours "+8 points", the tags and the note, and "Rated
@@ -3076,10 +3114,11 @@ These are built once, in the building-blocks PR, and every page uses them
   as any required task payments are recorded. Turning it on completes work
   already awaiting a rating and clears its rating reminders. The person
   doing the work receives a completion notice.
-  - Completed work awaiting an optional rating shows “Not rated yet” in
-    lists and on its page. An assignee sees “Not rated yet, 0 points.”
-    The status filter finds these items even if the company later turns the
-    switch off.
+  - While the switch is on, completed work with no rating shows “Not rated
+    yet” in lists and on its page. An assignee sees “Not rated yet, 0
+    points.” Once the company turns it off, that work is Awaiting rating like
+    any other (Completed is rated, above). The status filter had a choice of
+    its own for it until 31 December.
   - The rating card is still available to an authorized rater. Points count
     in the company calendar month of completion. Unrated work contributes
     no appraisal score. Turning the setting off applies to later approvals.
@@ -5558,3 +5597,4 @@ changed:
 - **2026-12-31:** Installed from the browser, the site has the company's name and mark (§5.1), and the sign-in page has a line on a phone that says to sign in first (§5.5, Sign-in; `THIRD_CHANGES_PLAN.md` §1.4).
 - **2026-12-31:** The offer to install the site, a note above the first page that Not now moves to the bell (§5.1, §5.5, `THIRD_CHANGES_PLAN.md` §1.4).
 - **2026-12-31:** The phone's whole screen in one colour, in the app and on the home screen (§5.1, `UI_PLAN.md` §4.7), the side bar's drawer under the finger from the first third of the screen, round on the page's side, and the side bar floating on a computer (§4.2, §4.3, §5.1, §8, `UI_PLAN.md` §4.8), as the approved mockup draws them.
+- **2026-12-31:** The archive of Tasks and Obligations, its yellow button, and completed counting only what's rated everywhere (§5.2, §5.4, §5.5, `UI_PLAN.md` §4.9), as the approved mockup draws them.
