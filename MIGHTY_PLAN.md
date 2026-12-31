@@ -5,8 +5,8 @@ word, with a status for each point. New plans go in it too. It was put together
 on 31 December 2026, from `main` at `4b57c297`, and the 14 files it came from
 were then deleted.
 
-It holds 1791 points: 1376 done, and 159 pieces of work still open (§2).
-Of the ones done, 70 are verified and 1306 aren't yet.
+It holds 1791 points: 1377 done, and 158 pieces of work still open (§2).
+Of the ones done, 70 are verified and 1307 aren't yet.
 
 ## 1. How to read it
 
@@ -72,12 +72,12 @@ View raw, or in an editor.
 | `CLIENT_PORTAL_PLAN.md` | 112 | 83 | 2 | 10 | 13 | 4 | 0 |
 | `CLIENT_PORTAL_ROUND_2_PLAN.md` | 70 | 60 | 3 | 3 | 1 | 3 | 0 |
 | `CLIENT_PORTAL_ROUND_2_HANDOFF.md` | 8 | 2 | 0 | 1 | 0 | 5 | 0 |
-| `ROLES_PLAN.md` | 72 | 51 | 0 | 2 | 13 | 6 | 0 |
+| `ROLES_PLAN.md` | 72 | 52 | 0 | 1 | 13 | 6 | 0 |
 | `REALTIME_PLAN.md` | 32 | 17 | 0 | 5 | 7 | 3 | 3 |
 | `UI_PLAN.md` | 420 | 388 | 1 | 1 | 10 | 20 | 7 |
 | `mobile/RELEASE_PLAN.md` | 52 | 4 | 5 | 41 | 0 | 2 | 0 |
 | Everything else (§5.15) | 33 | 24 | 2 | 3 | 2 | 2 | 1 |
-| **All** | 1791 | 1376 | 35 | 176 | 120 | 84 | 70 |
+| **All** | 1791 | 1377 | 35 | 175 | 120 | 84 | 70 |
 
 ## 2. What's open now
 
@@ -138,7 +138,7 @@ is listed once. The first groups are in the owner's order.
 - **Not started** · LATER_CHANGES_PLAN.md §7.35 · moved-place-recheck: Moving a task's place re-checks only locations with proof
 - **Not started** · LATER_CHANGES_PLAN.md §7.35 · company-without-app: A company without the app: browser locations wait for their reviewer. Part of the same decision; waits for the review
 
-### Decided in a plan, and found missing or partial in the code (8)
+### Decided in a plan, and found missing or partial in the code (7)
 
 - **In progress** · ATTENDANCE_PLAN.md §13.1 · partial-overtime: Approve part of a day's overtime from the screen. Minutes can be typed only when approving ahead of the day
 - **In progress** · CLIENT_PORTAL_PLAN.md §5.5: The privacy policy's line on a client's people. The invitation is there; the update email isn't, and it still says they see 'that client's tax position only', untrue since documents, statements and the Tax Authority's tab
@@ -147,7 +147,6 @@ is listed once. The first groups are in the owner's order.
 - **Not started** · ATTENDANCE_PLAN.md §13.4 · integrity-spike: Red notice when failed check-ins suddenly rise. The Check-ins page shows the numbers, but nobody is told
 - **Not started** · ATTENDANCE_PLAN.md §15 · prune-punches: Delete old raw scans of paid months. First due in January 2028 by its own rule
 - **Not started** · CLIENT_PORTAL_ROUND_2_PLAN.md §3, What is sent · tax-position-bell: Tax position updated: a line in the client's bell. Decided (lines 257 and 265) and never built, though every plan says round 2 is done; the email exists
-- **Not started** · ROLES_PLAN.md §3.2 · audit-view: A company's own people can read its audit log. The permission exists and nothing checks it; no other plan file takes it up
 
 ### Face checks (paused by the owner until there are more customers) (12)
 
@@ -288,6 +287,8 @@ their own tries until they ask for this list, then to go through it one by one.
 - Installing the site under the company's name and icon: on Android, a computer
   and an iPhone, with the line on the sign-in page, the bar and the bell's item
   (THIRD_CHANGES_PLAN.md §1.4, #650, #657).
+- A company's own audit log, once a role is given it: on a computer and a phone,
+  and as someone whose role doesn't see salaries (ROLES_PLAN.md §3.2, #669).
 - Reviewers told of permission hours, missions, missing punches and overtime, on
   a real request (LATER_CHANGES_PLAN.md §7.78 and §7.80, #633, #637).
 - Deleting an entry before approval, and rolling back anything but a day off
@@ -479,7 +480,7 @@ CLIENTS is `CLIENTS_PLAN.md`, THIRD is `THIRD_CHANGES_PLAN.md`.
 - ROLES_PLAN.md 238 and 240 list `employees.request_role` and `employees.review_access` as live permissions; lib/permissions/catalogue.ts has both in RETIRED. The code holds.
 - ROLES_PLAN.md 495, 509-520, 529 (rules 4 and 6), 720-725 and 827 (acting roles through 'the same direct or request path') still describe asking for a role. That path was removed in #552; only giving a role directly is left.
 - ROLES_PLAN.md 10 says 13 high-risk permissions; 855-882 lists more, and the catalogue marks about twice as many. The catalogue holds (881 says so itself).
-- ROLES_PLAN.md 12-14 says `audit.view` is reserved, while the table at 319 describes it as letting a company see its audit log. Reserved holds: nothing checks it and app/api/admin/audit-logs is the Super Admin's.
+- ROLES_PLAN.md 12-14 said `audit.view` was reserved, while the table at 319 describes it as letting a company see its audit log. Since #669 the table holds: a company's own log is app/api/audit-logs, and every company's is still the Super Admin's.
 - REALTIME_PLAN.md 543-546 says the phone hears nothing while closed and that push sends only check-in reminders; mobile/README.md 231-236 says all of a person's own attendance notices are pushed, and LATER_CHANGES_PLAN.md section 7.76 built notices to devices through the browser. The later two hold.
 - REALTIME_PLAN.md 23 and 180 say the heartbeat runs every 90 seconds; 91 and 427 say every 15 minutes since part 6a. 15 minutes holds (HEARTBEAT_MS in lib/presence.ts).
 - RELEASE_PLAN.md 173 postpones face checks 'until Nizmo is live and stable' (12 November); ATTENDANCE_PLAN.md Phase 3b (3768 on) pauses them 'until Nizmo has more customers' (14 November). The later one holds.
@@ -1773,7 +1774,7 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | §3.2 · request-role | Dropped | - | The right to ask for a role for somebody | employees.request_role, code 10, retired in #552. the table still lists it as live |
 | §3.2 · review-access | Dropped | - | The right to answer access reviews | built in #439, retired in #552 (code 95). the table still lists it as live |
 | §3.2 · reset-points | Dropped | - | The right to reset performance points | removed in #603; requests.reset_points in RETIRED. went with the reset itself |
-| §3.2 · audit-view | Not started | No | A company's own people can read its audit log | audit.view is marked reserved in the catalogue; app/api/admin/audit-logs still answers the Super Admin alone. the permission exists and nothing checks it; no other plan file takes it up |
+| §3.2 · audit-view | Done | No | A company's own people can read its audit log | #669; lib/company-audit.ts, lib/services/company-audit.service.ts, app/api/audit-logs, components/audit/CompanyAuditLog.tsx. mockup approved on 31 December 2026. no role starts with it, the built-in Admin's included: the owner gives it when they choose to. not opened in a browser |
 | §3.2 · delete-for-good | Done | No | Deleting an account for good is the Super Admin's alone, never a permission | #586; lib/permissions/delete-for-good.test.ts |
 | §3.2 salaries | Done | No | One permission for seeing salaries, everywhere they appear | #2; salary.view in the catalogue, implied by the payroll permissions |
 | §3.3 | Done | No | How far a permission reaches: own, team or company | PermissionScope in the schema; withinScope in lib/permissions/can.ts |
@@ -22440,7 +22441,8 @@ Where the build settled something this plan left open, the PRs say so:
   enrol at sign-in, only when they first use one (§6.15).
 - `settings.view` and `settings.edit` open a company's own settings, the tabs
   the Super Admin shows it (attendance plan §5.2, #5); the built-in Admin role
-  holds both. `audit.view` is still reserved: nothing checks it yet.
+  holds both. `audit.view` opens a company's own audit log (#669); no role
+  starts with it (§3.2).
 - "Apply now" signs the affected people out in earnest (§4.4). Their
   sessions' tokens were emptied and kept, and counted as signed in: the
   dashboard crashed reading them, and the sign-in page sent the browser back
@@ -22634,7 +22636,7 @@ the enum. At no point is the product half-broken.
 
 ### ROLES_PLAN.md §3.2 Permissions are defined in code
 
-> **Status: Done** · **Verified: No** · open inside it: audit-view
+> **Status: Done** · **Verified: No**
 
 A permission only means something if code checks it, so the catalogue is a typed
 constant in `lib/permissions/catalogue.ts`, grouped by module — the same pattern as
@@ -22765,7 +22767,24 @@ them, as today.
 | | `debts.view` | See debts | `users/[id]/debts` |
 | | `debts.waive` | Forgive a debt — separate because it gives money away | `debts/[id]/waive` |
 | **Settings** | `settings.view` / `settings.edit` | Within the tabs the Super Admin exposed (attendance plan §5.2) | company settings |
-| **Audit** | `audit.view` | See the company's audit log | `admin/audit-logs` |
+| **Audit** | `audit.view` | See the company's audit log, that company's alone | `audit-logs` |
+
+**A company's own audit log (`audit.view`), decided by the owner on 31 December
+2026 and built (#669):**
+
+- No role starts with it, the built-in Admin's included, and no migration gives
+  it. The Super Admin ticks it on the roles that should have it, the locked
+  Admin role too.
+- Whoever holds it reads who did what in their own company, and when, for the 90
+  days the log is kept. Nizmo's own entries never show: system errors, packages,
+  payments, trials, templates and role previews.
+- The Super Admin's acts in a company show as "Nizmo team", with no name and no
+  email.
+- What an entry says is for whoever may open what it's about, for the whole
+  company: without See salaries a deduction shows who, to whom and when, and
+  "Details hidden". `lib/company-audit.ts` has the rule for each kind of item, and
+  a kind with no rule isn't shown.
+- Rolling back stays the Super Admin's.
 
 **Permanent deletion is not a permission.** `DELETE /users?permanent=true` is the
 Super Admin's alone, reached from the All users screen (`LATER_CHANGES_PLAN.md`
@@ -23003,6 +23022,8 @@ a role (§4.1). The remaining rules:
    "Deputy Admin". The one part that can change is what its Home shows, the
    `dashboard.*` group, as that opens nothing (the owner, 24 December;
    `LATER_CHANGES_PLAN.md` §7.74). For the same reason rule 4 doesn't ask for it.
+   Beside it, `audit.view` can be given to it and taken back, as the role doesn't
+   start with it (the owner, 31 December; §3.2).
 8. **The last Admin cannot be removed.** A company always keeps at least one
    active user on the built-in Admin role, or it could lock itself out of
    assigning roles at all.

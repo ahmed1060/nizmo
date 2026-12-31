@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-31",
+        prs: [669],
+        en: "A company's own people can read its audit log, once you tick See the audit logs on their role: nobody has it now, and no new role starts with it. It's the one permission besides the dashboard's sections that can change on the locked Admin role. They see their own company's entries for the last 90 days, by name and with no IDs, and your acts there as the Nizmo team's. What's about pay, or anything else their role doesn't open, says that its details are hidden. System errors, packages and payments never show, and rolling back stays yours. The rules are in lib/company-audit.ts. No migration.",
+        ar: "يمكن لموظفي الشركة قراءة سجلات المراجعة الخاصة بها، بعد تحديد «عرض سجلات المراجعة» في أدوارهم: لا يحمل أحد هذه الصلاحية الآن، ولا يبدأ بها أي دور جديد. وهي الصلاحية الوحيدة، مع أقسام لوحة التحكم، التي يمكن تغييرها في دور المدير المقفل. وتظهر لهم إدخالات شركتهم وحدها لآخر ٩٠ يومًا، بالأسماء ودون معرّفات، ويظهر ما قمت به فيها باسم فريق Nizmo. وما يخص الرواتب، أو أي شيء لا يفتحه الدور، يظهر أن تفاصيله مخفية. ولا تظهر أعطال النظام ولا الباقات ولا المدفوعات، ويبقى التراجع لك وحدك. والقواعد في lib/company-audit.ts. بلا ترحيل لقاعدة البيانات.",
+    },
+    {
+        on: "2026-12-31",
         prs: [658],
         en: "In the app and on a phone's home screen, a small script in the page's head (lib/phone-screen.ts) asks for the whole screen before the first paint and marks the page with data-screen; a browser's tab gets neither. The iPhone app's frame from PR 652 is gone, and Android has a plugin of its own, NizmoScreen, for phones whose web view is from before version 140. Both apps need a new build, made once this is live. The side menu's swipe is lib/drawer-swipe.ts and components/useSidebarSwipe.ts. No migration, no new permission.",
         ar: "في التطبيق وعلى الشاشة الرئيسية للهاتف، يطلب نص برمجي صغير في رأس الصفحة (lib/phone-screen.ts) الشاشة كاملة قبل أول رسم، ويضع على الصفحة data-screen، ولا يحدث ذلك في تبويب المتصفح. وأُزيل إطار تطبيق iPhone المضاف في PR ٦٥٢، وأصبح لتطبيق Android إضافة خاصة به، NizmoScreen، للهواتف التي يسبق WebView فيها الإصدار ١٤٠. ويحتاج التطبيقان إلى نسخة جديدة تُبنى بعد نزول هذا التعديل. وسحب القائمة الجانبية في lib/drawer-swipe.ts وcomponents/useSidebarSwipe.ts. بلا ترحيل ولا صلاحية جديدة.",

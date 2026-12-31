@@ -63,6 +63,7 @@ export const ITEM_ICONS: Record<SideBarItemKey, PhosphorIcon> = {
     myCashAdvance: WalletIcon,
     savedLists: ListChecksIcon,
     companySettings: GearSixIcon,
+    companyAuditLogs: ClipboardTextIcon,
     // The Super Admin's.
     companies: BuildingsIcon,
     packages: PackageIcon,

@@ -1080,7 +1080,7 @@ const SENDS_ON = "sends you on"
 
 /** Not a permission's screen: the Super Admin's own, one's own, or a notice. */
 const OUTSIDE: Record<string, string> = {
-    "all-users": "the Super Admin's", "audit-logs": "the Super Admin's",
+    "all-users": "the Super Admin's", "audit-logs": "the Super Admin's, and a company's own (lib/company-audit-list.test.ts)",
     "check-ins": "the Super Admin's", "client-messages": "the Super Admin's", "companies": "the Super Admin's",
     "companies/[id]/payments": "the Super Admin's", "companies/[id]/settings": "the Super Admin's",
     "companies/[id]/settings/client-messages/[kind]": "the Super Admin's", "companies/[id]/settings/terminal-guide": "the Super Admin's", "companies/[id]/settings/tax-server-problems": "the Super Admin's", "companies/[id]/settings/tax-server-guide": "the Super Admin's",

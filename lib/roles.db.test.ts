@@ -862,6 +862,28 @@ describe.skipIf(!ADMIN_URL)("roles as data, in Postgres", () => {
             }
         })
 
+        it("starts no role with the audit log, and gives it to the built-in Admin and to any other only when the Super Admin does (the owner, 31 December)", async () => {
+            const roles = await RoleService.listForCompany("c2")
+            expect(roles.filter(r => r.grants.some(g => g.permission === "audit.view"))).toEqual([])
+            const log = { permission: "audit.view", scope: "COMPANY" }
+            const admin = roles.find(r => r.builtIn === "ADMIN")!
+            const other = await RoleService.create({ companyId: "c2", name: "Follow-up", baseRole: "EMPLOYEE", grants: [] }, sa)
+            try {
+                const saved = await RoleService.update({ id: admin.id, grants: [...admin.grants, log] }, sa)
+                expect(saved.grants).toContainEqual(log)
+                expect(saved.grants.filter(g => g.permission !== "audit.view")).toEqual(admin.grants)
+                expect(saved.version).toBe(admin.version + 1)
+                // With anything else, still refused.
+                await expect(RoleService.update({ id: admin.id, grants: [...admin.grants.slice(1), log] }, sa)).rejects.toThrow("ROLE_LOCKED")
+                // Another without salaries is told what it does less.
+                await expect(RoleService.update({ id: other.id, grants: [log] }, sa)).rejects.toThrow()
+                expect((await RoleService.update({ id: other.id, grants: [log], acknowledgeLess: true }, sa)).grants).toEqual([log])
+            } finally {
+                await RoleService.delete(other.id, sa)
+                expect((await RoleService.update({ id: admin.id, grants: admin.grants }, sa)).grants).toEqual(admin.grants)
+            }
+        })
+
         it("lets a company's Employee role hold different grants, but not a new name or base", async () => {
             const employee = (await RoleService.listForCompany("c2")).find(r => r.builtIn === "EMPLOYEE")!
             await expect(RoleService.update({ id: employee.id, name: "Staff" }, sa)).rejects.toThrow("ROLE_BUILT_IN_FIXED")
@@ -1128,8 +1150,6 @@ describe.skipIf(!ADMIN_URL)("roles as data, in Postgres", () => {
         })
 
         it("copies a company's roles as independent copies, never over one it has", async () => {
-            // (Built on audit.view until it was reserved — nothing checks it yet —
-            // and saving a role or template with it is refused.)
             // With See employees, which See debts needs first (PR 372).
             const template = await RoleTemplateService.create({ name: "Auditor", baseRole: "EMPLOYEE", grants: [{ permission: "debts.view", scope: "COMPANY" }, { permission: "employees.view", scope: "COMPANY" }] }, sa)
             const auditor = await RoleService.create({ companyId: "c7", name: "Auditor", fromTemplateId: template.id }, sa)

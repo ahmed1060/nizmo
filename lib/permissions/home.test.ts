@@ -1,9 +1,9 @@
 import { describe, it, expect } from "vitest"
 import { readFileSync } from "node:fs"
-import { PERMISSIONS, isHomeSection, isPersonal } from "./catalogue"
+import { PERMISSIONS, changesOnLockedRole, isHomeSection, isPersonal, type Permission } from "./catalogue"
 import { grantFor } from "./can"
 import { decodeGrants, encodeGrants, type Grants } from "./grants"
-import { HOME_SECTIONS, NEW_ROLE_HOME, homeLimit, homeScope, seenAt, showsHome, widestOpen, withHomeOf } from "./home"
+import { HOME_SECTIONS, NEW_ROLE_HOME, homeLimit, homeScope, seenAt, showsHome, widestOpen, withHomeOf, withLockedChanges } from "./home"
 import { withReach } from "./matrix"
 
 /**
@@ -99,5 +99,14 @@ describe("a role's Home, apart from the rest it holds", () => {
     it("changes on its own, leaving every other permission", () => {
         expect(withHomeOf({ "tasks.view": "COMPANY", "dashboard.pay": "COMPANY" }, { "dashboard.punch": "OWN", "tasks.delete": "COMPANY" }))
             .toEqual({ "tasks.view": "COMPANY", "dashboard.punch": "OWN" })
+    })
+
+    it("changes on the locked Admin role with the audit log beside it, and nothing else does", () => {
+        const held: Grants = { "tasks.view": "COMPANY", "dashboard.pay": "COMPANY" }
+        expect(withLockedChanges(held, { "dashboard.punch": "OWN", "audit.view": "COMPANY", "tasks.delete": "COMPANY" }))
+            .toEqual({ "tasks.view": "COMPANY", "dashboard.punch": "OWN", "audit.view": "COMPANY" })
+        // Taken off again, as it was given.
+        expect(withLockedChanges({ ...held, "audit.view": "COMPANY" }, held)).toEqual(held)
+        expect((Object.keys(PERMISSIONS) as Permission[]).filter(p => changesOnLockedRole(p) && !isHomeSection(p))).toEqual(["audit.view"])
     })
 })

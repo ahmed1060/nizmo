@@ -4,26 +4,27 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import useSWR from 'swr'
 import { BuildingsIcon, HourglassIcon, LightningIcon, MagnifyingGlassIcon, ScrollIcon, ShapesIcon, UserIcon, WarningCircleIcon } from '@phosphor-icons/react/ssr'
 import AccessDenied from '@/components/AccessDenied'
+import CompanyAuditLog from '@/components/audit/CompanyAuditLog'
+import { EntryDetails, toneOfAct } from '@/components/audit/EntryDetails'
 import { EntryRollback, RollbackDialog } from '@/components/audit/EntryRollback'
 import DateRangePicker from '@/components/DateRangePicker'
 import { useListAddress, useSearchField } from '@/components/filters/useListAddress'
 import {
     Button, DataList, EmptyState, Field, FilterBar, ItemTitle, ListCard, Page, PageHeader, Pager, SearchInput, SearchSelect, Select, StatusBadge,
-    type Column, type StatusTone,
+    type Column,
 } from '@/components/ui'
 import { useCompany } from '@/context/CompanyContext'
 import { useLanguage } from '@/context/LanguageContext'
 import { personName, type PersonNames } from '@/lib/names'
 import { companyNameIn } from '@/lib/company-name'
 import { AUDIT_ACTIONS, AUDIT_ACTION_GROUPS, AUDIT_ENTITY_TYPES } from '@/lib/audit-codes'
-import { changeArrow, describeEntry, type DetailLine } from '@/lib/audit-details'
 import { countOf } from '@/lib/plural'
 import { fetcher, SWRError } from '@/lib/swr-fetcher'
 import { forScope, loadFailed, scopedFetcher, scopedKey } from '@/lib/swr-scoped'
 import type { RollbackState } from '@/lib/rollback'
 import type { TranslationKey } from '@/lib/translations'
 import { useAdjustOnChange } from '@/lib/useAdjustOnChange'
-import { useViewer } from '@/lib/useCan'
+import { useCan, useViewer } from '@/lib/useCan'
 
 /**
  * The audit log (the Super Admin's pages, Operations part 2, UI_PLAN.md §5
@@ -57,21 +58,23 @@ type AuditLog = {
 type Listed = { data: AuditLog[]; total: number; page: number; totalPages: number }
 type Named = PersonNames & { id: string; company?: { name: string; nameAr?: string | null } | null }
 const LIMIT = 20
-/** Shown before the rest of an entry's details, which wait behind Show more. */
-const SHOWN = 3
-/** Longer, as a stack trace or a note, waits behind Show more too. */
-const SHORT = 120
 const FILTERS = ['entityType', 'action', 'startDate', 'endDate', 'entityId', 'performedById'] as const
 
-/** What was done, in its meaning's colour: a deletion a problem, a creation good. */
-const toneOf = (action: string): StatusTone => action.includes('DELETE') ? 'problem' : action.includes('CREATE') ? 'good' : 'neutral'
-
+/**
+ * Every company's, for the Super Admin; for a company's own people whose role
+ * has it, their own company's (components/audit/CompanyAuditLog.tsx).
+ */
 export default function AuditLogsPage() {
-    const { t, locale } = useLanguage()
     // Who is looking comes from the layout on the first paint, so a Super
     // Admin never sees "Access restricted" while the session loads.
     const viewer = useViewer()
-    const isSuperAdmin = viewer?.role === 'SUPER_ADMIN'
+    const { can } = useCan()
+    if (viewer?.role === 'SUPER_ADMIN') return <EveryCompanysLog />
+    return can('audit.view') ? <CompanyAuditLog /> : <AccessDenied superAdmins />
+}
+
+function EveryCompanysLog() {
+    const { t, locale } = useLanguage()
     const { selectedCompanyId } = useCompany()
 
     const { picked, go } = useListAddress('/dashboard/audit-logs')
@@ -85,15 +88,15 @@ export default function AuditLogsPage() {
 
     // Whose entries: the Super Admins, whom the old list didn't offer, and
     // the people in every company.
-    const { data: usersResult } = useSWR(isSuperAdmin ? '/api/users?limit=1000' : null, fetcher)
-    const { data: adminsResult } = useSWR(isSuperAdmin ? '/api/super-admins?page=1&limit=100' : null, fetcher)
+    const { data: usersResult } = useSWR('/api/users?limit=1000', fetcher)
+    const { data: adminsResult } = useSWR('/api/super-admins?page=1&limit=100', fetcher)
     const users: Named[] = usersResult?.data?.data ?? []
     const admins: Named[] = adminsResult?.data?.data ?? []
 
     const asked = new URLSearchParams({ page: String(page), limit: String(LIMIT) })
     for (const k of FILTERS) if (filters[k]) asked.set(k, filters[k])
     if (selectedCompanyId) asked.set('companyId', selectedCompanyId)
-    const listUrl = isSuperAdmin ? `/api/admin/audit-logs?${asked.toString()}` : null
+    const listUrl = `/api/admin/audit-logs?${asked.toString()}`
     // The rows stay up while the next page loads, each answer tagged with
     // what it was asked for; not across filters or companies, where they'd
     // be drawn under a choice they aren't for.
@@ -112,8 +115,6 @@ export default function AuditLogsPage() {
     // Another company, picked in the top bar, starts from its first page, as another filter does.
     useAdjustOnChange([selectedCompanyId], () => { if (page !== 1) go({ page: '1' }) })
 
-    if (!isSuperAdmin) return <AccessDenied superAdmins />
-
     const dateLocale = locale === 'ar' ? 'ar-EG' : 'en-GB'
     const label = (prefix: 'audit_action_' | 'audit_entity_', code: string) => t(`${prefix}${code}` as TranslationKey) || code
     // Every labelled action and item (lib/audit-codes.ts), alphabetical in the reader's language.
@@ -129,7 +130,7 @@ export default function AuditLogsPage() {
     }
 
     const when = (log: AuditLog) => <span className="ui-nowrap">{new Intl.DateTimeFormat(dateLocale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(log.createdAt))}</span>
-    const action = (log: AuditLog) => <StatusBadge tone={toneOf(log.action)}>{label('audit_action_', log.action)}</StatusBadge>
+    const action = (log: AuditLog) => <StatusBadge tone={toneOfAct(log.action)}>{label('audit_action_', log.action)}</StatusBadge>
     // Its ID, as the code wrote it: left to right, never translated.
     const itemId = (log: AuditLog) => <bdi dir="ltr" translate="no">{log.entityId}</bdi>
     // A Super Admin, a person in a company and their role, or the system's own jobs.
@@ -138,50 +139,11 @@ export default function AuditLogsPage() {
             : { name: t('audit_by_system'), as: t('audit_by_automated') }
     // The company it's about, said where the list is every company's; the top bar says it otherwise.
     const companyOf = (log: AuditLog) => !selectedCompanyId && log.company ? companyNameIn(locale, log.company) : null
-    // What changed, in the reader's words (lib/audit-details.ts); the stored details aren't changed.
-    const lines = (items: DetailLine[]): ReactNode => (
-        <ul className="ui-report">
-            {items.map((line, i) => (
-                <li key={i}>
-                    {line.label && <span className="ui-hint">{line.label}{line.lines ? '' : ': '}</span>}
-                    {/* A change's two sides each in its own direction, whatever their script (PR 233). */}
-                    {line.change
-                        ? <span className="ui-report-value"><bdi>{line.change.before}</bdi>{changeArrow(locale)}<bdi>{line.change.after}</bdi></span>
-                        : line.value !== undefined && <span className="ui-report-value">{line.value}</span>}
-                    {line.lines && lines(line.lines)}
-                </li>
-            ))}
-        </ul>
-    )
-    // The first few, and the rest, such as an error's stack trace, behind Show more.
-    const details = (log: AuditLog): ReactNode => {
-        const all = describeEntry(log, { t, locale })
-        if (all.length === 0) return null
-        // The first few short ones, in the order they're kept; Postgres keeps
-        // shorter names first, so an error's stack trace came before its
-        // message (found in the browser). A long line or a field's own
-        // fields waits behind Show more with the rest.
-        const short = (line: DetailLine) => !line.lines && (line.value ?? '').length <= SHORT && !(line.value ?? '').includes('\n')
-        const shown = all.filter(short).slice(0, SHOWN)
-        // Behind it, the shorter first: an error's message before its stack trace (found in the browser).
-        const size = (line: DetailLine) => line.value?.length ?? 0
-        const rest = all.filter(line => !shown.includes(line)).sort((a, b) => size(a) - size(b))
-        // A block of its own, the card's full width on a phone.
-        return (
-            <div className="ui-report-block">
-                {shown.length > 0 && lines(shown)}
-                {rest.length > 0 && (
-                    <details className="ui-more">
-                        <summary>{t('audit_more').replace('{n}', rest.length.toLocaleString(dateLocale))}</summary>
-                        {lines(rest)}
-                    </details>
-                )}
-            </div>
-        )
-    }
-
     // Its details, then its rollback.
-    const detailsAndRollback = (log: AuditLog): ReactNode => log.rollback ? <>{details(log)}<EntryRollback entry={log} onRollBack={() => setRollingBack(log)} /></> : details(log)
+    const detailsAndRollback = (log: AuditLog): ReactNode => {
+        const details = <EntryDetails entry={log} />
+        return log.rollback ? <>{details}<EntryRollback entry={log} onRollBack={() => setRollingBack(log)} /></> : details
+    }
 
     const columns: Column<AuditLog>[] = [
         { key: 'when', header: t('audit_when'), cell: when },
