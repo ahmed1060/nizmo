@@ -13,7 +13,9 @@ import RecordsList from '@/components/records/RecordsList'
 import { useAddressState } from '@/components/filters/useAddressState'
 import type { SectionItem } from '@/components/records/types'
 import type { ClientName } from '@/lib/client-list'
+import { useCompany } from '@/context/CompanyContext'
 import { fetcher } from '@/lib/swr-fetcher'
+import { useCompanyChange } from '@/lib/useCompanyChange'
 import { useModules } from '@/lib/useModules'
 import { useCan } from '@/lib/useCan'
 
@@ -37,6 +39,10 @@ export default function RecordsPage() {
     const { data: only, error: onlyError } = useSWR<{ data: { client: ClientName & { archived?: boolean }; sections: SectionItem[] } }>(
         clientId && can('records.view') ? `/api/records/sections?clientId=${encodeURIComponent(clientId)}` : null, fetcher,
     )
+
+    // Another company picked by a Super Admin: that client isn't one of its own, as in the other lists' client filters.
+    const { selectedCompanyId } = useCompany()
+    useCompanyChange(selectedCompanyId, () => { setClientId(''); setAdding(false) })
 
     // Once the session is known: before it loads nobody holds anything.
     if (session?.user && !can('records.view')) return <AccessDenied />

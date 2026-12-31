@@ -94,11 +94,11 @@ export default function RecordsList({ clientId, sections = [], adding = false, o
     if (expiry && !recent) params.set('expiry', expiry)
     if (ofClient) params.set('clientId', ofClient)
     if (ofSection && !recent) params.set('sectionId', ofSection)
-    if (!clientId && companyId) params.set('companyId', companyId)
+    if (!ofClient && companyId) params.set('companyId', companyId)
     const listUrl = `/api/records?${params}`
-    // On a client's page the client decides the company; on the Records page,
-    // a Super Admin's chosen one does, and another's rows mustn't linger.
-    const scope = clientId ?? companyId
+    // Of one client, the client decides the company; of every client, a Super
+    // Admin's chosen one does, and another's rows mustn't linger.
+    const scope = ofClient ?? companyId
     const { data: scoped, error, isLoading, isValidating, mutate } = useSWR(scopedKey(listUrl, scope), scopedFetcher, { keepPreviousData: true })
     const result = forScope(scoped, scope)
     const failed = loadFailed(scoped, error, listUrl)
@@ -115,7 +115,8 @@ export default function RecordsList({ clientId, sections = [], adding = false, o
         return () => clearTimeout(timer)
     }, [dayEndsAt, mutate])
 
-    useCompanyChange(companyId, () => setPage(1))
+    // The Records page lets go of the client it's filtered to, and its section goes with it.
+    useCompanyChange(companyId, () => { setPage(1); if (!clientId) setSectionId('') })
     // A record open in a dialog is the last company's once a Super Admin
     // picks another: closed, so it can't be edited or deleted unseen.
     useAdjustOnChange([scope], () => { setViewing(null); setEditing(null); setDeleting(null) })
