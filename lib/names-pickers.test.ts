@@ -218,8 +218,8 @@ describe("the client pickers", () => {
     })
 
     it("which is given an edited task's client's Arabic", () => {
-        expect(read("components/TaskEditDetailsModal.tsx")).toContain("currentClient={task.client && task.clientId ? { id: task.clientId, name: task.client.name, nameAr: task.client.nameAr } : null}")
-        expect(read("app/(dashboard)/dashboard/tasks/[id]/page.tsx")).toContain("client: { select: { name: true, nameAr: true } },")
+        expect(read("components/TaskEditDetailsModal.tsx")).toContain("currentClient={task.client && task.clientId ? { id: task.clientId, name: task.client.name, nameAr: task.client.nameAr, archived: !!task.client.archivedAt } : null}")
+        expect(read("app/(dashboard)/dashboard/tasks/[id]/page.tsx")).toContain("client: { select: { name: true, nameAr: true, archivedAt: true } },")
     })
 
     it("of the places and charges: each client in the page's language, in the page's order", async () => {

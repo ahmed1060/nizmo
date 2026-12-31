@@ -11,7 +11,7 @@ import { Button, Card, Details, EmptyState, Page, PageHeader, Section, SectionLi
 import LocationsList from '@/components/locations/LocationsList'
 import ChargesList from '@/components/charges/ChargesList'
 import TaxPosition from '@/components/tax/TaxPosition'
-import { AccountantCard } from '@/components/tax/ResponsibleAccountant'
+import ClientTeam from '@/components/clients/ClientTeam'
 import { OpenClientPortalPreview } from '@/components/portal/OpenClientPortalPreview'
 import ClientPeople from '@/components/client-accounts/ClientPeople'
 import RecordsList from '@/components/records/RecordsList'
@@ -44,7 +44,8 @@ type Client = {
 }
 
 /**
- * A client's own page (CLIENTS_PLAN.md §0.2, §2.4): its details, for
+ * A client's own page (CLIENTS_PLAN.md §0.2, §2.4), for whoever sees the
+ * client (§9.2): its details and who's responsible for it, for
  * whoever may see clients, its locations, for whoever may see locations, its
  * charges, for whoever may see charges (§6.4), and its records, for whoever
  * may see records. Someone who may see only records, as an ordinary employee
@@ -205,15 +206,13 @@ export default function ClientPage() {
                 </Card>
             )}
 
+            {/* Its responsible accountant and the others who work on it, changed by whoever may pick them (CLIENTS_PLAN.md §9.2). */}
+            {client && <ClientTeam key={`team-${id}`} clientId={id} archived={archived} picks={can('clients.pick_accountant')} editsProfile={person => editsProfile({ can, viewer, person })} />}
+
             {/* What it owes on the tax portal, from the portal's file (CLIENT_PORTAL_PLAN.md §3.5).
                 Made again for another client, so one client's figures never stand in for the next's while those load. */}
-            {/* Its responsible accountant at the section's foot, picked by whoever holds Pick a client's responsible accountant
-                (PR 343, LATER_CHANGES_PLAN.md §7.43); for whoever picks without seeing the tax position, on its own. */}
-            {seesTax && <TaxPosition key={id} clientId={id} manages={can('tax.manage')} picks={can('clients.pick_accountant')} editsProfile={person => editsProfile({ can, viewer, person })} />}
-            {!seesTax && features.has('TAX_POSITION') && can('clients.pick_accountant') && (
-                <AccountantCard key={`accountant-${id}`} clientId={id} archived={archived} editsProfile={person => editsProfile({ can, viewer, person })} />
-            )}
-            {/* Its own key beside Tax position's: two with one key are drawn over and over. Another client's page starts afresh. */}
+            {seesTax && <TaxPosition key={id} clientId={id} manages={can('tax.manage')} />}
+            {/* Its own key beside the others': two with one key are drawn over and over. Another client's page starts afresh. */}
             {seesPeople && <ClientPeople key={`people-${id}`} clientId={id} archived={archived} />}
 
             {seesLocations && (

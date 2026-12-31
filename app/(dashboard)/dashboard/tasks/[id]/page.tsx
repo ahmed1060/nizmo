@@ -31,7 +31,7 @@ const taskDetails = {
         select: { id: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true, status: true, role: true, teamLeaderId: true }
     },
     // In Arabic too, for Edit details' client picker (PR 412).
-    client: { select: { name: true, nameAr: true } },
+    client: { select: { name: true, nameAr: true, archivedAt: true } },
     // Where it's done (CLIENTS_PLAN.md §2.3): its name and pin as they
     // are now, a pin corrected since included. A task from before
     // locations has none, and shows its own text.
@@ -105,7 +105,8 @@ export default async function TaskDetailPage(props: { params: Promise<{ id: stri
     const hasFinished = !!original.nestedFinishedAt
     const mayFinish = grouped && !hasFinished && canSeeAll && all.every(item => mayFinishNestedTask(viewer, item))
     const addTo = !hasFinished && original.companyId && seesOriginal && mayAddNestedTask(viewer, original)
-        ? { id: originalId, companyId: original.companyId, clientId: can(viewer, "clients.view") ? original.clientId ?? undefined : undefined }
+        ? { id: originalId, companyId: original.companyId, client: can(viewer, "clients.view") && original.clientId && original.client && !original.client.archivedAt
+            ? { id: original.clientId, name: original.client.name, nameAr: original.client.nameAr } : null }
         : null
 
     // Open assigned tasks before rendering so their cards and details use the same status.

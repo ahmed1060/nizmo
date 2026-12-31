@@ -59,6 +59,8 @@ export const AUDIT_ACTIONS = [
     "UPDATE_TAX_POSITION_NOT_EMAILED",
     // A client's responsible accountant, picked or taken away (CLIENT_PORTAL_PLAN.md §7, PR 343).
     "SET_CLIENT_ACCOUNTANT",
+    // The others who work on a client, added or taken off (CLIENTS_PLAN.md §9.2).
+    "ADD_CLIENT_STAFF", "REMOVE_CLIENT_STAFF",
     // One of Nizmo's client messages on WhatsApp, changed by the Super Admin (CLIENT_PORTAL_PLAN.md §7.1, PR 347),
     // or a company's own copy of one changed, and a company going back to Nizmo's (PR 348).
     "UPDATE_CLIENT_MESSAGE", "USE_NIZMO_CLIENT_MESSAGE",

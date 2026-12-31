@@ -46,12 +46,12 @@ const admin = withGrants({ id: "a1", role: "ADMIN", companyId: "c1", name: "Amal
 const leader = withGrants({ id: "t1", role: "TEAM_LEADER", companyId: "c1", name: "Tamer One" }) as any
 const otherAdmin = withGrants({ id: "a2", role: "ADMIN", companyId: "c2", name: "Adel Two" }) as any
 const superAdmin = { id: "sa", role: "SUPER_ADMIN", companyId: null, name: "Sam Admin" } as any
-const FIVE = { page: 1, limit: 5, skip: 0 }
 
 describe.skipIf(!ADMIN_URL)("the responsible accountant, in Postgres", () => {
     const dbName = `client_accountant_test_${Date.now()}`
     let db: Client
     let accountants: typeof import("@/lib/services/client-accountant.service")
+    let staff: typeof import("@/lib/services/client-staff.service")
     let prisma: typeof import("@/lib/prisma").prisma
 
     const kept = async (clientId: string) => (await db.query(`SELECT "responsibleAccountantId" AS id FROM "Client" WHERE id = $1`, [clientId])).rows[0].id
@@ -75,6 +75,7 @@ describe.skipIf(!ADMIN_URL)("the responsible accountant, in Postgres", () => {
         await db.query(CLIENTS)
         process.env.POSTGRES_PRISMA_URL = url.toString()
         accountants = await import("@/lib/services/client-accountant.service")
+        staff = await import("@/lib/services/client-staff.service")
         prisma = (await import("@/lib/prisma")).prisma
     }, 180_000)
 
@@ -105,9 +106,7 @@ describe.skipIf(!ADMIN_URL)("the responsible accountant, in Postgres", () => {
 
     describe("who may be picked", () => {
         it("is the client's company's people whose contracts haven't ended, by name", async () => {
-            // With who's picked now and whether the client is archived, for the card shown without the tax position (§7.43).
-            expect(await accountants.accountantCandidates(admin, "noor")).toMatchObject({
-                archived: false,
+            expect(await accountants.accountantCandidates(admin, "noor")).toEqual({
                 people: [
                     { id: "a1", name: "Amal One", nameAr: null },
                     { id: "e1", name: "Eman One", nameAr: null },
@@ -222,14 +221,13 @@ describe.skipIf(!ADMIN_URL)("the responsible accountant, in Postgres", () => {
         })
     })
 
-    describe("on the Tax position", () => {
-        it("comes with the client's tax position", async () => {
-            const tax = await import("@/lib/services/tax-claim.service")
-            expect((await tax.taxPositionOf(admin, "delta", FIVE)).accountant).toEqual({
+    describe("on the client's page", () => {
+        it("comes with the others who work on the client (CLIENTS_PLAN.md §9.2)", async () => {
+            expect((await staff.clientTeam(admin, "delta")).accountant).toEqual({
                 person: { id: "t1", name: "Tamer One", nameAr: null, role: "TEAM_LEADER", whatsappNumber: "+201001234567", ended: false },
                 reach: "whatsapp",
             })
-            expect((await tax.taxPositionOf(admin, "noor", FIVE)).accountant).toEqual({ person: null, reach: "none" })
+            expect((await staff.clientTeam(admin, "noor")).accountant).toEqual({ person: null, reach: "none" })
         })
     })
 
@@ -254,8 +252,8 @@ describe.skipIf(!ADMIN_URL)("the responsible accountant, in Postgres", () => {
     describe("the clients a person answers for", () => {
         it("are named, by name, an archived client left out", async () => {
             await db.query(`UPDATE "Client" SET "responsibleAccountantId" = 't1' WHERE id IN ('noor', 'old')`)
-            expect((await accountants.clientsAnsweredFor("t1")).map(c => c.name)).toEqual(["Al Noor", "Delta Foods"])
-            expect(await accountants.clientsAnsweredFor("e1")).toEqual([])
+            expect((await accountants.clientsAnsweredFor(admin, "t1")).map(c => c.name)).toEqual(["Al Noor", "Delta Foods"])
+            expect(await accountants.clientsAnsweredFor(admin, "e1")).toEqual([])
         })
     })
 })

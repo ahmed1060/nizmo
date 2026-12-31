@@ -654,6 +654,7 @@ model User {
   createdClients             Client[]                @relation("ClientCreatedBy")
   /// The clients they're the responsible accountant for (CLIENT_PORTAL_PLAN.md §7).
   accountantFor              Client[]                @relation("ClientAccountant")
+  clientStaff                ClientStaff[]
   /// The tax portal files they uploaded last for a client (CLIENT_PORTAL_PLAN.md §3.1).
   taxUploads ClientTaxPosition[] @relation("TaxPositionUploadedBy")
   /// The clients' people they added to the client portal (CLIENT_PORTAL_PLAN.md §5.1).
@@ -1693,12 +1694,29 @@ model Client {
   /// their contract ends, and no one's when they're deleted outright.
   responsibleAccountantId String?
   responsibleAccountant   User?    @relation("ClientAccountant", fields: [responsibleAccountantId], references: [id], onDelete: SetNull)
+  /// Whoever else works on it (CLIENTS_PLAN.md §9.2).
+  staff                   ClientStaff[]
 
   @@unique([name, companyId])
   @@unique([nameAr, companyId])
   @@unique([companyId, taxNumberKey])
   @@index([companyId])
   @@index([responsibleAccountantId])
+}
+
+/// Someone who works on a client beside its responsible accountant
+/// (CLIENTS_PLAN.md §9.2): with the accountant, the only people who see the
+/// client, but for whoever holds See all clients. Any number of a client's
+/// company's people. Its accountant isn't one of them.
+model ClientStaff {
+  clientId  String
+  userId    String
+  createdAt DateTime @default(now())
+  client    Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([clientId, userId])
+  @@index([userId])
 }
 
 /// A place tasks happen at (CLIENTS_PLAN.md §2): a client's HQ, one of its

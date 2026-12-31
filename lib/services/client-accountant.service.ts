@@ -1,13 +1,14 @@
 import { prisma } from "@/lib/prisma"
 import { nameInArabic } from "@/lib/names"
 import { can, type Actor } from "@/lib/permissions/can"
+import { seenClients, seesClient } from "./client-visibility"
 import { accountantReach, contractEnded, ENDED_STATUSES, portalAccountantOf, type AccountantCandidate, type ClientAccountant, type PortalAccountant } from "@/lib/client-accountant"
 
 /**
  * A client's responsible accountant (CLIENT_PORTAL_PLAN.md §7, §12 step 9b;
  * PR 343): who may be picked, picking one, and reading who it is.
  *
- * Picked by whoever holds Pick a client's responsible accountant
+ * Picked by whoever holds Pick who's responsible for a client
  * (LATER_CHANGES_PLAN.md §7.43), from the client's own company's
  * people whose contracts haven't ended. Whose contract ends later stays
  * picked: the client's page says the client's people can't write to them
@@ -16,12 +17,12 @@ import { accountantReach, contractEnded, ENDED_STATUSES, portalAccountantOf, typ
 
 const nameOf = (person: { firstName: string; lastName: string }) => `${person.firstName} ${person.lastName}`.trim()
 
-/** The client asked about: by whoever may pick its accountant (§7.43), in the client's own company. */
+/** The client asked about: by whoever may pick its accountant (§7.43) and sees it, in the client's own company. */
 async function clientOf(user: Actor, clientId: unknown) {
     if (!can(user, "clients.pick_accountant")) throw new Error("CLIENTS_PICK_ACCOUNTANT_REQUIRED")
     if (typeof clientId !== "string" || !clientId) throw new Error("ACCOUNTANT_CLIENT_REQUIRED")
-    const client = await prisma.client.findUnique({ where: { id: clientId }, select: { id: true, companyId: true, archivedAt: true } })
-    if (!client || (user.role !== "SUPER_ADMIN" && client.companyId !== user.companyId)) throw new Error("CLIENT_NOT_FOUND")
+    const client = await prisma.client.findUnique({ where: { id: clientId }, select: { id: true, companyId: true } })
+    if (!client || (user.role !== "SUPER_ADMIN" && client.companyId !== user.companyId) || !await seesClient(user, { clientId: client.id, companyId: client.companyId })) throw new Error("CLIENT_NOT_FOUND")
     return client
 }
 
@@ -49,11 +50,9 @@ export async function portalAccountant(clientId: string): Promise<PortalAccounta
 
 /**
  * The client's company's people who may be picked: those whose contracts
- * haven't ended, by name. With who's picked now and whether the client is
- * archived, for the card shown to whoever picks without seeing the tax
- * position (§7.43).
+ * haven't ended, by name.
  */
-export async function accountantCandidates(user: Actor, clientId: unknown): Promise<{ people: AccountantCandidate[]; accountant: ClientAccountant; archived: boolean }> {
+export async function accountantCandidates(user: Actor, clientId: unknown): Promise<{ people: AccountantCandidate[] }> {
     const client = await clientOf(user, clientId)
     const people = await prisma.user.findMany({
         where: { companyId: client.companyId, role: { not: "SUPER_ADMIN" }, status: { notIn: [...ENDED_STATUSES] } },
@@ -61,17 +60,15 @@ export async function accountantCandidates(user: Actor, clientId: unknown): Prom
         orderBy: [{ firstName: "asc" }, { lastName: "asc" }, { id: "asc" }],
     })
     // Each in Arabic too, listed in the page's language and order (PR 418).
-    return {
-        people: people.map(p => ({ id: p.id, name: nameOf(p), nameAr: nameInArabic(p) })),
-        accountant: await accountantOf(client.id),
-        archived: !!client.archivedAt,
-    }
+    return { people: people.map(p => ({ id: p.id, name: nameOf(p), nameAr: nameInArabic(p) })) }
 }
 
 /**
  * Picks a client's responsible accountant, or no one (`userId: null`), and
  * says who the client's people can write to now. A pick that's who's kept
- * already writes nothing.
+ * already writes nothing. One of the others who work on the client, once
+ * picked, is its accountant and not among them (CLIENTS_PLAN.md §9.2). Who was
+ * picked before stops seeing the client, unless they see every one.
  *
  * The client is held first, then the person (lock order: a client before
  * what's its), so a pick and the client's archiving, or two picks, don't
@@ -106,6 +103,7 @@ export async function setClientAccountant(user: Actor, body: unknown): Promise<C
             ? await tx.user.findUnique({ where: { id: was }, select: { firstName: true, lastName: true } })
             : null
         await tx.client.update({ where: { id: client.id }, data: { responsibleAccountantId: (userId as string | null) ?? null } })
+        if (userId) await tx.clientStaff.deleteMany({ where: { clientId: client.id, userId: userId as string } })
         await AuditLogService.log("SET_CLIENT_ACCOUNTANT", "VENDOR", client.id, {
             tx,
             userId: superAdmin ? null : user.id,
@@ -119,11 +117,12 @@ export async function setClientAccountant(user: Actor, body: unknown): Promise<C
 /**
  * The clients a person is the responsible accountant for, by name in both
  * languages, for their
- * profile's Contacting clients card. An archived client isn't among them.
+ * profile's Contacting clients card, of those whoever reads it sees. An
+ * archived client isn't among them.
  */
-export async function clientsAnsweredFor(userId: string): Promise<{ name: string; nameAr: string | null }[]> {
+export async function clientsAnsweredFor(viewer: Actor, userId: string): Promise<{ name: string; nameAr: string | null }[]> {
     return prisma.client.findMany({
-        where: { responsibleAccountantId: userId, archivedAt: null },
+        where: { AND: [{ responsibleAccountantId: userId, archivedAt: null }, seenClients(viewer)] },
         select: { name: true, nameAr: true },
         orderBy: [{ name: "asc" }, { id: "asc" }],
     })

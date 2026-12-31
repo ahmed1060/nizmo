@@ -421,7 +421,7 @@ describe("the server", () => {
         expect(service).toContain('if (!canCompanyWide(user, "charges.view")) throw new Error("STATEMENT_COMPANY_WIDE")')
         expect(service.indexOf("canCompanyWide(")).toBeLessThan(service.indexOf("db.client.findUnique"))
         // Another company's client is none of theirs; a Super Admin's is any.
-        expect(service).toContain('if (!client || (user.role !== "SUPER_ADMIN" && client.companyId !== user.companyId)) throw new Error("CLIENT_NOT_FOUND")')
+        expect(service).toContain('if (!client || (user.role !== "SUPER_ADMIN" && client.companyId !== user.companyId) || !await seesClient(user, { clientId: client.id, companyId: client.companyId }, db)) throw new Error("CLIENT_NOT_FOUND")')
     })
 
     it("picks the client's charges in the company's own days, none left off the bill, and no more than one statement holds", () => {

@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest"
 import { readFileSync, readdirSync } from "node:fs"
 import { Client } from "pg"
 import { withGrants } from "@/lib/permissions/test-actors"
+import { EVERYONE_ON_CLIENTS } from "@/lib/permissions/on-clients.harness"
 
 /**
  * Deleting a client that has a tax position (CLIENT_PORTAL_PLAN.md §3.6;
@@ -105,6 +106,7 @@ describe.skipIf(!ADMIN_URL)("deleting a client that has a tax position, in Postg
         }
         await db.query(CLIENTS)
         await db.query(ACCOUNTS)
+        await db.query(EVERYONE_ON_CLIENTS)
         process.env.POSTGRES_PRISMA_URL = url.toString()
         ClientService = (await import("@/lib/services/client.service")).ClientService
         prisma = (await import("@/lib/prisma")).prisma

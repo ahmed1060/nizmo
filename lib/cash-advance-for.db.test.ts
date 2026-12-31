@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterAll, vi } from "vitest"
 import { readFileSync, readdirSync } from "node:fs"
 import { Client } from "pg"
 import { withGrants } from "@/lib/permissions/test-actors"
+import { EVERYONE_ON_CLIENTS } from "@/lib/permissions/on-clients.harness"
 
 /**
  * An advance for a particular task or client (CLIENTS_PLAN.md §7.9, step
@@ -85,6 +86,7 @@ describe.skipIf(!ADMIN_URL)("an advance for a task or a client, in Postgres", ()
         }
         await db.query(WORK)
         await db.query(`UPDATE "Company" SET "cashAdvancesAllowed" = true, "cashAdvancesForPurposes" = true WHERE id IN ('c1', 'c2')`)
+        await db.query(EVERYONE_ON_CLIENTS)
         process.env.POSTGRES_PRISMA_URL = url.toString()
         Advances = (await import("@/lib/services/cash-advance.service")).CashAdvanceService
         Tasks = (await import("@/lib/services/task.service")).TaskService

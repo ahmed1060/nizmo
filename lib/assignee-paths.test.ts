@@ -72,7 +72,7 @@ describe("the resource gate narrows to the team, not just the company", () => {
         // leaders using the screen they are given, so RecordService asks
         // about the company alone.
         const records = body("lib/services/record.service.ts")
-        expect(records).toContain("can(session.user as any, permission, { companyId })")
+        expect(records).toContain("can(session.user, permission, { companyId: of.companyId })")
         expect(records).not.toContain("teamOnly(")
         expect(records).not.toContain("scopesToTeam")
         for (const kind of ["'CLIENT'", "'SECTION'", "'NOTE'"]) expect(security).not.toContain(`case ${kind}:`)

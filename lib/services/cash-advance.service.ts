@@ -17,6 +17,7 @@ import { transferPlan } from "@/lib/cash-advance-transfer"
 import { companyHasModule } from "@/lib/services/company-package"
 import { custodyFunding } from "@/lib/cash-accounts"
 import { holdersOf } from "@/lib/permissions/holders"
+import { seenClients, seesClient } from "@/lib/services/client-visibility"
 import { changesOf } from "@/lib/audit-changes"
 import { AuditLogService } from "./audit-log.service"
 import { CashAccountService, lockCashAccount, lockCashRequest, postCashMovement } from "./cash-account.service"
@@ -526,7 +527,7 @@ export class CashAdvanceService {
                     throw new Error("CASH_ADVANCE_NOT_FOUND")
                 }
                 if (kind === "GIVEN" && !(AT_WORK as readonly string[]).includes(now.status)) throw new Error("CASH_ADVANCE_NOT_AT_WORK")
-                await CashAdvanceService.assertFor(tx, kind, companyId, person.id, part)
+                await CashAdvanceService.assertFor(tx, session.user as Actor, kind, companyId, person.id, part)
                 const before = await partOf(tx, companyId, person.id, part)
                 if (kind === "SETTLED" && settlementId) {
                     const existing = await tx.cashAdvanceEntry.findUnique({
@@ -822,8 +823,8 @@ export class CashAdvanceService {
 
     /**
      * What an advance for this person can be for (§7.9): the open tasks
-     * they're on, and the company's clients not archived, by name. For
-     * whoever may give them an advance.
+     * they're on, and the company's clients not archived, by name, of those
+     * whoever gives it sees. For whoever may give them an advance.
      */
     static async purposes(user: Actor & { id: string }, userId: string) {
         const person = userId ? await prisma.user.findUnique({ where: { id: userId }, select: PERSON }) : null
@@ -840,7 +841,7 @@ export class CashAdvanceService {
                 select: { id: true, title: true },
                 orderBy: [{ deadline: "asc" }, { title: "asc" }, { id: "asc" }],
             }),
-            prisma.client.findMany({ where: { companyId, archivedAt: null }, select: { id: true, name: true, nameAr: true }, orderBy: [{ name: "asc" }, { id: "asc" }] }),
+            prisma.client.findMany({ where: { AND: [{ companyId, archivedAt: null }, seenClients(user)] }, select: { id: true, name: true, nameAr: true }, orderBy: [{ name: "asc" }, { id: "asc" }] }),
             CashAccountService.sources(user, companyId),
             canGiveOwn(prisma, user, companyId),
             canHold(prisma, person.id, companyId),
@@ -898,10 +899,11 @@ export class CashAdvanceService {
     /**
      * Whether an entry may be on this part of a person's advance (§7.9). An
      * advance for a task: one of the company's, the person on it, not yet
-     * decided. For a client: one of the company's, not archived. A return or
+     * decided. For a client: one of the company's that whoever gives it sees
+     * (client-visibility.ts), not archived. A return or
      * a correction: a part they hold money in, or have.
      */
-    static async assertFor(tx: Prisma.TransactionClient, kind: RecordedKind, companyId: string, userId: string, part: AdvanceFor) {
+    static async assertFor(tx: Prisma.TransactionClient, giver: Actor, kind: RecordedKind, companyId: string, userId: string, part: AdvanceFor) {
         if (!part.taskId && !part.clientId) return
         if (kind !== "GIVEN") {
             const has = await tx.cashAdvanceEntry.count({ where: { companyId, userId, forTaskId: part.taskId, forClientId: part.clientId } })
@@ -920,7 +922,7 @@ export class CashAdvanceService {
             if (!task.assignees.length) throw new Error("CASH_ADVANCE_NOT_ON_TASK")
         } else {
             const client = await tx.client.findFirst({ where: { id: part.clientId!, companyId }, select: { archivedAt: true } })
-            if (!client) throw new Error("CASH_ADVANCE_FOR_INVALID")
+            if (!client || !await seesClient(giver, { clientId: part.clientId!, companyId }, tx)) throw new Error("CASH_ADVANCE_FOR_INVALID")
             if (client.archivedAt) throw new Error("CASH_ADVANCE_CLIENT_ARCHIVED")
         }
     }

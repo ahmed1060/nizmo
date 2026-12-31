@@ -15,7 +15,6 @@ import { claimBadges, figuresAge, taxClaimsUrl, TAX_PAGE, type TaxClaimRow, type
 import TaxNotices from './TaxNotices'
 import TaxExportLink from './TaxExportLink'
 import TaxUpload from './TaxUpload'
-import ResponsibleAccountant from './ResponsibleAccountant'
 
 /**
  * A client's tax position, for the company's people (CLIENT_PORTAL_PLAN.md
@@ -33,20 +32,13 @@ import ResponsibleAccountant from './ResponsibleAccountant'
  * upload comes How to get the portal's file (§10, step 4c, PR 320), at the
  * end of the line that names the file.
  *
- * At its foot, before the first file too, the client's responsible
- * accountant, picked by whoever may edit clients (`picks`), with whether
- * the client's people can write to them (§7, step 9b, PR 343).
- *
  * Once there's a file, Download the statement comes before the upload, for
  * whoever sees the section, archived clients too: the client's tax position
  * statement, in a tab of its own (§8, §12 step 12b, PR 353).
  */
-export default function TaxPosition({ clientId, manages = false, picks = false, editsProfile = () => false }: {
+export default function TaxPosition({ clientId, manages = false }: {
     clientId: string
     manages?: boolean
-    picks?: boolean
-    /** Whether the viewer may edit a person's profile, where the accountant's number is changed. */
-    editsProfile?: (person: { id: string; role: string }) => boolean
 }) {
     const { t, locale } = useLanguage()
     const when = useWhen()
@@ -101,7 +93,6 @@ export default function TaxPosition({ clientId, manages = false, picks = false, 
                 <Section title={t('tax_position')} action={upload}>
                     {refused}
                     <div className="ui-panel"><EmptyState icon={ReceiptIcon} title={t('tax_position_none')} detail={<>{t(fromServer && !body.client.archived ? 'tax_position_none_server' : 'tax_position_none_detail')}{how}</>} /></div>
-                    <ResponsibleAccountant clientId={clientId} accountant={body.accountant} archived={body.client.archived} picks={picks} editsProfile={editsProfile} onSaved={() => mutate()} />
                 </Section>
                 {notices}
             </>
@@ -189,7 +180,6 @@ export default function TaxPosition({ clientId, manages = false, picks = false, 
                     footer={<Pager page={pageInRange(page, pageCount)} pageCount={pageCount} onPage={setPage} summary={countOf(t, locale, total, 'claims')} />}
                     empty={<EmptyState icon={ReceiptIcon} title={t('tax_no_open_claims')} detail={t('tax_no_open_claims_detail').replace('{date}', day(position.asOf))} />}
                 />
-                <ResponsibleAccountant clientId={clientId} accountant={body.accountant} archived={body.client.archived} picks={picks} editsProfile={editsProfile} onSaved={() => mutate()} />
             </Section>
             {notices}
         </>

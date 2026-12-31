@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-31",
+        prs: [661],
+        en: "Which clients someone sees is checked on the server wherever a client, or what's a client's, is read or changed (lib/services/client-visibility.ts): those they answer for (Client.responsibleAccountantId) or are on (ClientStaff), and every one with the new permission clients.view_all. The migration adds an empty table and gives that permission to the built-in Admin alone; other roles get it from the role editor. A client someone isn't on is answered as one that isn't there. Picking who's responsible no longer needs the client portal module.",
+        ar: "أصبح العملاء الظاهرون لكل شخص يُحددون على الخادم في كل موضع يُقرأ فيه عميل أو ما يخصه أو يُعدّل (lib/services/client-visibility.ts): من يكون محاسبهم المسؤول (Client.responsibleAccountantId) أو مضافًا إليهم (ClientStaff)، وكل العملاء مع الصلاحية الجديدة clients.view_all. ويضيف الترحيل جدولًا فارغًا، ويمنح الصلاحية لدور الأدمن الأساسي وحده، وتُمنح لبقية الأدوار من محرر الأدوار. والعميل غير المتاح للشخص يُجاب عنه كأنه غير موجود. ولم يعد اختيار المسؤولين يحتاج وحدة بوابة العملاء.",
+    },
+    {
+        on: "2026-12-31",
         prs: [657],
         en: "The offer to install (components/install/InstallOffer.tsx): on the Dashboard and the client's area's first page, for companies' people, clients and the Super Admin, with nothing to turn on. Chrome and Edge are asked through beforeinstallprompt, and an iPhone gets steps. The choice is kept in the browser, in a cookie the server sets for 400 days (nizmo-install), so there is no migration.",
         ar: "عرض تثبيت الموقع (components/install/InstallOffer.tsx): في لوحة التحكم والصفحة الأولى في بوابة العملاء، لموظفي الشركات والعملاء والسوبر أدمن، دون إعداد يُشغَّل. يُطلب من Chrome وEdge عبر beforeinstallprompt، ويظهر على iPhone بالخطوات. ويُحفظ الاختيار في المتصفح، في ملف تعريف ارتباط يضعه الخادم لمدة ٤٠٠ يوم (nizmo-install)، فلا ترحيل لقاعدة البيانات.",

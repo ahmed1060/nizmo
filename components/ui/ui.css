@@ -780,7 +780,24 @@
    (DESIGN.md §5.5; CLIENT_PORTAL_PLAN.md §7; PR 343), as the owner's mockup
    draws it: in a panel of its own, the pick, and beside it who the client's
    people write to, or why they can't write to anyone. Stacked where there's
-   no room for both, as on a phone. */
+   no room for both, as on a phone. Under them, across the panel, the others
+   who work on the client (CLIENTS_PLAN.md §9.2). */
+.ui-accountant-others {
+  flex: 1 1 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  border-block-start: 1px solid var(--rule);
+  padding-block-start: var(--space-3);
+}
+.ui-accountant-others h3,
+.ui-accountant-others > .ui-hint {
+  margin: 0;
+}
+.ui-accountant-others > .ui-rows > li > .ui-row {
+  padding: var(--space-2) 0;
+}
 .ui-accountant {
   display: flex;
   flex-wrap: wrap;

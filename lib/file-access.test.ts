@@ -32,7 +32,8 @@ vi.mock("@/lib/prisma", () => {
         },
         clientRecord: { findMany: async ({ where }: any) => {
             db.asked.push("record")
-            return db.records.filter(r => (!where.section || r.section.client.companyId === where.section.client.companyId) && (text(r.attachment).includes(where.OR[0].attachment.contains) || text(r.earlierFiles).includes(where.OR[0].attachment.contains)))
+            const asked = where.section.client
+            return db.records.filter(r => (!asked.companyId || r.section.client.companyId === asked.companyId) && (!asked.OR || r.on?.includes(asked.OR[0].responsibleAccountantId)) && (text(r.attachment).includes(where.OR[0].attachment.contains) || text(r.earlierFiles).includes(where.OR[0].attachment.contains)))
         } },
         taskCost: { findFirst: async ({ where }: any) => where.AND
             ? db.costs.find(c => c.id === where.AND[0].id && c.charged) ?? null
@@ -139,6 +140,10 @@ describe("a record's file", () => {
         db.records.push(record("c1", { attachment: JSON.stringify([{ url: url("c1/records/1.pdf"), name: "Licence.pdf", size: 5 }]), earlierFiles: JSON.stringify([{ url: url("c1/records/0.pdf"), name: "Old.pdf", size: 5, replacedAt: "2026-12-01T00:00:00Z" }]) }))
         expect(await open(ADMIN, "c1/records/1.pdf")).toEqual({ path: "c1/records/1.pdf", name: "Licence.pdf" })
         expect(await open(ADMIN, "c1/records/0.pdf")).toEqual({ path: "c1/records/0.pdf", name: "Old.pdf" })
+        // Someone who isn't on its client, until they are (CLIENTS_PLAN.md §9.2).
+        expect(await open(EHAB, "c1/records/1.pdf")).toBeNull()
+        db.records[0].on = ["e1"]
+        for (const path of ["c1/records/1.pdf", "c1/records/0.pdf"]) expect(await open(EHAB, path), path).not.toBeNull()
         // Someone whose role holds no See records.
         expect(await open({ user: { ...EHAB.user, grants: "" } }, "c1/records/1.pdf")).toBeNull()
         expect(await open(without(ADMIN), "c1/records/1.pdf")).toBeNull()

@@ -10,6 +10,7 @@ import { daysParam, documentNotices, type PortalDocumentSection } from "@/lib/po
 import { statementsEnabled } from "./client-statement.service"
 import { addPortalNotices, portalAccount, type ClientNoticeViewer } from "./client-notifications.service"
 import { isPortalPreviewScope } from "./client-portal-preview.service"
+import { seesClient } from "./client-visibility"
 import { AuditLogService } from "./audit-log.service"
 
 const fileKey = (url: string) => createHash("sha256").update(url).digest("hex")
@@ -86,6 +87,8 @@ export async function setDocumentSectionVisibility(actor: Actor & { id: string }
         const { companyId, archivedAt } = section.client
         if (!await statementsEnabled(tx, companyId)) throw new Error("RECORD_SECTION_NOT_FOUND")
         if (!can(actor, "records.share", { companyId })) throw new Error("RECORD_FORBIDDEN")
+        // One they aren't on isn't theirs to share (client-visibility.ts).
+        if (!await seesClient(actor, { clientId: section.clientId, companyId }, tx)) throw new Error("RECORD_SECTION_NOT_FOUND")
         if (shared && archivedAt) throw new Error("CLIENT_ARCHIVED")
         if (!!section.sharedWithClientAt === shared) return { shared }
         await tx.recordSection.update({

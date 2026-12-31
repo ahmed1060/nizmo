@@ -27,7 +27,7 @@ export const GET = withStandardHandler(async (req, session) => {
         return ApiResponse.success(await LocationService.forFilters(session, { companyId: searchParams.get("companyId") }))
     }
     if (searchParams.get("pick") === "1") {
-        return ApiResponse.success(await LocationService.pickable(session, { companyId: searchParams.get("companyId"), clientId: searchParams.get("clientId") }))
+        return ApiResponse.success(await LocationService.pickable(session, { companyId: searchParams.get("companyId"), clientId: searchParams.get("clientId"), requestId: searchParams.get("requestId"), under: searchParams.get("under") }))
     }
 
     const { page, limit } = parsePaging(searchParams, 20, 100)

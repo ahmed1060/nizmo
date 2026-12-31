@@ -16,6 +16,7 @@ import { checkAssignees } from "./assignee-guard"
 import { lockTaskRequest, mayMakeRequestedTask } from "./task-request.service"
 import { holdAssignees } from "./owner.service"
 import { clientFor, holdClientInUse } from "./client-in-use"
+import { seenClients, seesClient } from "./client-visibility"
 import { CreateTaskInput, UpdateTaskInput } from "../validations/task.schema"
 import { extractCoords, extractAccuracy, locationVerdict } from "@/lib/location"
 import { supabase } from "@/lib/storage"
@@ -244,7 +245,14 @@ export class TaskService {
         // The client, optional, and the location, its client's or a shared
         // one, each the task's company's.
         // An archived client takes no new work (CLIENTS_PLAN.md §4.3).
-        const resolvedClientId = clientId ? await clientFor(clientId, targetCompanyId) : null
+        // An approved request's own client, or the task's it's added under, came
+        // with the work, whether or not whoever makes this one is on it; that
+        // it's theirs to make is checked below.
+        const cameWith = clientId && targetCompanyId ? { clientId, companyId: targetCompanyId } : null
+        const given = !!cameWith && (
+            (!!sourceRequestId && !!await prisma.taskRequest.findFirst({ where: { id: sourceRequestId, ...cameWith }, select: { id: true } }))
+            || (!!nestedUnderTaskId && !!await prisma.task.findFirst({ where: { id: nestedUnderTaskId, ...cameWith }, select: { id: true } })))
+        const resolvedClientId = clientId ? await clientFor(clientId, targetCompanyId, given ? null : session.user) : null
 
         // 3. Database Transaction: for no owner, the Super Admin's too,
         // held so none is marked one meanwhile (§7.3, step 3b2, PR 428).
@@ -281,7 +289,9 @@ export class TaskService {
                 if (request.taskCreatedAt) throw new Error("TASK_REQUEST_ALREADY_CREATED")
                 if (request.status !== "APPROVED") throw new Error("TASK_REQUEST_NOT_READY")
                 if (request.closedAt) throw new Error("TASK_REQUEST_CLOSED")
-                if (resolvedClientId && resolvedClientId !== request.clientId && !can(session.user, "clients.view")) {
+                // Another in its place is one they see, as in the form's list.
+                if (resolvedClientId && resolvedClientId !== request.clientId
+                    && (!can(session.user, "clients.view") || !await seesClient(session.user, { clientId: resolvedClientId, companyId: targetCompanyId }, tx))) {
                     throw new Error("TASK_REQUEST_CLIENT")
                 }
                 const people = [...new Set(assigneeIds)]
@@ -419,6 +429,8 @@ export class TaskService {
             const client = newClientId ? await prisma.client.findUnique({ where: { id: newClientId }, select: { companyId: true, name: true, archivedAt: true } }) : null
             if (newClientId && !client) throw new Error("CLIENT_NOT_FOUND")
             if (client && client.companyId !== existingTask.companyId) throw new Error("CROSS_COMPANY_CLIENT_FORBIDDEN")
+            // Moved only to one they see; the one it has stays, whoever edits it.
+            if (newClientId && !await seesClient(session.user, { clientId: newClientId, companyId: existingTask.companyId })) throw new Error("CLIENT_NOT_FOUND")
             if (client?.archivedAt) throw new Error("CLIENT_ARCHIVED")
             changes.client = { from: existingTask.client?.name ?? null, to: client?.name ?? null }
         }
@@ -1964,6 +1976,9 @@ export class TaskService {
                     select: { id: true, companyId: true, archivedAt: true }
                 })
                 clients.forEach(v => clientMap.set(v.id, v))
+                // One they don't see isn't there, as in the review's list.
+                const seen = new Set((await tx.client.findMany({ where: { AND: [{ id: { in: clientIds } }, seenClients(session.user)] }, select: { id: true } })).map(client => client.id))
+                for (const client of clients) if (client.companyId === userCompanyId && !seen.has(client.id)) clientMap.delete(client.id)
             }
 
             // An imported title is the saved one it names, ignoring capitals,

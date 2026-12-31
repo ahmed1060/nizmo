@@ -74,6 +74,8 @@ describe("permission codes", () => {
         "tax.manage": 69,
         // Setting the office's tax server up (TAX_SERVER_PLAN.md).
         "tax.manage_server": 138,
+        // Every client, not only those someone is on (CLIENTS_PLAN.md §9.2).
+        "clients.view_all": 139,
         "client_accounts.view": 86, "client_accounts.invite": 87, "client_accounts.remove": 88,
         "salary_adjustments.add": 89, "salary_adjustments.reverse": 90,
         "settlements.view": 91, "settlements.resend": 92,

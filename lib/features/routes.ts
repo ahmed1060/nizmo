@@ -57,10 +57,6 @@ const API_MODULE_ROUTES: ReadonlyArray<readonly [string, Module]> = [
     ['/api/tax-notices', 'TAX_POSITION'],
     // A client's people who sign in to the client portal (§5.2).
     ['/api/client-accounts', 'TAX_POSITION'],
-    // A client's responsible accountant, whom its people write to (§7, PR
-    // 343): longer than /api/clients, so it's this module's, not the
-    // client's own.
-    ['/api/clients/accountant', 'TAX_POSITION'],
     // The company's own copy of the client messages on WhatsApp (§7.1, PR
     // 348). Nizmo's own, under /api/client-messages, stay the Super Admin's
     // whatever a package has.

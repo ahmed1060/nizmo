@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-31",
+        en: "You now see the clients you're responsible for or were added to, and their records, unless your role has See all clients. A task for another client still shows its name. A client's page says who's responsible for it: the accountant, and any other employees, who can be added and removed there. The Clients page names them in a column, and whoever sees every client can list the ones with no responsible accountant.",
+        ar: "أصبح يظهر لك العملاء المسؤول عنهم أو المضاف إليهم فقط، وسجلاتهم، ما لم يكن في دورك «عرض جميع العملاء». والمهمة الخاصة بعميل آخر يبقى اسمه ظاهرًا عليها. وتوضح صفحة العميل المسؤولين عنه: المحاسب، وأي موظفين آخرين، وتمكن إضافتهم وإزالتهم منها. وتعرض صفحة العملاء أسماءهم في عمود، ولمن يظهر له كل العملاء تصفية لمن ليس لهم محاسب مسؤول.",
+    },
+    {
+        on: "2026-12-31",
         en: "The Dashboard, and the first page of the client's area, now offer to install the site on your device: with a button on Android and computers, and with the steps on an iPhone. Not now moves the offer to the bell, and Installed ends it on that browser.",
         ar: "أصبحت لوحة التحكم، والصفحة الأولى في بوابة العملاء، تعرضان تثبيت الموقع على جهازك: بزر على Android والكمبيوتر، وبالخطوات على iPhone. وينقل «ليس الآن» العرض إلى الجرس، وينهيه «تم التثبيت» في ذلك المتصفح.",
     },

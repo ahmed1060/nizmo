@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterAll, vi } from "vitest"
 import { readFileSync, readdirSync } from "node:fs"
 import { Client } from "pg"
 import { withGrants } from "@/lib/permissions/test-actors"
+import { EVERYONE_ON_CLIENTS } from "@/lib/permissions/on-clients.harness"
 
 /**
  * A client's records against a real Postgres (CLIENTS_PLAN.md §0.2): the
@@ -127,6 +128,7 @@ describe.skipIf(!ADMIN_URL)("records on clients, in Postgres", () => {
             ('v1', 'c1', 'Acme', 'Mona', '0100', 'Cairo', now()),
             ('v2', 'c1', 'Beta', 'Omar', '0101', 'Giza', now()),
             ('v3', 'c2', 'Gamma', 'Sara', '0102', 'Alex', now())`)
+        await db.query(EVERYONE_ON_CLIENTS)
         process.env.POSTGRES_PRISMA_URL = url.toString()
         process.env.NEXT_PUBLIC_SUPABASE_URL = "https://abc.supabase.co"
         // Today is 16 October 2026 where the company is; only the clock is faked.

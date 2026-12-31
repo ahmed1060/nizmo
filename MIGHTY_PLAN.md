@@ -5,8 +5,8 @@ word, with a status for each point. New plans go in it too. It was put together
 on 31 December 2026, from `main` at `4b57c297`, and the 14 files it came from
 were then deleted.
 
-It holds 1791 points: 1372 done, and 163 pieces of work still open (§2).
-Of the ones done, 70 are verified and 1302 aren't yet.
+It holds 1791 points: 1373 done, and 162 pieces of work still open (§2).
+Of the ones done, 70 are verified and 1303 aren't yet.
 
 ## 1. How to read it
 
@@ -68,7 +68,7 @@ View raw, or in an editor.
 | `TAX_SERVER_BUILD_PLAN.md` | 31 | 20 | 2 | 8 | 0 | 1 | 0 |
 | `FIRST_CHANGES_PLAN.md` | 12 | 10 | 0 | 0 | 1 | 1 | 0 |
 | `ATTENDANCE_PLAN.md` | 247 | 159 | 11 | 47 | 14 | 16 | 14 |
-| `CLIENTS_PLAN.md` | 159 | 131 | 0 | 3 | 19 | 6 | 8 |
+| `CLIENTS_PLAN.md` | 159 | 132 | 0 | 2 | 19 | 6 | 8 |
 | `CLIENT_PORTAL_PLAN.md` | 112 | 83 | 2 | 10 | 13 | 4 | 0 |
 | `CLIENT_PORTAL_ROUND_2_PLAN.md` | 70 | 60 | 3 | 3 | 1 | 3 | 0 |
 | `CLIENT_PORTAL_ROUND_2_HANDOFF.md` | 8 | 2 | 0 | 1 | 0 | 5 | 0 |
@@ -77,7 +77,7 @@ View raw, or in an editor.
 | `UI_PLAN.md` | 420 | 386 | 1 | 3 | 10 | 20 | 7 |
 | `mobile/RELEASE_PLAN.md` | 52 | 4 | 5 | 41 | 0 | 2 | 0 |
 | Everything else (§5.15) | 33 | 22 | 3 | 4 | 2 | 2 | 1 |
-| **All** | 1791 | 1372 | 36 | 179 | 120 | 84 | 70 |
+| **All** | 1791 | 1373 | 36 | 178 | 120 | 84 | 70 |
 
 ## 2. What's open now
 
@@ -117,13 +117,12 @@ is listed once. The first groups are in the owner's order.
 - **Not started** · THIRD_CHANGES_PLAN.md §1.6 · try-other-sign-in: Try on a preview: another sign-in, or signing out, leaves an installed copy working
 - **Not started** · THIRD_CHANGES_PLAN.md §1.6 · notification-icon: A notification's own icon on Android and computers becomes the company's. "Found, not in this work"; nobody asked for it yet
 
-### Planned on 31 December 2026, not started (5)
+### Planned on 31 December 2026, not started (4)
 
 - **Not started** · UI_PLAN.md §4.7: Full-height mobile layout: the background reaches both edges, the toolbar clear of the notch. Mockup approved. #652 already keeps the iPhone app's header clear of the status bar
 - **Not started** · UI_PLAN.md §4.8: Rounded floating side bar on computers; a rounded drawer with a reliable swipe on phones. Mockup waits for review. Decided 31 December: the swipe starts from a wider edge and the drawer follows the finger. #652 already opens the side bar with a swipe; this is to find why it sometimes fails
 - **Not started** · UI_PLAN.md §4.9: Archive on Obligations and Tasks: completed and rejected work out of the way. Mockup approved. Decided 31 December: work goes to the archive once everything is over, rating included, so what waits for a rating stays in the list
 - **Not started** · CLIENTS_PLAN.md §9.1: Client records: the last five on a client's page, sections with a type and a page of their own. Needs a database change and a check for old records with no file
-- **Not started** · CLIENTS_PLAN.md §9.2: Which clients someone sees: those assigned to them, unless their role has View all clients. More than one employee can be assigned to a client. Decided 31 December: at first only the Admin role sees all, and the owner hands out the permission
 
 ### Fake locations (last in the owner's order, to review together before any code) (12)
 
@@ -297,6 +296,10 @@ their own tries until they ask for this list, then to go through it one by one.
 - Deleting an entry before approval, and rolling back anything but a day off
   (§7.66, #588, #597 to #600). The owner put this off, with no rush. A day off
   was rolled back for real in the last days of December, and it worked.
+- Who sees which clients (CLIENTS_PLAN.md §9.2, #661): an employee's Clients
+  page with only theirs, a link to a client that isn't, a task for one with its
+  name alone, adding someone to a client and taking them off, the Responsible
+  column and its filter as an Admin, and giving a role See all clients.
 - A client's page with its lists 5 to a page (§7.66, #587).
 - Lists that come back as they were left (§7.67, #589).
 - Suspended days: the question as a suspension is lifted, and the Payroll page's
@@ -1539,7 +1542,7 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | log 2026-11-07 #215 | Done | No | A place picked from the search names the location and always drops the pin | #215; lib/place-search.ts |
 | log 2026-11-11 #254 | Done | No | The cash advance screens' Arabic is neutral as to who reads it | #254; lib/cash-advances-arabic.test.ts |
 | §9.1 | Not started | No | Client records: the last five on a client's page, sections with a type and a page of their own | written by the owner with Codex on 31 December 2026 (branch codex/nizmo-ui-client-plan); no code. needs a database change and a check for old records with no file |
-| §9.2 | Not started | No | Which clients someone sees: those assigned to them, unless their role has View all clients | written by the owner with Codex on 31 December 2026 (branch codex/nizmo-ui-client-plan); no code. more than one employee can be assigned to a client. Decided 31 December: at first only the Admin role sees all, and the owner hands out the permission |
+| §9.2 | Done | No | Which clients someone sees: those they're on, unless their role has See all clients | #661; lib/services/client-visibility.ts, components/clients/ClientTeam.tsx, model ClientStaff, clients.view_all, migration 20270421000000. its database change goes in with it. The built-in Admin alone sees all until the owner gives the permission to others |
 
 ### 5.8 Client portal, from `CLIENT_PORTAL_PLAN.md`
 
@@ -17796,14 +17799,31 @@ An advance for a particular task or client was here, and moved to §7.9 on
 - Keep linked renewal task requests and **View request**. Show expiry alongside renewal progress. Renewing a Document requires a new expiry date and a replacement file. Keep the previous file in history. Renewing a Text record requires a new expiry date and allows editing the text without a file.
 - Classify existing records and sections as Documents while preserving attachments and renewal history. Check for legacy entries without files before migration. Keep any such entries in their current sections and require a replacement file at renewal.
 
-### CLIENTS_PLAN.md §9.2 Client visibility by assignment (Not started)
+### CLIENTS_PLAN.md §9.2 Client visibility by assignment (Done, #661)
 
-> **Status: Not started** · **Verified: No**
+> **Status: Done** · **Verified: No**
 
 - Default client visibility is limited to clients assigned to the signed-in user. An unassigned client is outside that user's default view.
 - Add a role permission labeled **View all clients**. It expands client visibility to all clients in the user's authorized company, including unassigned clients. It grants no other actions.
 - Enforce the visibility rule on the client list and direct client links at the server. Verify that Records links and client selectors cannot expose clients outside the same scope.
 - Keep one **Responsible accountant** per client and allow additional employees from the same company to be assigned to that client. The responsible accountant and all additional assignees can see that client under the default visibility rule. Assigning an additional employee leaves the responsible accountant in place and gives that employee visibility for that client only. Existing action permissions still apply.
+
+**Decided by the owner on 31 December 2026:**
+
+- The mockup is approved. One responsible accountant for each client, whose name and number the client's people see, and any number of other employees who see the client and work on it.
+- See all clients is the built-in Admin role's alone at first. The owner gives it to others once the feature is out.
+- Someone given a task for a client they aren't on sees the client's name on the task and nothing else: the client's page and records don't open. If they need them, they're added to the client.
+
+**As built (#661):**
+
+- `lib/services/client-visibility.ts` is the one rule. Every way in to a client, or to what's a client's, asks it on the server after its own permission: the Clients page, a client's page, records and their files, locations, client expenses and fees, charges, statements, the tax position and notices, the client's people, the pickers and the Excel templates. `lib/client-visibility.test.ts` fails when something reads a client without it.
+- A client someone isn't on is answered as one that isn't there. A tax number it has already is refused without its name.
+- Its migration, `20270421000000_client_staff`, only adds: the `ClientStaff` table, empty, and `clients.view_all` for the built-in Admin. It goes in as the pull request is merged, on the owner's word for both.
+- Whoever adds a client and doesn't see them all is on it from the start.
+- The accountant is picked, and the others added and removed, in Who's responsible for this client on its page, by whoever holds `clients.pick_accountant`, now "Pick who's responsible for a client". It no longer needs the client portal, and the picker is gone from the tax position's foot.
+- The Clients page has a Responsible column in place of who added the client.
+- A record's expiry reminder goes to whoever added the record while they see the client, or else to its responsible accountant, or to whoever sees every client where it has none.
+- A task made from an approved request, or added under another task, keeps that one's client whoever makes it.
 
 ---
 
@@ -22705,7 +22725,8 @@ them, as today.
 | **Clients** | `clients.view` | See clients (named `vendors.*` until 0b, and in the database until 0c, `CLIENTS_PLAN.md` §0.3) | `GET /clients` |
 | | `clients.create` | Add a client (#365, split from `clients.manage`, `LATER_CHANGES_PLAN.md` §2), and a name's suggestion learning from clients' names and their owners' (#401, `LATER_CHANGES_PLAN.md` §3.1, step 3b) | `POST /clients`, `GET /names/suggest` |
 | | `clients.edit` | Change a client's details (#365), and a name's suggestion learning from clients' names and their owners' (#401) | `PUT /clients`, `GET /names/suggest` |
-| | `clients.pick_accountant` | Pick a client's responsible accountant, apart from editing it (LATER_CHANGES_PLAN.md §7.43) | `/clients/accountant` |
+| | `clients.view_all` | See every client of the company, and not only the ones they're on; includes `clients.view` (`CLIENTS_PLAN.md` §9.2) | — |
+| | `clients.pick_accountant` | Pick who's responsible for a client, its accountant and the others who work on it, apart from editing it (LATER_CHANGES_PLAN.md §7.43, `CLIENTS_PLAN.md` §9.2) | `/clients/accountant`, `/clients/staff` |
 | | `clients.delete` | Delete or archive a client, delete an archived one for good, and restore one from the archive, which undoes archiving (#365) | `DELETE /clients`, `PUT /clients` with `restore` |
 | | `clients.manage` | Retired (#386): split into the three above (#365), and the grant for companies already there (#385) wrote it as them in every role and template | — |
 | | `locations.view` | See the places tasks happen at: the Locations page, a client's locations, and the task form's pickers (`CLIENTS_PLAN.md` §2.9) | `GET /locations` |

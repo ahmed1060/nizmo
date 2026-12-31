@@ -14,6 +14,7 @@ import { calendarDateStr } from "@/lib/time"
 import { daysAgoOn, topOver } from "./company-report-week.service"
 import { waitingInDetail } from "./decisions.service"
 import { ExpenseService } from "./expense.service"
+import { ofSeenClients } from "./client-visibility"
 import { filterTimeZone } from "./filter-zone"
 import { workSeen } from "./overdue.service"
 
@@ -108,7 +109,7 @@ async function expensesOf(reader: Reader, month: Range, before: Range, asked: st
         can(reader, "expenses.approve") || can(reader, "expenses.pay")
             ? approved("expenses", period => ExpenseService.approvedTotal({ user: reader as never }, companyId, period)) : null,
         mayApproveClientExpenses(reader) || canCompanyWide(reader, "charges.view") ? approved("client-expenses", async period => {
-            const { _count, _sum } = await prisma.clientExpense.aggregate({ where: { companyId, approvedAt: period }, _count: { _all: true }, _sum: { amount: true } })
+            const { _count, _sum } = await prisma.clientExpense.aggregate({ where: { companyId, approvedAt: period, ...ofSeenClients(reader) }, _count: { _all: true }, _sum: { amount: true } })
             return { count: _count._all, total: Number(_sum.amount ?? 0) }
         }) : null,
     ])
@@ -119,7 +120,7 @@ async function expensesOf(reader: Reader, month: Range, before: Range, asked: st
 async function recordsOf(reader: Reader, { from, to }: ReportPeriod, daysAgo: DaysAgo): Promise<OverdueLine | null> {
     if (!sessionHasModule({ user: reader }, "RECORDS") || !can(reader, "records.view", { companyId: reader.companyId })) return null
     const { _count, _min } = await prisma.clientRecord.aggregate({
-        where: { section: { client: { companyId: reader.companyId, archivedAt: null } }, expiryDate: { gte: parseExpiryDay(from)!, lte: parseExpiryDay(to)! } },
+        where: { section: { client: { companyId: reader.companyId, archivedAt: null, ...ofSeenClients(reader).client } }, expiryDate: { gte: parseExpiryDay(from)!, lte: parseExpiryDay(to)! } },
         _count: { _all: true }, _min: { expiryDate: true },
     })
     if (!_count._all) return null
