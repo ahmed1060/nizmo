@@ -21,11 +21,15 @@ vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }))
 vi.mock("@/lib/services/audit-log.service", () => ({ AuditLogService: { log: async () => {}, logSystemError: async () => "ref", friendlyErrorMessage: () => "error" } }))
 
 const reached: string[] = []
+/** Whom the viewer may turn an absent day into leave for, as the list is asked. */
+const mayLeave: string[] = []
 const record = (id: string, userId: string, companyId = "c1", teamLeaderId: string | null = null) => ({ id, companyId, userId, user: { teamLeaderId } })
 const REQUESTS: Record<string, any> = {
     r1: record("r1", "emp", "c1", "tl"),
     rOwn: record("rOwn", "admin"),
     rOther: record("rOther", "other", "c2"),
+    // A decision that turned the day into leave.
+    rLeave: { ...record("rLeave", "emp", "c1", "tl"), leave: true },
 }
 vi.mock("@/lib/services/attendance-request.service", () => ({
     PermissionOutOfRange: class extends Error {},
@@ -58,12 +62,17 @@ vi.mock("@/lib/services/attendance-exception.service", () => ({
         list: async (companyId: string, q: any, visible: any, waiting: any) => {
             reached.push(`exceptions:${companyId}:${visible.kind}:${waiting.permissions?.kind ?? "-"}:${waiting.missing?.kind ?? "-"}:${waiting.unmatched}${q.userId ? `:${q.userId}` : ""}`)
             const day = (userId: string) => ({ userId, teamLeaderId: null, deductionMinor: 15000, overtimeMinor: 2000 })
-            return { late: [day("emp"), day("hr")], early: [], absent: [day("emp")], incomplete: [], overtime: [day("emp")], decided: [], counts: {} }
+            if (waiting.leave) for (const p of [{ userId: "emp", teamLeaderId: "tl" }, { userId: "loner", teamLeaderId: null }]) if (waiting.leave(p)) mayLeave.push(p.userId)
+            return { late: [day("emp"), day("hr")], early: [], absent: [day("emp")], incomplete: [], overtime: [day("emp")], decided: [{ ...day("emp"), leave: { type: "SICK", days: 1, from: "SALARY" } }], counts: {} }
         },
         decide: async (companyId: string, input: any) => { reached.push(`dayDecision:${companyId}:${input.userId}:${input.subject}:${input.outcome}`); return {} },
         decisionOf: async (id: string) => REQUESTS[id] ?? null,
         withdraw: async (id: string) => { reached.push(`withdrawDay:${id}`) },
     },
+}))
+
+vi.mock("@/lib/services/attendance-absence-leave.service", () => ({
+    AttendanceAbsenceLeaveService: { mark: async (companyId: string, input: any) => { reached.push(`leave:${companyId}:${input.userId}:${input.type}:${input.days}:${input.from}`); return {} } },
 }))
 
 vi.mock("@/lib/services/attendance-discrepancy.service", () => ({
@@ -87,6 +96,7 @@ const people: Record<string, { id: string; companyId: string; teamLeaderId: stri
 
 beforeEach(() => {
     reached.length = 0
+    mayLeave.length = 0
     packages.c1 = ATTENDANCE
     packages.c2 = ATTENDANCE
     packages.c3 = HR_ONLY
@@ -287,6 +297,87 @@ describe("daily exceptions (§13.1)", () => {
         employee()
         expect((await decideDay("loner")).status).toBe(403)
         expect(reached).toEqual(["dayDecision:c1:emp:LATENESS:EXCUSED", "dayDecision:c1:emp:ABSENCE:ACCEPTED", "withdrawDay:r1", "dayDecision:c1:emp:LATENESS:EXCUSED"])
+    })
+})
+
+describe("an absent day turned into leave (§13.1, mark-leave)", () => {
+    const LEAVE = { userId: "emp", date: "2026-10-07", type: "SICK", days: 1, from: "CREDIT", reason: "Sent a doctor's note" }
+    const mark = async (extra: Record<string, unknown> = {}) => (await import("@/app/api/attendance/absence-leave/route")).POST(withBody("POST", "/api/attendance/absence-leave", { ...LEAVE, ...extra }))
+    const exceptions = async () => (await import("@/app/api/attendance/exceptions/route")).GET(new Request(url("/api/attendance/exceptions?from=2026-10-01&to=2026-10-19")))
+    const withdrawDay = async (id: string) => (await import("@/app/api/attendance/decisions/[id]/route")).DELETE(withBody("DELETE", `/api/attendance/decisions/${id}`, {}), params(id))
+    const TEAM = { "attendance.view_team": "TEAM", "attendance.correct": "TEAM" }
+    const lead = (grants: Record<string, string>) => signIn({ id: "tl", role: "EMPLOYEE", companyId: "c1", grants })
+
+    it("takes both correcting their attendance and approving their leave, each at its scope", async () => {
+        admin()
+        expect((await mark()).status).toBe(201)
+        lead({ ...TEAM, "dayoff.approve": "TEAM" })
+        expect((await mark({ days: 0.5, from: "SALARY" })).status).toBe(201)
+        expect((await mark({ userId: "loner" })).status).toBe(403)
+        lead(TEAM)
+        expect((await mark()).status).toBe(403)
+        lead({ "attendance.view_team": "TEAM", "dayoff.approve": "TEAM" })
+        expect((await mark()).status).toBe(403)
+        employee()
+        expect((await mark({ userId: "loner" })).status).toBe(403)
+        expect(reached).toEqual(["leave:c1:emp:SICK:1:CREDIT", "leave:c1:emp:SICK:0.5:SALARY"])
+    })
+
+    it("is never one's own, another company's, or in a company with no leave", async () => {
+        admin()
+        expect((await mark({ userId: "admin" })).status).toBe(403)
+        expect((await mark({ userId: "other" })).status).toBe(404)
+        packages.c1 = { hasCompanyManagement: true, hasHR: false, hasAttendanceTerminals: true }
+        expect((await mark()).status).toBe(403)
+        expect(reached).toEqual([])
+    })
+
+    it("takes a type that can be asked for, days from 0 up, and a reason", async () => {
+        admin()
+        for (const wrong of [{ type: "UNPAID" }, { days: -1 }, { days: "1" }, { from: "BONUS" }, { reason: undefined }]) expect((await mark(wrong)).status, JSON.stringify(wrong)).toBe(400)
+        expect(reached).toEqual([])
+    })
+
+    it("is offered on the list for the people both reach", async () => {
+        admin()
+        await exceptions()
+        expect(mayLeave).toEqual(["emp", "loner"])
+        mayLeave.length = 0
+        lead({ ...TEAM, "dayoff.approve": "TEAM" })
+        await exceptions()
+        expect(mayLeave).toEqual(["emp"])
+        mayLeave.length = 0
+        lead(TEAM)
+        await exceptions()
+        expect(mayLeave).toEqual([])
+    })
+
+    it("is offered on one person's list as on everyone's", async () => {
+        const GET = async () => (await import("@/app/api/attendance/exceptions/route")).GET(new Request(url("/api/attendance/exceptions?from=2026-10-01&to=2026-10-19&userId=emp")))
+        lead({ ...TEAM, "dayoff.approve": "TEAM" })
+        await GET()
+        expect(mayLeave).toEqual(["emp"])
+        mayLeave.length = 0
+        lead(TEAM)
+        await GET()
+        expect(mayLeave).toEqual([])
+    })
+
+    it("says which leave it became only to whoever sees their leave, and that it's leave to the rest", async () => {
+        const became = async () => (await (await exceptions()).json()).data.decided[0].leave
+        admin()
+        expect(await became()).toEqual({ type: "SICK", days: 1, from: "SALARY" })
+        signIn({ id: "hr", role: "EMPLOYEE", companyId: "c1", grants: { "attendance.view_team": "COMPANY", "attendance.correct": "COMPANY" } })
+        expect(await became()).toEqual({})
+    })
+
+    it("is undone by whoever holds both", async () => {
+        admin()
+        expect((await withdrawDay("rLeave")).status).toBe(200)
+        lead(TEAM)
+        expect((await withdrawDay("rLeave")).status).toBe(403)
+        expect((await withdrawDay("r1")).status).toBe(200)
+        expect(reached).toEqual(["withdrawDay:rLeave", "withdrawDay:r1"])
     })
 })
 

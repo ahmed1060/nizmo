@@ -24,7 +24,7 @@ vi.mock("@/context/LanguageContext", () => ({
     useLanguage: () => ({ locale: state.locale, t: (key: string) => (state.locale === "ar" ? ar : en)[key as keyof typeof en] ?? key }),
 }))
 vi.mock("@/context/ToastContext", () => ({ useToast: () => ({ showToast: () => {} }) }))
-const TEAM = new Set(["attendance.view_team", "attendance.correct", "attendance.approve_overtime"])
+const TEAM = new Set(["attendance.view_team", "attendance.correct", "attendance.approve_overtime", "dayoff.approve"])
 vi.mock("@/lib/useCan", () => ({ useCan: () => ({ can: (p: string) => TEAM.has(p), companyWide: (p: string) => TEAM.has(p), canFor: (p: string) => TEAM.has(p) }) }))
 vi.mock("@/context/CompanyContext", () => ({ useCompany: () => ({ selectedCompanyId: null, setSelectedCompanyId: () => {} }) }))
 vi.mock("swr", () => ({
@@ -241,6 +241,72 @@ describe("each kind's list", () => {
         expect(one).toContain('<span class="ui-badge ui-badge-good">Not deducted</span>')
         expect(one).toContain("Bus strike")
         expect(one).toContain(">Undo</button>")
+    })
+
+    describe("an absence turned into leave (§13.1, mark-leave)", () => {
+        const absent = (leave: unknown) => ({ ...DATA, absent: [{ ...DATA.absent[0], leave }] })
+        const one = async (leave: unknown, locale: "en" | "ar" = "en") => row_(panel(await page({ shows: absent(leave), locale, search: "tab=exceptions&kind=absent" })), "d2")
+        const asked = { id: "r1", type: "SICK", from: "2026-10-16", to: "2026-10-16", reason: null }
+
+        it("is a third choice beside the two, only where the server offers it", async () => {
+            expect(await one({ credit: 4, asked: null })).toMatch(/>Deduct per policy<\/button><button type="button" class="ui-btn ui-btn-secondary ui-btn-sm">Turn into leave<\/button>/)
+            expect(await one({ credit: 4, asked: null }, "ar")).toContain(">تحويل إلى إجازة</button>")
+            expect(await one(null)).not.toContain("Turn into leave")
+            expect(panel(await page())).not.toContain("Turn into leave")
+        })
+
+        it("is a review of their own request where one waits, said under the name", async () => {
+            const html = await one({ credit: 4, asked })
+            expect(html).toContain(">Review the leave request</button>")
+            expect(html).toContain("Sick day off request, waiting for a decision")
+            expect(html).not.toContain("Turn into leave")
+        })
+
+        it("is under Decided as leave, with its type and what its days came out of", async () => {
+            const decided = (leave: unknown) => ({ ...DATA, decided: [{ ...DATA.decided[0], subject: "ABSENCE", reason: "Sent a note", leave }] })
+            const row = async (leave: unknown) => row_(panel(await page({ shows: decided(leave), search: "tab=exceptions&kind=decided" })), "x1")
+            const html = await row({ type: "SICK", days: 1, from: "CREDIT" })
+            expect(html).toContain('<span class="ui-badge ui-badge-good">Turned into leave</span>')
+            expect(html).toContain("Sick day off, 1 day from the day off credit")
+            expect(html).toContain(">Undo</button>")
+            expect(await row({ type: "SICK", days: 0, from: "CREDIT" })).toContain("Sick day off, no days deducted")
+            // For whoever doesn't see their leave: that it's leave, and no more.
+            const hidden = await row({})
+            expect(hidden).toContain("Turned into leave")
+            expect(hidden).not.toContain("Sick")
+        })
+    })
+
+    describe("its window", () => {
+        const dialog = async (offer: unknown, locale: "en" | "ar" = "en") => {
+            state.locale = locale
+            const { AbsenceLeaveForm } = await import("@/app/(dashboard)/dashboard/attendance/AbsenceLeaveDialog")
+            return renderToStaticMarkup(h(AbsenceLeaveForm, { name: "Sami Nabil", day: "2026-10-16", offer, busy: false, onClose: () => {}, onSave: () => {} } as never))
+        }
+
+        it("asks for the type, the days, where they come from and why", async () => {
+            const html = await dialog({ credit: 4, asked: null })
+            for (const words of [en.exc_leave_hint.split(";")[0].slice(0, 40), en.exc_leave_type, "Regular day off", "Casual day off", "Sick day off", en.days_to_deduct_label, en.deduct_from_label, en.punch_reason]) expect(html).toContain(words)
+            expect(html).toContain("Sami Nabil has 4 days of day off credit.")
+            expect(html).toMatch(/<input[^>]*value="CREDIT"[^>]*checked=""|<input[^>]*checked=""[^>]*value="CREDIT"/)
+        })
+
+        it("takes the days out of the salary where the balance doesn't cover them", async () => {
+            const html = await dialog({ credit: 0, asked: null })
+            expect(html).toContain(en.insufficient_credit)
+            expect(html).toMatch(/<input[^>]*value="SALARY"[^>]*checked=""|<input[^>]*checked=""[^>]*value="SALARY"/)
+        })
+
+        it("shows what they asked for, all its days, and asks for no type or reason", async () => {
+            const html = await dialog({ credit: 9, asked: { id: "r1", type: "REGULAR", from: "2026-10-15", to: "2026-10-18", reason: "Wedding" } })
+            expect(html).toContain("Wedding")
+            expect(html).toContain("15 Oct")
+            expect(html).toContain("18 Oct")
+            // 15 to 18 October but for the Friday, as approving on Requests counts them.
+            expect(html).toMatch(/<input[^>]*type="number"[^>]*value="3"/)
+            expect(html).not.toContain("<select")
+            expect(html).not.toContain("<textarea")
+        })
     })
 
     it("says there's nothing to decide, while it loads, and when it didn't, with the server's word and Try again", async () => {

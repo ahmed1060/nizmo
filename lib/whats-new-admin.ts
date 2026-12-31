@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-31",
+        prs: [670],
+        en: "An absence turned into leave (POST /api/attendance/absence-leave) writes the decision on the day and an approved DayOffRequest with the same id in one transaction, and undoing the decision deletes both and puts back the balance or the salary deduction. The balance is that of the year the day is in (moveCredit). It takes attendance.correct and dayoff.approve over that person, and a package with leave. The audit log has it under the decision on the day. No migration, no new permission.",
+        ar: "يكتب تحويل الغياب إلى إجازة (POST /api/attendance/absence-leave) قرار اليوم وطلب إجازة معتمدًا DayOffRequest بالمعرّف نفسه في معاملة واحدة، ويحذفهما التراجع عن القرار ويعيد الرصيد أو خصم الراتب. والرصيد هو رصيد السنة التي يقع فيها اليوم (moveCredit). ويتطلب attendance.correct وdayoff.approve على ذلك الموظف، وباقة فيها الإجازات. ويظهر في سجل المراجعة ضمن القرار على اليوم. بلا ترحيل ولا صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-31",
         prs: [665],
         en: "The Payroll page's warning of debts over the limit (lib/debts-limit.ts) reads each company's debtsLimitPercent, 25 unless changed, against the same net pay as asking for a salary advance. It counts the SALARY_ADVANCE and DEBT_RECOVERY lines, on a draft only, and never stops an approval. Moving an installment from it needs Manage salary advances, so the Super Admin sees the warning without the button. No migration, no new permission.",
         ar: "يقرأ تنبيه الديون المتجاوزة للحد في صفحة كشف الرواتب (lib/debts-limit.ts) قيمة debtsLimitPercent لكل شركة، وهي ٢٥ ما لم تُغيَّر، من صافي الراتب نفسه الذي يُحسب عند طلب سلفة. ويحتسب سطور SALARY_ADVANCE وDEBT_RECOVERY في المسودة فقط، ولا يوقف الاعتماد. ونقل القسط منه يتطلب صلاحية إدارة سلف الراتب، فيظهر التنبيه للسوبر أدمن دون الزر. بلا ترحيل ولا صلاحية جديدة.",

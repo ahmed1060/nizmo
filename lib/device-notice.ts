@@ -107,6 +107,8 @@ export const DEVICE_RULES: Record<NoticeKey, DeviceRule | typeof BELL | typeof P
     notice_dayoff_reevaluated: result("push_dayoff_changed"),
     notice_dayoff_change_rolled_back: result("push_dayoff_changed"),
     notice_dayoff_rolled_back: result("push_dayoff_waiting_again"),
+    notice_dayoff_marked: result("push_dayoff_marked"),
+    notice_dayoff_mark_undone: attendance("push_attendance_updated"),
     notice_att_permission_approved: result("push_attendance_request_answered"),
     notice_att_permission_rejected: result("push_attendance_request_answered"),
     notice_att_missing_approved: result("push_attendance_request_answered"),

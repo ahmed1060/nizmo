@@ -174,8 +174,79 @@ describe.skipIf(!ADMIN_URL)("daily exceptions, in Postgres", () => {
         expect((await told()).map(x => x.messageKey)).toEqual(["notice_att_day_absent", "notice_att_day_absent", "notice_att_day_incomplete"])
     })
 
+    describe("an absence turned into leave (§13.1, mark-leave)", () => {
+        const LEAVE = { userId: "e1", date: "2026-10-15", type: "SICK", days: 1, from: "CREDIT", reason: "Sent a doctor's note" } as const
+        const mark = async (more: Record<string, unknown> = {}) => (await import("@/lib/services/attendance-absence-leave.service")).AttendanceAbsenceLeaveService.mark("c1", { ...LEAVE, ...more } as any, "a1")
+        const credit = async () => (await db.query(`SELECT "dayOffCredit" AS n FROM "User" WHERE id = 'e1'`)).rows[0].n
+        const leave = async () => (await db.query(`SELECT id, type, status, "daysDeducted", "deductionType" FROM "DayOffRequest" WHERE "userId" = 'e1' AND status = 'APPROVED'`)).rows
+        const taken = async () => (await db.query(`SELECT COALESCE(SUM(amount), 0)::float AS n FROM "SalaryAdjustment" WHERE "userId" = 'e1' AND source = 'DAY_OFF' AND status = 'ACTIVE'`)).rows[0].n
+        const all = () => Exceptions.list("c1", { from: "2026-10-01", to: "2026-10-19" }, ALL, { ...NONE, leave: () => true })
+
+        it("is leave, charged nothing, off the list and under Decided, with the day off the balance", async () => {
+            await db.query(`UPDATE "User" SET "dayOffCredit" = 2 WHERE id = 'e1'`)
+            expect((await all()).absent.find(d => d.date === "2026-10-15" && d.userId === "e1")?.leave).toEqual({ credit: 2, asked: null })
+            const { id } = await mark()
+            expect(await day("2026-10-15")).toMatchObject({ status: "LEAVE", deductionMinor: 0 })
+            expect(await credit()).toBe(1)
+            expect(await leave()).toEqual([{ id, type: "SICK", status: "APPROVED", daysDeducted: 1, deductionType: "CREDIT" }])
+            const out = await all()
+            expect(dates(out.absent)).not.toContain("2026-10-15")
+            expect(out.decided.find(d => d.id === id)?.leave).toEqual({ type: "SICK", days: 1, from: "CREDIT" })
+            // Decided once, and not another way while it's leave.
+            await expect(mark()).rejects.toEqual(refusal("NOTHING_TO_DECIDE"))
+            await expect(Exceptions.decide("c1", { userId: "e1", date: "2026-10-15", subject: "ABSENCE", outcome: "ACCEPTED" }, "a1")).rejects.toEqual(refusal("NOTHING_TO_DECIDE"))
+        })
+
+        it("is an absence again once undone, with the day back on the balance", async () => {
+            const [{ id }] = await leave()
+            await Exceptions.withdraw(id, "a1")
+            expect(await day("2026-10-15")).toMatchObject({ status: "ABSENT", deductionMinor: 30000 })
+            expect([await credit(), await leave()]).toEqual([2, []])
+            expect(dates((await all()).absent)).toContain("2026-10-15")
+        })
+
+        it("comes out of the salary instead, and goes back", async () => {
+            const { id } = await mark({ from: "SALARY", days: 0.5 })
+            expect([await taken(), await credit()]).toEqual([0.5, 2])
+            await Exceptions.withdraw(id, "a1")
+            expect([await taken(), await leave()]).toEqual([0, []])
+        })
+
+        it("comes out of the year the day is in, once that year is closed, and goes back to it (LATER_CHANGES_PLAN.md §7.81)", async () => {
+            const last = async () => (await db.query(`SELECT "remainingCredit" AS n FROM "DayOffCreditSnapshot" WHERE "userId" = 'e1' AND year = 2026`)).rows[0].n
+            // Taken while the year was open, closed since: what was left then is what the snapshot has.
+            const { id: before } = await mark()
+            await db.query(`INSERT INTO "DayOffCreditSnapshot"(id, "userId", year, "baseCredit", "remainingCredit") VALUES ('snap1', 'e1', 2026, 21, 1)`)
+            await db.query(`UPDATE "User" SET "dayOffCredit" = 21 WHERE id = 'e1'`)
+            await Exceptions.withdraw(before, "a1")
+            expect([await last(), await credit()]).toEqual([2, 21])
+            // Turned into leave after it closed: the old year's, never the new one's.
+            expect((await all()).absent.find(d => d.date === "2026-10-15" && d.userId === "e1")?.leave?.credit).toBe(2)
+            const { id: after } = await mark()
+            expect([await last(), await credit()]).toEqual([1, 21])
+            await Exceptions.withdraw(after, "a1")
+            expect([await last(), await credit()]).toEqual([2, 21])
+            await expect(mark({ days: 3 })).rejects.toEqual(refusal("INSUFFICIENT_CREDIT"))
+            await db.query(`DELETE FROM "DayOffCreditSnapshot" WHERE id = 'snap1'`)
+            await db.query(`UPDATE "User" SET "dayOffCredit" = 2 WHERE id = 'e1'`)
+        })
+
+        it("is refused for more than the balance holds, and beside leave they asked for, with nothing kept", async () => {
+            await expect(mark({ days: 3 })).rejects.toEqual(refusal("INSUFFICIENT_CREDIT"))
+            await db.query(`INSERT INTO "DayOffRequest"(id, "userId", type, status, date, "endDate", "updatedAt") VALUES ('ask1', 'e1', 'REGULAR', 'PENDING', '2026-10-14', '2026-10-16', now())`)
+            await expect(mark()).rejects.toEqual(refusal("DAY_HAS_LEAVE_REQUEST"))
+            expect((await all()).absent.find(d => d.date === "2026-10-15" && d.userId === "e1")?.leave?.asked).toMatchObject({ id: "ask1", from: "2026-10-14", to: "2026-10-16" })
+            await db.query(`DELETE FROM "DayOffRequest" WHERE id = 'ask1'`)
+            expect([await credit(), await leave(), await day("2026-10-15")]).toMatchObject([2, [], { status: "ABSENT" }])
+            const { rows } = await db.query(`SELECT id FROM "AttendanceDayDecision" WHERE date = '2026-10-15'`)
+            expect(rows).toEqual([])
+        })
+    })
+
     it("is refused in a month whose payroll is approved", async () => {
         await db.query(`INSERT INTO "PayrollRun"(id, "companyId", month, year, status, "payrollDay", "updatedAt") VALUES ('run10', 'c1', 10, 2026, 'APPROVED', 25, now())`)
         await expect(Exceptions.decide("c1", { userId: "e1", date: "2026-10-15", subject: "ABSENCE", outcome: "ACCEPTED" }, "a1")).rejects.toEqual(refusal("PAYROLL_MONTH_LOCKED"))
+        const { AttendanceAbsenceLeaveService } = await import("@/lib/services/attendance-absence-leave.service")
+        await expect(AttendanceAbsenceLeaveService.mark("c1", { userId: "e1", date: "2026-10-15", type: "SICK", days: 0, from: "CREDIT", reason: "Late" }, "a1")).rejects.toEqual(refusal("PAYROLL_MONTH_LOCKED"))
     })
 })

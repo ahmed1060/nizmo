@@ -5,8 +5,8 @@ word, with a status for each point. New plans go in it too. It was put together
 on 31 December 2026, from `main` at `4b57c297`, and the 14 files it came from
 were then deleted.
 
-It holds 1797 points: 1386 done, and 155 pieces of work still open (§2).
-Of the ones done, 70 are verified and 1316 aren't yet.
+It holds 1797 points: 1387 done, and 154 pieces of work still open (§2).
+Of the ones done, 70 are verified and 1317 aren't yet.
 
 ## 1. How to read it
 
@@ -67,7 +67,7 @@ View raw, or in an editor.
 | `TAX_SERVER_PLAN.md` | 38 | 27 | 2 | 7 | 1 | 1 | 0 |
 | `TAX_SERVER_BUILD_PLAN.md` | 31 | 20 | 2 | 8 | 0 | 1 | 0 |
 | `FIRST_CHANGES_PLAN.md` | 12 | 10 | 0 | 0 | 1 | 1 | 0 |
-| `ATTENDANCE_PLAN.md` | 247 | 160 | 10 | 47 | 14 | 16 | 14 |
+| `ATTENDANCE_PLAN.md` | 247 | 161 | 10 | 46 | 14 | 16 | 14 |
 | `CLIENTS_PLAN.md` | 159 | 134 | 0 | 0 | 19 | 6 | 8 |
 | `CLIENT_PORTAL_PLAN.md` | 112 | 84 | 1 | 10 | 13 | 4 | 0 |
 | `CLIENT_PORTAL_ROUND_2_PLAN.md` | 70 | 60 | 3 | 3 | 1 | 3 | 0 |
@@ -77,7 +77,7 @@ View raw, or in an editor.
 | `UI_PLAN.md` | 420 | 389 | 1 | 0 | 10 | 20 | 7 |
 | `mobile/RELEASE_PLAN.md` | 52 | 4 | 5 | 41 | 0 | 2 | 0 |
 | Everything else (§5.15) | 34 | 25 | 2 | 3 | 2 | 2 | 1 |
-| **All** | 1797 | 1386 | 32 | 174 | 121 | 84 | 70 |
+| **All** | 1797 | 1387 | 32 | 173 | 121 | 84 | 70 |
 
 ## 2. What's open now
 
@@ -132,9 +132,8 @@ is listed once. The first groups are in the owner's order.
 - **Not started** · LATER_CHANGES_PLAN.md §7.35 · moved-place-recheck: Moving a task's place re-checks only locations with proof
 - **Not started** · LATER_CHANGES_PLAN.md §7.35 · company-without-app: A company without the app: browser locations wait for their reviewer. Part of the same decision; waits for the review
 
-### Decided in a plan, and found missing or partial in the code (5)
+### Decided in a plan, and found missing or partial in the code (4)
 
-- **Not started** · ATTENDANCE_PLAN.md §13.1 · mark-leave: Mark an absent day as leave from the Exceptions screen. In the plan's table, nowhere said to be dropped
 - **Not started** · ATTENDANCE_PLAN.md §13.4 · integrity-spike: Red notice when failed check-ins suddenly rise. The Check-ins page shows the numbers, but nobody is told
 - **Not started** · ATTENDANCE_PLAN.md §15 · prune-punches: Delete old raw scans of paid months. First due in January 2028 by its own rule
 - **Not started** · CLIENT_PORTAL_ROUND_2_PLAN.md §3, What is sent · tax-position-bell: Tax position updated: a line in the client's bell. Decided (lines 257 and 265) and never built, though every plan says round 2 is done; the email exists
@@ -431,7 +430,7 @@ CLIENTS is `CLIENTS_PLAN.md`, THIRD is `THIRD_CHANGES_PLAN.md`.
 - Permission hours. Line 507 ("in advance only, or within N hours") against LATER_CHANGES_PLAN.md 7.4 and 7.20. **The later plan holds**: `PERMISSION_WHEN` has AROUND_THE_DAY and ANY_DAY.
 - Raw scans pruned by the nightly job (lines 104, 1937) against the code: app/api/cron/prune deletes no scans. **The code holds: not built.** Nothing in the plan says so.
 - Critical notice for "an integrity spike" (line 1829) against the code: only silent terminals and face reviews are critical (tax alerts aside). **Not built.**
-- Exceptions tabs. Lines 1793 to 1799 list Mark leave, approve partially, and Requests, Unmatched and Flagged tabs. **The code holds**: six tabs, no Mark leave, overtime approved whole or rejected, and since #666 in part too. Requests and flagged check-ins moved to the Requests page (lines 1298, 1529); unmatched numbers to Employee numbers.
+- Exceptions tabs. Lines 1793 to 1799 list Mark leave, approve partially, and Requests, Unmatched and Flagged tabs. **The code holds**: six tabs, no Mark leave until #670, overtime approved whole or rejected, and since #666 in part too. Requests and flagged check-ins moved to the Requests page (lines 1298, 1529); unmatched numbers to Employee numbers.
 - "Accept as it is" (lines 606, 611). The button now reads "Present, no deduction" (#430, LATER_CHANGES_PLAN.md 7.11).
 - Grace and rounding on a schedule (line 1067). ScheduleVersion has neither; grace is in the policy.
 - Face photo and consent fields on CheckInDevice (lines 1141 to 1148) against the code: FaceReview, FaceFrame and FaceWrappingKey tables. **The code holds.**
@@ -1257,7 +1256,7 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | §12.3 | Done | No | Changes after payroll listed as differences to settle | model AttendanceDiscrepancy, app/api/attendance/discrepancies |
 | §13 | Done | No | Screens and notifications | #15 to #25, #147 to #153 |
 | §13.1 | Done | No | Daily exceptions screen | #15, #151, #273 to #275, #430, #675; ExceptionsTab.tsx. tabs today: late or early, absent, incomplete, departure, overtime, decided. filtered by employee since #675 |
-| §13.1 · mark-leave | Not started | No | Mark an absent day as leave from the Exceptions screen | the Absent tab offers only Deduct per policy or Don't deduct with a reason. in the plan's table, nowhere said to be dropped |
+| §13.1 · mark-leave | Done | No | Mark an absent day as leave from the Exceptions screen | #670; lib/services/attendance-absence-leave.service.ts, app/(dashboard)/dashboard/attendance/AbsenceLeaveDialog.tsx |
 | §13.1 · partial-overtime | Done | No | Approve part of a day's overtime from the screen | #666; components/OvertimePartDialog.tsx, on Exceptions and on Requests |
 | §13.1 · request-tabs | Dropped | - | Requests, Unmatched and Flagged tabs on Exceptions | KINDS in ExceptionsTab.tsx has none of them. moved to the Requests page (#134 to #136) and Employee numbers |
 | §13.1 · live | Done | No | Attendance screens refresh as check-ins arrive | #265, #266; attendanceTopics in lib/live-updates |
@@ -14081,7 +14080,7 @@ at all.
 
 ### ATTENDANCE_PLAN.md §13.1 Daily exceptions
 
-> **Status: Done** · **Verified: No** · open inside it: mark-leave
+> **Status: Done** · **Verified: No**
 
 Only what needs a decision, with counts per tab, filtered by the viewer's
 permission scope:
@@ -14098,6 +14097,32 @@ permission scope:
 | Flagged | Check-ins that failed integrity, IP, or face checks | Accept, reject |
 
 Every action is audited.
+
+**An absent day turned into leave** (#670; mockup approved by the owner on 31
+December 2026), for someone who was on leave and didn't record it:
+
+- **Where:** a third button on the Absent tab, Turn into leave, beside Don't
+  deduct and Deduct per policy.
+- **The window** asks for the type (regular, casual or sick), the days to take,
+  from the leave balance or the salary, and why. A balance that can't cover the
+  days takes them out of the salary, as approving leave does.
+- **Where they asked for leave themselves** and it still waits, the button is
+  Review the leave request, and approves that request, all its days, as the
+  Requests page does. It's undone as any approved request is.
+- **Who:** whoever may both correct that person's attendance and approve their
+  leave, in a company whose package has leave. Never on one's own day.
+- **Afterwards:** the day is leave, not an absence, so the policy takes nothing
+  for it. It's under Decided as Turned into leave, and the person is told.
+- **Undo** makes the day an absence again and puts back what was taken, until
+  the month's payroll is approved. The person is told of that too.
+- **Which year's balance:** the year the day is in (§7.81, #672). A day of
+  December turned into leave in January comes out of the old year's, the window
+  shows what's left of that year's, and undoing it gives it back there. What was
+  carried into the new year (§7.82) isn't left in the old one. Where too little
+  is left there, the days come out of the salary, whatever the new year has.
+- **Kept as** the decision on the absence and an approved day off with the same
+  id, so there's no migration.
+- **Left for later:** several absent days at once.
 
 **Part of a day's overtime** (#666; mockup approved by the owner on 31 December
 2026):

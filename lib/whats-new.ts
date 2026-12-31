@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-31",
+        en: "An absent day can now be turned into leave from Attendance's Exceptions, for someone who was on leave and didn't record it: pick the type, and whether its days come out of the leave balance or the salary. If they've already asked for leave on that day, their request is approved from there. The balance is that of the year the day is in. It's for whoever both corrects attendance and approves leave, and it can be undone until the month's payroll is approved.",
+        ar: "أصبح من الممكن تحويل يوم الغياب إلى إجازة من الاستثناءات في صفحة الحضور، لمن كان في إجازة ولم يسجّلها: يُختار نوعها، وخصم أيامها من رصيد الإجازات أو من الراتب. وإذا كان للموظف طلب إجازة في ذلك اليوم، تتم الموافقة عليه من المكان نفسه. والرصيد هو رصيد السنة التي يقع فيها اليوم. ويظهر ذلك لمن يصحّح الحضور ويوافق على الإجازات معًا، ويمكن التراجع عنه حتى اعتماد راتب الشهر.",
+    },
+    {
+        on: "2026-12-31",
         en: "While a month's payroll is a draft, the Payroll page now warns of anyone whose salary advance installments and other debts together take more of their pay than the limit set for debts, and shows how much over. An installment can be moved to a later month from there. The month can still be approved as it is.",
         ar: "أثناء كون رواتب الشهر مسودة، أصبحت صفحة كشف الرواتب تنبّه إلى من تأخذ أقساط سلفته وديونه الأخرى معًا من راتبه أكثر من الحد المحدد للديون، وتوضح مقدار الزيادة. ويمكن نقل القسط إلى شهر لاحق من المكان نفسه. ويبقى اعتماد الشهر كما هو ممكنًا.",
     },
