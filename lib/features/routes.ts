@@ -31,6 +31,7 @@ const API_MODULE_ROUTES: ReadonlyArray<readonly [string, Module]> = [
     // --- HR ---
     ['/api/day-off-requests', 'DAY_OFF'],
     ['/api/admin/day-off-requests', 'DAY_OFF'],
+    ['/api/day-off-years', 'DAY_OFF'],  // each closed year's leave credit, and carrying what's left of it (LATER_CHANGES_PLAN.md §7.82)
     // The monthly run and everything that comes out of it. Listed as one
     // prefix rather than five entries, so the next route under it inherits the
     // gate instead of being the one that ships without it.

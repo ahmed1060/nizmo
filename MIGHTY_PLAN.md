@@ -5,8 +5,8 @@ word, with a status for each point. New plans go in it too. It was put together
 on 31 December 2026, from `main` at `4b57c297`, and the 14 files it came from
 were then deleted.
 
-It holds 1795 points: 1379 done, and 160 pieces of work still open (§2).
-Of the ones done, 70 are verified and 1309 aren't yet.
+It holds 1797 points: 1380 done, and 161 pieces of work still open (§2).
+Of the ones done, 70 are verified and 1310 aren't yet.
 
 ## 1. How to read it
 
@@ -62,7 +62,7 @@ View raw, or in an editor.
 
 | Plan | Points | Done | In progress | Not started | Dropped | Info | Done and verified |
 |---|---|---|---|---|---|---|---|
-| `LATER_CHANGES_PLAN.md` | 470 | 379 | 5 | 40 | 36 | 10 | 37 |
+| `LATER_CHANGES_PLAN.md` | 472 | 380 | 5 | 41 | 36 | 10 | 37 |
 | `THIRD_CHANGES_PLAN.md` | 38 | 22 | 2 | 7 | 3 | 4 | 0 |
 | `TAX_SERVER_PLAN.md` | 38 | 27 | 2 | 7 | 1 | 1 | 0 |
 | `TAX_SERVER_BUILD_PLAN.md` | 31 | 20 | 2 | 8 | 0 | 1 | 0 |
@@ -77,7 +77,7 @@ View raw, or in an editor.
 | `UI_PLAN.md` | 420 | 388 | 1 | 1 | 10 | 20 | 7 |
 | `mobile/RELEASE_PLAN.md` | 52 | 4 | 5 | 41 | 0 | 2 | 0 |
 | Everything else (§5.15) | 34 | 25 | 2 | 3 | 2 | 2 | 1 |
-| **All** | 1795 | 1379 | 34 | 178 | 120 | 84 | 70 |
+| **All** | 1797 | 1380 | 34 | 179 | 120 | 84 | 70 |
 
 ## 2. What's open now
 
@@ -224,8 +224,9 @@ is listed once. The first groups are in the owner's order.
 - **Not started** · ATTENDANCE_PLAN.md Phase 4 · later-plan-next: A plan PR for what comes next, from the first setup. Later item; fixes were made one by one (#355 to #366)
 - **Not started** · ATTENDANCE_PLAN.md Phase 4 · import-office-file: Check the import reads the file the office's PC software exports. Less needed now that the agent runs
 
-### Everything else that's open, or offered for later (47)
+### Everything else that's open, or offered for later (48)
 
+- **Not started** · LATER_CHANGES_PLAN.md §7.82 · tell-the-employee: Tell the employee when days are carried into their credit. Not asked for yet
 - **Not started** · LATER_CHANGES_PLAN.md §7.81 · next-year-guard: Leave for next year isn't held to what's left of this year's credit
 - **Not started** · LATER_CHANGES_PLAN.md §7.81 · rollback-renewed: Rolling back leave approved before the credit was renewed. Refused today; Reconsider to 0 days does the same meanwhile
 - **In progress** · CODEX_REVIEWS.md Waiting for Codex · catch-up: Bring the list of Codex reviews up to date after #535. Whether #547 and #550 were ever reviewed isn't recorded here
@@ -300,6 +301,8 @@ their own tries until they ask for this list, then to go through it one by one.
   own (§7.69 and §7.71, #591, #593).
 - The annual leave reset's first run, on 1 January 2027: each person's 2026 on
   their Day off credit tab, and what 2027 starts with (§7.81, #672).
+- Leave credit by year, carrying days into the new year for one person and for
+  several, and undoing it (§7.82, #673).
 - Leave deducted in its own month, and leave after a contract's end (§7.68 and
   §7.70, #590, #592).
 - Moving a task to other people, and a removed person's part (§7.63).
@@ -974,6 +977,8 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | §7.81 | Done | No | Each day of leave comes out of the credit of the year it falls in, and the annual reset follows it | #672; lib/services/day-off-credit.service.ts, lib/services/cron.service.ts. the first real run is on 1 January 2027 at 3:00 in Cairo |
 | §7.81 · next-year-guard | Not started | No | Leave for next year isn't held to what's left of this year's credit | today it's approved only while this year's balance covers it, as that balance holds it until the reset |
 | §7.81 · rollback-renewed | Not started | No | Rolling back leave approved before the credit was renewed | refused as before (CREDIT_RENEWED); Reconsider to 0 days gives each year its days back meanwhile |
+| §7.82 | Done | No | Everyone's leave credit by year, and carrying what's left into the new year by hand | #673; app/(dashboard)/dashboard/employees/day-off-years, lib/services/day-off-carry.service.ts, migration 20270426000000_day_off_carried. never by itself; waits for the owner's own yes to its database change |
+| §7.82 · tell-the-employee | Not started | No | Tell the employee when days are carried into their credit | nobody asked for it yet; their Day off credit tab says it meanwhile |
 | Not here | Info | - | The client portal's later ideas are kept in the client portal plan | 6370 points to CLIENT_PORTAL_PLAN.md section 13. its five ideas get their rows there |
 | Change log | Info | - | Change log of the later changes, 21 November to 28 December | 6374-8185, read in full; entries on numbered sections are covered by those sections' rows. last entry is #646 (28 Dec). #647 to #652 aren't in it |
 | log 2026-11-22 #368 | Done | No | The person filter on four lists asks for names only when the viewer may see employees | #368 merged 22 Nov; components/filters/useEmployeeOptions.ts, lib/person-filter.test.ts. also written in UI_PLAN.md 6857. Found by the builder's walk-through, not by a user |
@@ -8998,6 +9003,40 @@ closed year's record would have shown too little left, too.
 
 No migration, and nothing already saved is changed.
 
+### LATER_CHANGES_PLAN.md §7.82 Leave credit by year, and carrying it by hand (#673, built)
+
+> **Status: Done** · **Verified: No** · open inside it: tell-the-employee
+
+Asked for by the owner on the same call as §7.81: nothing carries over by
+itself, but there's a button for when it's needed, and each closed year's record
+matters a lot to them. The record was on each person's own history, one person
+at a time. The owner approved the mockup on 31 December 2026.
+
+- **Leave credit by year,** from the Employees page: everyone in a closed year,
+  with their allowance, the days taken from the credit and from salary, what was
+  left and what was carried. Seen with `dayoff.view`, for the company or the
+  viewer's team. Someone who left since stays in it.
+- **Carrying,** from there or from a person's Day off credit tab: some or all of
+  what was left, for one person or for those ticked (100 at once, all of them or
+  none). With `dayoff.adjust_credit`, which an Admin has, and never for oneself.
+- **Only from the last closed year into the one after,** once for each person.
+  Undo takes the days back while the balance still holds them, and they can be
+  carried again.
+- **The closed year's own figures never change.** How many days were carried is
+  kept beside them, `DayOffCreditSnapshot.carriedDays`.
+- **Changing the allowance, or saving a profile,** works the balance out again
+  with the days carried on top, holding the person as it's written.
+- **Reconsidering leave in the closed year** can take what that year still has,
+  less what was carried, so no day is taken twice. The same goes for approving a
+  late request, which shows what that year still has, and for rolling back. Days
+  given back are that year's; carrying them too is an undo and a new carry.
+- **The next reset** starts from the allowance alone, so days carried end with
+  the year they went into. What was left of them is in that year's record.
+- Both acts are in the audit log.
+
+Its migration, `20270426000000_day_off_carried`, only adds a column, zero for
+every year already closed, and waits for the owner's own yes.
+
 ## LATER_CHANGES_PLAN.md: Not here
 
 > **Status: Info** · **Verified: -**
@@ -10832,6 +10871,9 @@ No migration, and nothing already saved is changed.
 - **2026-12-31:** §7.81 added, on the owner's word, and built (#672): each day of
   leave comes out of the credit of the year it falls in, before the annual
   reset's first run on 1 January. No migration.
+- **2026-12-31:** §7.82 added, on the owner's word, and built (#673): everyone's
+  leave credit by year on one page, and a button that carries what's left into
+  the new year. Its migration adds one column.
 <!-- END LATER_CHANGES_PLAN.md -->
 
 <!-- BEGIN THIRD_CHANGES_PLAN.md -->

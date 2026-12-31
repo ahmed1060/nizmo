@@ -192,10 +192,13 @@ describe("leave from before the balance was renewed", () => {
 
     it("reconsidered after it goes by what that year has left, not this one's balance", async () => {
         const five = leave({ endDate: new Date("2026-12-26T00:00:00Z"), daysDeducted: 2, user: person("e1", { dayOffCredit: 0 }) })
-        state.rows = { dayOffRequest: [five], user: [person()], dayOffCreditSnapshot: [{ userId: "e1", year: 2026, remainingCredit: 3 }] }
+        state.rows = { dayOffRequest: [five], user: [person()], dayOffCreditSnapshot: [{ userId: "e1", year: 2026, remainingCredit: 3, carriedDays: 0 }] }
         state.logs = [log("l2", "REEVALUATE_DAY_OFF_REQUEST", "r1", { oldDays: 5, newDays: 2 }, { createdAt: later }), renewed(at)]
         expect(await standing("l2")).toEqual({ state: "open" })
-        state.rows.dayOffCreditSnapshot[0].remainingCredit = 2
+        // Nor by days of it carried into the next year by hand (§7.82).
+        state.rows.dayOffCreditSnapshot[0].carriedDays = 1
+        await closedAs("l2", "NO_CREDIT")
+        Object.assign(state.rows.dayOffCreditSnapshot[0], { remainingCredit: 2, carriedDays: 0 })
         await closedAs("l2", "NO_CREDIT")
     })
 })
