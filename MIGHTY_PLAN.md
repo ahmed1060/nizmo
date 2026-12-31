@@ -5,8 +5,8 @@ word, with a status for each point. New plans go in it too. It was put together
 on 31 December 2026, from `main` at `4b57c297`, and the 14 files it came from
 were then deleted.
 
-It holds 1791 points: 1375 done, and 160 pieces of work still open (§2).
-Of the ones done, 70 are verified and 1305 aren't yet.
+It holds 1792 points: 1378 done, and 158 pieces of work still open (§2).
+Of the ones done, 70 are verified and 1308 aren't yet.
 
 ## 1. How to read it
 
@@ -74,10 +74,10 @@ View raw, or in an editor.
 | `CLIENT_PORTAL_ROUND_2_HANDOFF.md` | 8 | 2 | 0 | 1 | 0 | 5 | 0 |
 | `ROLES_PLAN.md` | 72 | 51 | 0 | 2 | 13 | 6 | 0 |
 | `REALTIME_PLAN.md` | 32 | 17 | 0 | 5 | 7 | 3 | 3 |
-| `UI_PLAN.md` | 420 | 386 | 1 | 3 | 10 | 20 | 7 |
+| `UI_PLAN.md` | 420 | 388 | 1 | 1 | 10 | 20 | 7 |
 | `mobile/RELEASE_PLAN.md` | 52 | 4 | 5 | 41 | 0 | 2 | 0 |
-| Everything else (§5.15) | 33 | 24 | 2 | 3 | 2 | 2 | 1 |
-| **All** | 1791 | 1375 | 34 | 178 | 120 | 84 | 70 |
+| Everything else (§5.15) | 34 | 25 | 2 | 3 | 2 | 2 | 1 |
+| **All** | 1792 | 1378 | 34 | 176 | 120 | 84 | 70 |
 
 ## 2. What's open now
 
@@ -117,10 +117,8 @@ is listed once. The first groups are in the owner's order.
 - **Not started** · THIRD_CHANGES_PLAN.md §1.6 · try-other-sign-in: Try on a preview: another sign-in, or signing out, leaves an installed copy working
 - **Not started** · THIRD_CHANGES_PLAN.md §1.6 · notification-icon: A notification's own icon on Android and computers becomes the company's. "Found, not in this work"; nobody asked for it yet
 
-### Planned on 31 December 2026, not started (5)
+### Planned on 31 December 2026, not started (3)
 
-- **Not started** · UI_PLAN.md §4.7: Full-height mobile layout: the background reaches both edges, the toolbar clear of the notch. Mockup approved. #652 already keeps the iPhone app's header clear of the status bar
-- **Not started** · UI_PLAN.md §4.8: Rounded floating side bar on computers; a rounded drawer with a reliable swipe on phones. Mockup waits for review. Decided 31 December: the swipe starts from a wider edge and the drawer follows the finger. #652 already opens the side bar with a swipe; this is to find why it sometimes fails
 - **Not started** · UI_PLAN.md §4.9: Archive on Obligations and Tasks: completed and rejected work out of the way. Mockup approved. Decided 31 December: work goes to the archive once everything is over, rating included, so what waits for a rating stays in the list
 - **Not started** · CLIENTS_PLAN.md §9.1: Client records: the last five on a client's page, sections with a type and a page of their own. Needs a database change and a check for old records with no file
 - **Not started** · CLIENTS_PLAN.md §9.2: Which clients someone sees: those assigned to them, unless their role has View all clients. More than one employee can be assigned to a client. Decided 31 December: at first only the Admin role sees all, and the owner hands out the permission
@@ -170,7 +168,7 @@ is listed once. The first groups are in the owner's order.
 - **In progress** · mobile/RELEASE_PLAN.md Right after · reminder-scheduler: 1. An outside scheduler runs the check-in reminder every 5 minutes. Outside the code, the owner's to confirm; System health shows whether it's on time
 - **In progress** · mobile/RELEASE_PLAN.md §0 · privacy-page: A privacy page that covers what the app collects. The missing text is needed before either store
 - **In progress** · mobile/README.md How it was checked · first-iphone-run: Try the app's own parts on a real iPhone, and files and camera on both phones. No iPhone run is recorded; neither is opening a PDF or saving a file in the app (#631)
-- **Not started** · LATER_CHANGES_PLAN.md not in any plan #652 · iphone-build: Build and install a new iPhone app, so its header fix reaches phones (outside the code). The swipe needs no build: it comes with the website
+- **Not started** · LATER_CHANGES_PLAN.md not in any plan #652 · iphone-build: Build and install new iPhone and Android apps, so the phone's whole screen (#658) reaches them (outside the code). After #658 is live, not before: on an older site the new app's pages start under the clock. The swipe needs no build: it comes with the website
 - **Not started** · mobile/RELEASE_PLAN.md Right after · iphone-xcode: 4. The app on one's own iPhone with a free Apple ID. Outside the code, the owner's to confirm
 - **Not started** · mobile/RELEASE_PLAN.md §0 · app-id: The app's ID, fixed for ever at the first upload. Open question: keep it or change it; nothing records an answer
 - **Not started** · mobile/RELEASE_PLAN.md §0 · name: The app's name under its icon and in the stores. Open question for the stores; the name in use is Nizmo
@@ -314,7 +312,12 @@ their own tries until they ask for this list, then to go through it one by one.
 - A PDF opened and a file saved inside the check-in app (§7.77, #631).
 - The camera button, a photo and a scanned PDF made smaller (§7.77, #620, #621).
 - The company's name as a notification's title (§7.76, #632).
-- The side bar's swipe, and the iPhone app's header in a new build (#652).
+- The side bar under the finger from the first third of the screen, in both
+  languages, over a wide table and a row of tabs, and at the very edge, where
+  Android's own back swipe is (UI_PLAN.md §4.8, #658).
+- One colour from edge to edge with the page passing behind the clock, light and
+  dark, in new iPhone and Android builds, and in Nizmo added to a phone's home
+  screen (UI_PLAN.md §4.7, #658). On its side too, and with the keyboard open.
 - The site installed under the company's name and icon: on an iPhone, in Chrome
   on Android and on a computer, and over an iPhone's old copy
   (THIRD_CHANGES_PLAN.md §1.4, #650).
@@ -984,7 +987,7 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | not in any plan #651 | Done | No | Mobile builds split in two: one GitHub workflow for iPhone, one for Android | #651 merged 28 Dec; mobile-ios.yml and mobile-android.yml replace mobile.yml and mobile-check.yml; mobile/scripts/check-launch-url.mjs. built by hand on 28 and 29 Dec (Android 104, iPhone 105 and 107); on `macos-15` the iPhone build from main never got a machine. #655 moved it to `macos-15-intel` (CAFM's `macos-26` had no machine either) and made the Android key required, as in CAFM. Build numbers now start above 100. mobile/android/app/build.gradle:10 still names the old mobile.yml in a comment |
 | not in any plan #652 | Done | No | iPhone app's header clear of the status bar; side bar opens with a swipe | #652 merged 28 Dec; NizmoViewController.swift (safe area), components/useSidebarSwipe.ts used in DashboardShell.tsx. two parts, see the items. No test, no DESIGN.md or What's new entry |
 | not in any plan #652 · side-bar-swipe | Done | No | Swipe from the page's edge opens the side bar on a phone, and an outward swipe closes it | components/useSidebarSwipe.ts: from 16 to 40 px of the edge, right side in Arabic, not over anything that scrolls sideways. on the website and in the app alike; no try on a phone recorded |
-| not in any plan #652 · iphone-build | Not started | No | Build and install a new iPhone app, so its header fix reaches phones (outside the code) | the fix is in the app's own Swift code, so it needs a build from mobile-ios.yml made after 28 Dec; none recorded. the swipe needs no build: it comes with the website |
+| not in any plan #652 · iphone-build | Not started | No | Build and install new iPhone and Android apps, so the phone's whole screen reaches them (outside the code) | #658 took #652's frame out of the app's own Swift code, and added to Android's, so each needs a build made after it's live, from mobile-ios.yml and mobile-android.yml; none recorded. the swipe needs no build: it comes with the website |
 
 ### 5.2 Third changes: the company's name and icon, from `THIRD_CHANGES_PLAN.md`
 
@@ -2281,8 +2284,8 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | log 2026-11-20 #341 · language-400 | Done | No | Saving a language with no body is refused as a bad request, not a server error | app/api/user/language/route.ts; #341. the owner's decision |
 | log 2026-11-20 #341 · password-8 | Done | No | A password is 8 to 72 characters wherever one is set | PASSWORD_MIN in lib/new-employee-form.ts, lib/password-rules.ts; #341. the owner's decision. #554 added a capital, a small letter, a number and a symbol to one people set for themselves |
 | log 2026-11-20 #342 | Done | No | The app's top bar, titles, cards and spacing as the owner's mock-up draws them | --text-card in app/globals.css and components/ui/ui.css; #342. the owner chose it from a mock-up; no try of the finished app is recorded |
-| §4.7 | Not started | No | Full-height mobile layout: the background reaches both edges, the toolbar clear of the notch | written by the owner with Codex on 31 December 2026 (branch codex/nizmo-ui-client-plan); no code. mockup approved. #652 already keeps the iPhone app's header clear of the status bar |
-| §4.8 | Not started | No | Rounded floating side bar on computers; a rounded drawer with a reliable swipe on phones | written by the owner with Codex on 31 December 2026 (branch codex/nizmo-ui-client-plan); no code. mockup waits for review. Decided 31 December: the swipe starts from a wider edge and the drawer follows the finger. #652 already opens the side bar with a swipe; this is to find why it sometimes fails |
+| §4.7 | Done | No | Full-height mobile layout: the background reaches both edges, the toolbar clear of the notch | #658; lib/phone-screen.ts, The phone's whole screen in components/ui/ui.css, NizmoScreenPlugin.java. written by the owner with Codex on 31 December 2026, their mockup approved the same day. takes the place of #652's frame in the iPhone app. no try on a phone recorded |
+| §4.8 | Done | No | Rounded floating side bar on computers; a rounded drawer with a reliable swipe on phones | #658; lib/drawer-swipe.ts, components/useSidebarSwipe.ts. written by the owner with Codex on 31 December 2026, their mockup approved the same day. why swipes failed is in the section. no try on a phone recorded |
 | §4.9 | Not started | No | Archive on Obligations and Tasks: completed and rejected work out of the way | written by the owner with Codex on 31 December 2026 (branch codex/nizmo-ui-client-plan); no code. mockup approved. Decided 31 December: work goes to the archive once everything is over, rating included, so what waits for a rating stays in the list |
 
 ### 5.14 The app in the stores, from `mobile/RELEASE_PLAN.md`
@@ -2360,6 +2363,7 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | R8 | Not started | No | 46 stored files are exact copies of others, about 45 MB | found while measuring the stored files, 27 December 2026. a finding; nothing is decided |
 | R9 | Not started | No | On the Super Admin's Home, two numbers open the whole list of companies | expiring subscriptions and banned companies link to /dashboard/companies with no filter (app/(dashboard)/dashboard/page.tsx). a finding; nothing is decided |
 | R10 | Done | No | Custody given by mistake to someone who stays below zero can be taken back | #654; owedAsGiven and canTakeBack in lib/cash-advances.ts. found on 31 December 2026 while reviewing #649; the rule is in LATER_CHANGES_PLAN.md §7.51 and §7.66 |
+| R11 | Done | No | Give custody shows what it comes to under the amount, and says what the company owes with no minus | #662; givenBalances in lib/cash-advances.ts, CashAdvanceDialog.tsx. the owner approved the drawing on 31 December 2026; not tried on a real account |
 | PR #29 | Done | No | Mobile app workflow (APK + iPhone .ipa, by hand); sign-in lockout fixes | #29 merged 2026-10-03. from the PR's title; not compared again with today's code |
 | PR #30 | Done | No | Face check prototype: easier liveness, step retries, and feedback when a step counts | #30 merged 2026-10-04. from the PR's title; not compared again with today's code |
 | PR #32 | Done | No | Check-in reminder: say what actually calls it | #32 merged 2026-10-04. from the PR's title; not compared again with today's code |
@@ -7240,8 +7244,12 @@ role may hold custody are given it.
   running custody. A transfer from an account needs a note of what it's for.
   The form shows what's left after it; a source can go below zero, with a
   warning first. Giving custody credits the recipient even when their
-  running balance remains negative. The form shows the projected recipient
-  balance separately from the projected funding balance.
+  running balance remains negative. What it comes to is right under the
+  amount, as it's typed: the recipient's balance before it and after it, then
+  what's left at its source. A running balance below zero is said as what the
+  company owes them, before and after, with no minus. For a task or a client
+  it's named as what's held for that task or client, not as their balance
+  (#662).
 - **Hold custody** (a permission of its own, for one's own): only someone
   whose role has it can be given custody, and only a giver whose role has it
   can give from their own custody. Without it, a person never holds custody.
@@ -10772,6 +10780,11 @@ No migration.
   it. Now what paid the company's debt to them comes back, and is owed again.
   A correction or a return still never takes a balance below zero. No
   migration.
+- **2026-12-31:** Give custody's form (§7.51, #662): what it comes to moved
+  from above the amount to right under it, and a balance below zero is said as
+  what the company owes, with no minus. Given for a task or a client, it says
+  the balance is what's held for that alone. How it's worked out is as it
+  was. No migration.
 <!-- END LATER_CHANGES_PLAN.md -->
 
 <!-- BEGIN THIRD_CHANGES_PLAN.md -->
@@ -21654,7 +21667,8 @@ with a tax position is archived, and deleted for good from the archive
   the client's other pages (`LATER_CHANGES_PLAN.md` §7.7).
 - **2026-12-31:** The privacy policy corrected (#663, §5.5): it said a
   client's people see the tax position only, and none of the update emails.
-  The part on a client's people is in the words the owner approved. No migration.
+  What it holds about the company's own people now lists their mobile phone
+  number. Its words were approved by the owner. No migration.
 <!-- END CLIENT_PORTAL_PLAN.md -->
 
 <!-- BEGIN CLIENT_PORTAL_ROUND_2_PLAN.md -->
@@ -24758,21 +24772,46 @@ The colour in style A (§7.2) isn't fixed: it's a setting.
 
 ---
 
-### UI_PLAN.md §4.7 Full-height mobile layout (Not started, mockup approved)
+### UI_PLAN.md §4.7 Full-height mobile layout (Done, mockup approved)
 
-> **Status: Not started** · **Verified: No**
+> **Status: Done** · **Verified: No**
 
 - On iOS and Android, extend the app background behind the system bars to both display edges. The bottom should have no white strip and the footer should be fully reachable.
 - Position the Nizmo toolbar below the device-reported top safe area. On a phone with a notch or Dynamic Island, keep the toolbar clear of it. On a phone without a notch, such as iPhone 8, place the toolbar directly below the status bar without an added notch gap.
 - Use the bottom safe area to keep controls and footer content clear of system gestures while the app background reaches the display edge. Use the reported insets rather than matching phone models.
 
-### UI_PLAN.md §4.8 Rounded sidebar and mobile drawer (Not started, mockup pending review)
+**Decided by the owner on 31 December 2026, and built (#658):**
 
-> **Status: Not started** · **Verified: No**
+- In the iPhone and Android apps, the page passes behind the clock as it
+  scrolls, under a light blur in the page's colour.
+- Nizmo added to a phone's home screen has the same look and colour, but the
+  page stops below the clock: an iPhone writes it in white whenever a page
+  passes behind it there, which can't be read in the light theme.
+- A page in an ordinary browser tab stays as it is.
+- The website goes first, then new builds of both apps.
+
+### UI_PLAN.md §4.8 Rounded sidebar and mobile drawer (Done, mockup approved)
+
+> **Status: Done** · **Verified: No**
 
 - **Web:** Use an inset, floating sidebar with rounded corners and a subtle shadow.
 - **iOS and Android:** Keep the drawer flush with the opening edge, with rounded corners on the side facing the page. Open from the left in English and from the right in Arabic. Swipe back toward the same edge or tap outside to close.
 - Investigate why edge swipes sometimes fail to register or respond late. Test a more forgiving edge zone, direct tracking during a horizontal drag, and animation after release. Preserve vertical scrolling and verify both directions on iOS and Android.
+
+**Decided by the owner on 31 December 2026, and built (#658):**
+
+- The swipe starts anywhere in the first third of the screen, on the side bar's
+  side: right in Arabic, left in English. The side bar follows the finger, and
+  opens past 40% of its width or on a quick swipe.
+- What scrolls sideways itself there, such as a wide table or a row of tabs,
+  keeps the swipe.
+- Why it sometimes failed or came late, read in the code and not seen on a
+  phone: it had to start in a strip 24 pixels wide, nothing moved until the
+  finger let go, a swipe a little off level was dropped, and the browser could
+  take it for a scroll of its own first.
+- The phones' own back swipe: Android's gestures take both edges of the screen,
+  in the app too, so the outermost pixels stay the phone's. An iPhone has one in
+  Safari and on the home screen, and none in the app.
 
 For implementation, use focused PRs. Check CI, the Vercel preview, and Codex review on each PR. Merge only after the owner approves.
 
