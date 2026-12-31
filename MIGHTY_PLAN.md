@@ -5,8 +5,8 @@ word, with a status for each point. New plans go in it too. It was put together
 on 31 December 2026, from `main` at `4b57c297`, and the 14 files it came from
 were then deleted.
 
-It holds 1792 points: 1377 done, and 159 pieces of work still open (§2).
-Of the ones done, 70 are verified and 1307 aren't yet.
+It holds 1792 points: 1378 done, and 158 pieces of work still open (§2).
+Of the ones done, 70 are verified and 1308 aren't yet.
 
 ## 1. How to read it
 
@@ -69,7 +69,7 @@ View raw, or in an editor.
 | `FIRST_CHANGES_PLAN.md` | 12 | 10 | 0 | 0 | 1 | 1 | 0 |
 | `ATTENDANCE_PLAN.md` | 247 | 159 | 11 | 47 | 14 | 16 | 14 |
 | `CLIENTS_PLAN.md` | 159 | 131 | 0 | 3 | 19 | 6 | 8 |
-| `CLIENT_PORTAL_PLAN.md` | 112 | 83 | 2 | 10 | 13 | 4 | 0 |
+| `CLIENT_PORTAL_PLAN.md` | 112 | 84 | 1 | 10 | 13 | 4 | 0 |
 | `CLIENT_PORTAL_ROUND_2_PLAN.md` | 70 | 60 | 3 | 3 | 1 | 3 | 0 |
 | `CLIENT_PORTAL_ROUND_2_HANDOFF.md` | 8 | 2 | 0 | 1 | 0 | 5 | 0 |
 | `ROLES_PLAN.md` | 72 | 51 | 0 | 2 | 13 | 6 | 0 |
@@ -77,7 +77,7 @@ View raw, or in an editor.
 | `UI_PLAN.md` | 420 | 388 | 1 | 1 | 10 | 20 | 7 |
 | `mobile/RELEASE_PLAN.md` | 52 | 4 | 5 | 41 | 0 | 2 | 0 |
 | Everything else (§5.15) | 34 | 25 | 2 | 3 | 2 | 2 | 1 |
-| **All** | 1792 | 1377 | 35 | 176 | 120 | 84 | 70 |
+| **All** | 1792 | 1378 | 34 | 176 | 120 | 84 | 70 |
 
 ## 2. What's open now
 
@@ -138,10 +138,9 @@ is listed once. The first groups are in the owner's order.
 - **Not started** · LATER_CHANGES_PLAN.md §7.35 · moved-place-recheck: Moving a task's place re-checks only locations with proof
 - **Not started** · LATER_CHANGES_PLAN.md §7.35 · company-without-app: A company without the app: browser locations wait for their reviewer. Part of the same decision; waits for the review
 
-### Decided in a plan, and found missing or partial in the code (8)
+### Decided in a plan, and found missing or partial in the code (7)
 
 - **In progress** · ATTENDANCE_PLAN.md §13.1 · partial-overtime: Approve part of a day's overtime from the screen. Minutes can be typed only when approving ahead of the day
-- **In progress** · CLIENT_PORTAL_PLAN.md §5.5: The privacy policy's line on a client's people. The invitation is there; the update email isn't, and it still says they see 'that client's tax position only', untrue since documents, statements and the Tax Authority's tab
 - **Not started** · LATER_CHANGES_PLAN.md §7.12 · payroll-page-warning: The Payroll page warns of a month over the limit on all debts. Never listed as left out: found by reading the code
 - **Not started** · ATTENDANCE_PLAN.md §13.1 · mark-leave: Mark an absent day as leave from the Exceptions screen. In the plan's table, nowhere said to be dropped
 - **Not started** · ATTENDANCE_PLAN.md §13.4 · integrity-spike: Red notice when failed check-ins suddenly rise. The Check-ins page shows the numbers, but nobody is told
@@ -465,7 +464,7 @@ CLIENTS is `CLIENTS_PLAN.md`, THIRD is `THIRD_CHANGES_PLAN.md`.
 - **Password length.** CLIENT_PORTAL_PLAN line 2279 says 12 to 72, lines 612, 797 and 2343 say 8 to 72. **8 holds** (#341; PASSWORD_MIN).
 - **The invitation's email and the save.** CLIENT_PORTAL_PLAN lines 2184-2189 (sent inside the save, an unsent one saves nothing) and 2200-2201 (no audit entry) against 655-671. **The later ones hold** (#325's fix, #328).
 - **The update email's language.** Decided as both languages in one email, changed at CLIENT_PORTAL_PLAN line 465. **One language, the person's, holds.** But the office's and client's names in it are still English (taxEmailPlan passes company.name and client.name).
-- **What a client sees.** The privacy page says "that client's tax position only". CLIENT_PORTAL_ROUND_2_PLAN gives them statements and documents, and #627 the Tax Authority's lines. **The code holds; the privacy page is wrong today.** CLIENT_PORTAL_PLAN line 812 also asks it to mention the update email, which it doesn't.
+- **What a client sees.** The privacy page said "that client's tax position only". CLIENT_PORTAL_ROUND_2_PLAN gives them statements and documents, and #627 the Tax Authority's lines. **The code holds**, and the privacy page says so since #663, with the update email CLIENT_PORTAL_PLAN line 812 asks for.
 - **Phone notices.** CLIENT_PORTAL_ROUND_2_PLAN line 291 "No phone push" against LATER_CHANGES_PLAN.md §7.76, PR 4 (#612). **#612 holds.**
 - **Order of an item's claims.** CLIENT_PORTAL_PLAN line 865 (oldest due first, what the server gives) against line 956 (latest last day to pay first, what the page shows). Different layers. **Line 956 holds** for the reader.
 - **Issued statements' columns.** CLIENT_PORTAL_ROUND_2_PLAN lines 131-140 list eight columns, the client's table (165) has the type apart. #583 put issuer, approval date and type under their neighbours. **#583 holds.**
@@ -1579,7 +1578,7 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | §5.2 · unsent-keeps-entry | Done | No | An invitation that couldn't be sent keeps its audit entry, with a second after it | #328; RESEND_CLIENT_INVITATION_NOT_SENT in client-account.service.ts |
 | §5.3 | Done | No | Signing in as one of a client's people | #331 to #335; lib/client-sign-in.ts, proxy.ts, app/(portal). two-factor joined it in round 2 (#578) |
 | §5.3 · reset-code-language | Not started | No | The password reset code's email in the person's own language | sendVerificationCodeEmail in lib/email.ts takes no language: the email is in English for everyone. 'in English as theirs is for now' (line 760); the two-factor code emailed at sign-in uses the same English email; no later plan found takes it up |
-| §5.5 | In progress | No | The privacy policy's line on a client's people | #326; app/(legal)/privacy/page.tsx, A client's people. the invitation is there; the update email isn't, and it still says they see 'that client's tax position only', untrue since documents, statements and the Tax Authority's tab |
+| §5.5 | Done | No | The privacy policy's line on a client's people | #326, #663; app/(legal)/privacy/page.tsx, A client's people, and Services we rely on. it says all they see and which emails they get, and tells the company's own people what of theirs a client's people see |
 | §5.4 | Done | No | What a client account never sees | #331; every company route refuses it, app/api/portal reads the client from the session. round 2 lets them see approved statements and shared records, on purpose; the heading comes after 5.5 in the file |
 | §6 | Done | No | The client's tax position page | #336 to #339, #344, #352; components/portal/PortalHome.tsx, PortalClaims.tsx. now one tab of several; tidied in #583 |
 | §7 | Done | No | Contacting the accountant on WhatsApp | #340, #343 to #345; components/portal/ContactWhatsApp.tsx |
@@ -19982,12 +19981,18 @@ page of the area's own:
 
 ### CLIENT_PORTAL_PLAN.md §5.5 The privacy policy (Decided, 2026-11-17)
 
-> **Status: In progress** · **Verified: No**
+> **Status: Done** · **Verified: No**
 
 The privacy policy (`app/(legal)/privacy`) gets a line saying Nizmo also
 keeps the name and email of each of a client's people the office invites
 to the portal, and emails them their invitation and, where the office
 turns it on, a note when their tax position is updated (§4.4).
+
+Since #663 it also says all they see once signed in, not the tax position
+alone; the other emails they get, which they can turn off, but for those on
+their account's security; and, to the company's own people, that a client's
+people see its responsible accountant's name and WhatsApp number, and in an
+invitation or an update email, the name and email address of whoever sent it.
 
 ### CLIENT_PORTAL_PLAN.md §5.4 What a client account never sees (Decided)
 
@@ -21660,6 +21665,10 @@ with a tax position is archived, and deleted for good from the archive
   client's tax position. With it, the client portal's plan is built.
 - **2026-11-26:** A client's obligations added to §13, to be decided with
   the client's other pages (`LATER_CHANGES_PLAN.md` §7.7).
+- **2026-12-31:** The privacy policy corrected (#663, §5.5): it said a
+  client's people see the tax position only, and none of the update emails.
+  What it holds about the company's own people now lists their mobile phone
+  number. Its words were approved by the owner. No migration.
 <!-- END CLIENT_PORTAL_PLAN.md -->
 
 <!-- BEGIN CLIENT_PORTAL_ROUND_2_PLAN.md -->
