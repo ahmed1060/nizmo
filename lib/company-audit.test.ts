@@ -21,10 +21,10 @@ import { en } from "./translations/en"
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`
 /** No tab of the company's settings, and nothing of it to set up, unless said. */
 const reader = (grants: Grants, settings: Partial<Reader["settings"]> = {}): Reader =>
-    ({ id: "r1", role: "EMPLOYEE", companyId: "c1", grants: encodeGrants({ "audit.view": "COMPANY", ...grants }), settings: { tabs: [], terminals: false, taxServer: false, ...settings } })
+    ({ id: "r1", role: "EMPLOYEE", companyId: "c1", grants: encodeGrants({ "audit.view": "COMPANY", ...grants }), has: () => true, settings: { tabs: [], terminals: false, taxServer: false, appraisals: false, ...settings } })
 const company = (...permissions: Permission[]) => reader(Object.fromEntries(permissions.map(p => [p, "COMPANY"])) as Grants)
 /** The built-in Admin, once the Super Admin gives it the log, in a company shown all its settings. */
-const ADMIN = reader(BUILT_IN_GRANTS.ADMIN, { tabs: ["general", "branding", "payroll", "attendance", "tasks", "obligations", "client_portal", "notifications"], terminals: true, taxServer: true })
+const ADMIN = reader(BUILT_IN_GRANTS.ADMIN, { tabs: ["general", "branding", "payroll", "attendance", "tasks", "obligations", "client_portal", "notifications"], terminals: true, taxServer: true, appraisals: true })
 const entry = (e: Partial<StoredEntry>): StoredEntry => ({ id: "a1", action: "UPDATE_TASK", entityType: "TASK", entityId: id(1), userId: id(9), superAdminId: null, details: null, before: null, after: null, ...e })
 const NAMES: Record<string, Named> = {
     [id(1)]: { kind: "task", name: "VAT return" }, [id(2)]: { kind: "person", name: "Laila Ahmed" }, [id(3)]: { kind: "client", name: "Horizon Trading" }, [id(4)]: { kind: "nizmo", name: "[NIZMO]" },
@@ -63,7 +63,8 @@ describe("what an entry says, and to whom", () => {
     it("is all said to an Admin given the log, pay among it", () => {
         for (const item of COMPANY_ITEMS) expect(seesItem(ADMIN, { entityType: item, details: null }), item).toBe(true)
         for (const action of Object.keys(ACTION_NEEDS)) expect(seesDetails(ADMIN, { action, entityType: "USER", details: null }), action).toBe(true)
-        for (const action of Object.keys(COMPANY_ACTS)) expect(seesDetails(ADMIN, { action, entityType: "COMPANY", details: null }), action).toBe(true)
+        // But for the roles themselves, on a tab no company's people are shown.
+        for (const action of Object.keys(COMPANY_ACTS)) expect(seesDetails(ADMIN, { action, entityType: "COMPANY", details: null }), action).toBe(!["COPY_ROLES", "SET_DEFAULT_ROLE"].includes(action))
         expect(says(ADMIN, { entityType: "SALARY", action: "ADD_DEDUCTION", details: { amount: 350 } })).toMatchObject({ hidden: false, details: { amount: 350 } })
     })
 
@@ -85,14 +86,14 @@ describe("what an entry says, and to whom", () => {
     })
 
     it("hides pay alone in an entry whose rest they may see", () => {
-        const edited = { entityType: "USER", action: "UPDATE_USER", details: { salary: { old: 9000, new: 10000 }, whatsappNumber: { old: null, new: "0100" } } }
+        const edited = { entityType: "USER", action: "UPDATE_USER", details: { salary: { old: 9000, new: 10000 }, email: { old: null, new: "l@d.test" } } }
         const shown = says(company("employees.view"), edited)
-        expect(shown).toMatchObject({ hidden: false, details: { salary: "[REDACTED]", whatsappNumber: { old: null, new: "0100" } } })
+        expect(shown).toMatchObject({ hidden: false, details: { salary: "[REDACTED]", email: { old: null, new: "l@d.test" } } })
         expect(JSON.stringify(shown)).not.toMatch(/9000|10000/)
         const t = (key: string) => ar[key as keyof typeof ar] as string
         expect(describeEntry(shown as { details: unknown }, { t, locale: "ar" } as never)[0]).toEqual({ label: ar.audit_field_salary, value: ar.audit_value_redacted })
         // A contract's end says what was settled the same way.
-        expect(says(company("employees.view"), { entityType: "USER", action: "END_CONTRACT", details: { lastWorkingDay: "2026-12-31", payable: "5000.00" } })).toMatchObject({ details: { lastWorkingDay: "2026-12-31", payable: "[REDACTED]" } })
+        expect(says(company("employees.view", "employees.edit"), { entityType: "USER", action: "END_CONTRACT", details: { lastWorkingDay: "2026-12-31", payable: "5000.00" } })).toMatchObject({ details: { lastWorkingDay: "2026-12-31", payable: "[REDACTED]" } })
     })
 
     it("asks for more where an act says more than its item does", () => {
@@ -136,6 +137,33 @@ describe("what an entry says, and to whom", () => {
             expect(seesItem(company("attendance.view_team"), { entityType, details: null }), entityType).toBe(false)
             expect(seesItem(company(needs), { entityType, details: null }), entityType).toBe(true)
         }
+        // Codex on PR 669: a salary advance asked for is for whoever approves them; one paid back is on the person's pay.
+        const advance = (action: string) => ({ entityType: "SALARY_ADVANCE", action, details: { amount: "2000.00", overDebts: true, reason: "No" } })
+        for (const action of ["REQUEST_SALARY_ADVANCE", "WITHDRAW_SALARY_ADVANCE", "REJECT_SALARY_ADVANCE"]) {
+            expect(says(company("salary.view"), advance(action)), action).toEqual({ hidden: true })
+            expect(says(company("salary_advances.approve"), advance(action)), action).toMatchObject({ details: { amount: "2000.00", overDebts: true } })
+        }
+        expect(says(company("salary.view"), advance("APPROVE_SALARY_ADVANCE"))).toMatchObject({ details: { amount: "2000.00", overDebts: "[REDACTED]" } })
+        expect(says(company("salary_advances.approve"), advance("SETTLE_SALARY_ADVANCE"))).toEqual({ hidden: true })
+        // A task's cost paid back isn't an expense of its own, by what the entry says or its row does.
+        const paid = { entityType: "EXPENSE", action: "PAY_EXPENSE", details: { forUserId: id(2), amount: "80.00", way: "CASH" } }
+        expect(says(company("expenses.approve"), paid)).toMatchObject({ details: { amount: "80.00" } })
+        for (const cost of [{ ...paid, taskCost: true }, { ...paid, details: { ...paid.details, taskId: id(1) } }, { ...paid, details: { ...paid.details, costId: id(6) } }]) {
+            expect(says(company("expenses.approve", "expenses.pay", "tasks.view"), cost)).toEqual({ hidden: true })
+            expect(says(company("tasks.pay"), cost)).toMatchObject({ details: { amount: "80.00" } })
+        }
+        // Rating others' work isn't seeing every colleague's points on one's own.
+        const rated = { action: "RATE_TASK", details: { ratings: [{ userId: id(2), points: 4 }] } }
+        expect(says(company("tasks.view", "tasks.rate", "employees.view_appraisal"), rated)).toEqual({ hidden: true })
+        expect(says(reader({ "tasks.view": "COMPANY" }, { appraisals: true }), rated)).toMatchObject({ details: { ratings: [{ person: "Laila Ahmed", points: 4 }] } })
+        // What a role allows is the Super Admin's, whoever may give it to a person.
+        const role = { entityType: "ROLE", action: "UPDATE_ROLE", details: { before: { name: "Auditor", grants: [{ permission: "salary.view", scope: "COMPANY" }] }, after: { name: "Senior auditor", grants: [] }, holders: 2, worksWithLess: { missing: [] } } }
+        const shown = says(ADMIN, role)
+        expect(shown).toMatchObject({ details: { before: { name: "Auditor", grants: "[REDACTED]" }, after: { name: "Senior auditor", grants: "[REDACTED]" }, holders: 2, worksWithLess: "[REDACTED]" } })
+        expect(JSON.stringify(shown)).not.toContain("salary.view")
+        // How much of a client's tax position went with it, and a person's own number.
+        expect(says(company("clients.view"), { entityType: "VENDOR", action: "ARCHIVE_VENDOR", details: { records: 3, claims: 7, people: 2 } })).toMatchObject({ details: { records: 3, claims: "[REDACTED]", people: "[REDACTED]" } })
+        expect(says(company("employees.view"), { entityType: "USER", action: "CREATE_USER", details: { email: "l@d.test", whatsappNumber: { old: null, new: "0100" } } })).toMatchObject({ details: { email: "l@d.test", whatsappNumber: "[REDACTED]" } })
         // The points of someone's appraisal, on a task they may open.
         expect(says(company("tasks.view"), { action: "REVIEW_TASK", details: { newStatus: "APPROVED", pointsChange: 5 } })).toMatchObject({ details: { newStatus: "APPROVED", pointsChange: "[REDACTED]" } })
     })
@@ -165,6 +193,13 @@ describe("what an entry says, and to whom", () => {
         for (const entityType of ["ATTENDANCE_AGENT", "ATTENDANCE_DEVICE", "TAX_SERVER"]) expect(seesItem(reader(all), { entityType, details: null }), entityType).toBe(false)
         // An act on the company with no rule here yet is hidden.
         expect(says(ADMIN, { entityType: "COMPANY", action: "SOMETHING_NEW", details: { amount: 5 } })).toEqual({ hidden: true })
+    })
+
+    it("says nothing of a module the company's package no longer has", () => {
+        const noPayroll: Reader = { ...ADMIN, has: module => module !== "PAYROLL" }
+        expect(seesItem(ADMIN, { entityType: "PAYROLL", details: null })).toBe(true)
+        expect(seesItem(noPayroll, { entityType: "PAYROLL", details: null })).toBe(false)
+        expect(seesItem(noPayroll, { entityType: "TASK", details: null })).toBe(true)
     })
 
     it("has a rule for every act the code writes on a company, but Nizmo's own", () => {

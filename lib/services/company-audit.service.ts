@@ -10,8 +10,10 @@ import {
 import { mayTerminals } from "@/lib/attendance/terminals-access"
 import { visibleSettingsTabs } from "@/lib/company-settings-access"
 import { dayRange } from "@/lib/day-range"
+import { sessionHasModule } from "@/lib/features/require"
 import { nameIn, personName, type PersonNames, type TwoLanguages } from "@/lib/names"
 import { canCompanyWide, type Actor } from "@/lib/permissions/can"
+import { AppraisalService } from "@/lib/services/appraisal.service"
 import { CompanyService } from "@/lib/services/company.service"
 import { mayTaxServer } from "@/lib/tax-server/access"
 import { DEFAULT_TIME_ZONE } from "@/lib/time"
@@ -76,7 +78,7 @@ function filtered(companyId: string, filters: CompanyAuditFilters): Prisma.Audit
 }
 
 /** What each entry's item is called, in both languages; none for one with no name of its own. */
-async function itemsOf(companyId: string, entries: StoredEntry[]): Promise<{ names: Names; people: Map<string, string>; live: Set<string>; clientOf: Map<string, string> }> {
+async function itemsOf(companyId: string, entries: StoredEntry[]): Promise<{ names: Names; people: Map<string, string>; live: Set<string>; clientOf: Map<string, string>; taskCosts: Set<string> }> {
     const ids = (...types: string[]) => [...new Set(entries.filter(e => types.includes(e.entityType)).map(e => e.entityId))]
     const inIds = (...types: string[]) => ({ in: ids(...types) })
     // Whose request, advance or debt it is, where the entry doesn't say.
@@ -84,8 +86,11 @@ async function itemsOf(companyId: string, entries: StoredEntry[]): Promise<{ nam
         prisma.dayOffRequest.findMany({ where: { id: inIds("DAY_OFF_REQUEST"), user: { companyId } }, select: { id: true, userId: true } }),
         prisma.salaryAdvance.findMany({ where: { id: inIds("SALARY_ADVANCE"), companyId }, select: { id: true, userId: true } }),
         prisma.debt.findMany({ where: { id: inIds("DEBT"), companyId }, select: { id: true, userId: true } }),
-        prisma.expense.findMany({ where: { id: inIds("EXPENSE"), companyId }, select: { id: true, userId: true } }),
+        prisma.expense.findMany({ where: { id: inIds("EXPENSE"), companyId }, select: { id: true, userId: true, taskCostId: true } }),
     ])
+    // A task's cost paid back, which its entry doesn't always say. One paid whose row is gone is read as a task's too, so it's shown to nobody it may not be.
+    const standalone = new Set(expenses.filter(e => !e.taskCostId).map(e => e.id)), found = new Set(expenses.map(e => e.id))
+    const taskCosts = new Set(entries.filter(e => e.entityType === "EXPENSE" && !standalone.has(e.entityId) && (found.has(e.entityId) || e.action === "PAY_EXPENSE" || e.action === "ROLL_BACK")).map(e => e.id))
     const rows = new Map([...dayOffs, ...advances, ...debts, ...expenses].map(row => [row.id, row.userId]))
     const people = new Map(entries.flatMap(e => { const id = personOf(e, rows); return id ? [[e.id, id] as const] : [] }))
     // The client a cost, fee or statement is for, and the work more time was asked on.
@@ -128,7 +133,7 @@ async function itemsOf(companyId: string, entries: StoredEntry[]): Promise<{ nam
         if (name) names.set(e.id, name)
         else if (own) names.set(e.id, same(own))
     }
-    return { names, people, live: new Set(byId.keys()), clientOf: new Map(sections.map(s => [s.id, s.client.id])) }
+    return { names, people, live: new Set(byId.keys()), clientOf: new Map(sections.map(s => [s.id, s.client.id])), taskCosts }
 }
 
 /** Every ID in what these entries say, by the company's own names and what each is, for shownEntry to say or hide: another company's is never found, and Nizmo's own people are said as Nizmo. */
@@ -197,7 +202,7 @@ export class CompanyAuditService {
         const data = rows.map((row): CompanyAuditEntry => {
             const named = namesItem(reader, row) ? items.names.get(row.id) : undefined
             const name = named ? nameIn(locale, named) : null
-            const says = shownEntry(reader, row, nameOf, name)
+            const says = shownEntry(reader, { ...row, taskCost: items.taskCosts.has(row.id) }, nameOf, name)
             return {
                 id: row.id, action: row.action, createdAt: row.createdAt.toISOString(),
                 item: { type: row.entityType, name, href: name ? hrefOf(reader, row, items) : null },
@@ -211,12 +216,16 @@ export class CompanyAuditService {
 
     /** The reader with what of their company's settings is theirs to see, as the settings' own pages ask it. */
     private static async readerOf(actor: Actor & { companyId: string }): Promise<Reader> {
-        const company = await CompanyService.settingsExposure(actor.companyId)
+        const [company, appraisal] = await Promise.all([CompanyService.settingsExposure(actor.companyId), AppraisalService.settings(actor.companyId)])
         return {
             ...actor,
-            settings: company
-                ? { tabs: visibleSettingsTabs(actor, company), terminals: mayTerminals(actor, company), taxServer: mayTaxServer(actor, company) }
-                : { tabs: [], terminals: false, taxServer: false },
+            has: module => sessionHasModule({ user: actor }, module),
+            settings: {
+                tabs: company ? visibleSettingsTabs(actor, company) : [],
+                terminals: !!company && mayTerminals(actor, company),
+                taxServer: !!company && mayTaxServer(actor, company),
+                appraisals: !!appraisal?.employeeAppraisal && canCompanyWide(actor, "employees.view_appraisal"),
+            },
         }
     }
 

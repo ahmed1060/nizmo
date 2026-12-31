@@ -194,6 +194,18 @@ describe("what the company's settings and its other items keep to themselves", (
     })
 })
 
+describe("an expense's entry", () => {
+    it("is a task's cost where its row is, or where a paid one's row is gone", async () => {
+        const paid = (n: number) => row({ id: `a${n}`, action: "PAY_EXPENSE", entityType: "EXPENSE", entityId: id(n), details: { forUserId: LAILA.id, amount: `${n}0.00`, way: "SETTLEMENT" } })
+        db.auditLog.findMany.mockResolvedValue([paid(5), paid(6), paid(7)])
+        db.expense.findMany.mockImplementation(table([{ id: id(5), userId: LAILA.id, taskCostId: null } as any, { id: id(6), userId: LAILA.id, taskCostId: id(8) } as any]))
+        const { list } = await ask("", { session: holding("expenses.approve") })
+        expect(list.data.map(e => e.hidden)).toEqual([false, true, true])
+        expect(JSON.stringify(list)).not.toMatch(/60\.00|70\.00/)
+        expect((await ask("", { session: holding("costs.view") })).list.data.map(e => e.hidden)).toEqual([true, false, false])
+    })
+})
+
 describe("finding one", () => {
     const three = [
         row({ entityType: "VENDOR", action: "UPDATE_VENDOR", entityId: id(4) }),

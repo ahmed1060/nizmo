@@ -1,6 +1,7 @@
 import type { AUDIT_ENTITY_TYPES } from "@/lib/audit-codes"
 import { GONE, HIDDEN } from "@/lib/audit-marks"
-import type { Permission } from "@/lib/permissions/catalogue"
+import type { Module } from "@/lib/features/bundles"
+import { definitionOf, type Permission } from "@/lib/permissions/catalogue"
 import { canCompanyWide, type Actor } from "@/lib/permissions/can"
 import { COMPANY_SETTINGS_TABS, type CompanySettingsTab, type CompanySettingsTabKey } from "@/lib/company-settings-tabs"
 import { AUTOMATIC_FIELD } from "@/lib/tax-notice-settings"
@@ -20,11 +21,12 @@ import { AUTOMATIC_FIELD } from "@/lib/tax-notice-settings"
 type ItemType = typeof AUDIT_ENTITY_TYPES[number]
 /**
  * What opens something: a permission, held for the whole company, as the log
- * is the company's and not a team's; a tab of the company's settings, which
- * the Super Admin may keep from its people whatever their permissions; or
- * setting up its terminals or its tax server, theirs only where he lets them.
+ * is the company's and not a team's, and in its package; a tab of the
+ * company's settings, which the Super Admin may keep from its people whatever
+ * their permissions; or what the company itself has to have on as well:
+ * setting up its own terminals or tax server, and appraisals.
  */
-type Need = Permission | { tab: CompanySettingsTabKey } | { setsUp: "terminals" | "taxServer" }
+type Need = Permission | { tab: CompanySettingsTabKey } | { allowed: "terminals" | "taxServer" | "appraisals" }
 /** Any one of these. */
 type AnyOf = readonly [Need, ...Need[]]
 /** For whoever reads the log. */
@@ -32,7 +34,10 @@ const EVERYONE = "everyone"
 type Needs = AnyOf | typeof EVERYONE
 
 /** Who's reading: their permissions, and what of their company's settings is theirs to see (CompanyAuditService.readerOf). */
-export type Reader = Actor & { settings: { tabs: readonly CompanySettingsTabKey[]; terminals: boolean; taxServer: boolean } }
+export type Reader = Actor & {
+    has: (module: Module) => boolean
+    settings: { tabs: readonly CompanySettingsTabKey[]; terminals: boolean; taxServer: boolean; appraisals: boolean }
+}
 
 /** Nizmo's own: its system, packages, payments and templates. No company reads them, whoever's company an entry names. */
 export const PLATFORM_ITEMS = [
@@ -48,7 +53,7 @@ export const PLATFORM_ACTIONS = [
 const TIME: AnyOf = ["attendance.view_team"]
 /** Employee numbers, imports and reports of a missing punch: whoever corrects attendance, as their screens ask. */
 const CORRECTS: AnyOf = ["attendance.correct"]
-const TERMINALS: AnyOf = [{ setsUp: "terminals" }]
+const TERMINALS: AnyOf = [{ allowed: "terminals" }]
 const ATTENDANCE_TAB: AnyOf = [{ tab: "attendance" }]
 const PAYROLL_TAB: AnyOf = [{ tab: "payroll" }]
 const ROLES: AnyOf = ["employees.assign_role"]
@@ -61,7 +66,8 @@ const ROLES: AnyOf = ["employees.assign_role"]
 export const ITEM_NEEDS: Record<Exclude<ItemType, typeof PLATFORM_ITEMS[number]>, Needs> = {
     USER: ["employees.view"],
     SALARY: ["salary.view"],
-    SALARY_ADVANCE: ["salary.view"],
+    // One asked for is for whoever approves them, and one being paid back is pay: ACTION_NEEDS.
+    SALARY_ADVANCE: ["salary_advances.approve", "salary.view"],
     DEBT: ["debts.view"],
     PAYROLL: ["payroll.view"],
     DAY_OFF_REQUEST: ["dayoff.view"],
@@ -80,13 +86,14 @@ export const ITEM_NEEDS: Record<Exclude<ItemType, typeof PLATFORM_ITEMS[number]>
     NOTE: ["records.view"],
     // An account opens to the roles given it; the log says what's in every one.
     CASH_ACCOUNT: ["cash_accounts.manage"],
+    // One with no task: a task's, paid back, is with its costs (needsOf).
     EXPENSE: ["expenses.approve", "expenses.pay"],
     // Whoever only records them sees their own alone.
     CLIENT_EXPENSE: ["client_expenses.approve"],
     CLIENT_FEE: ["client_expenses.record", "client_fees.approve"],
-    CLIENT_STATEMENT: ["client_statements.approve", "client_statements.delete"],
+    CLIENT_STATEMENT: ["charges.view"],
     CLIENT_MESSAGE: ["client_messages.manage"],
-    TAX_SERVER: [{ setsUp: "taxServer" }],
+    TAX_SERVER: [{ allowed: "taxServer" }],
     // Its settings, each with its own tab: see COMPANY_ACTS.
     COMPANY: EVERYONE,
     ATTENDANCE_CALENDAR: ATTENDANCE_TAB,
@@ -120,7 +127,15 @@ const CHARGES: AnyOf = ["charges.view"]
 const CLIENT_PEOPLE: AnyOf = ["client_accounts.view"]
 const TAX: AnyOf = ["tax.view"]
 const FACES: AnyOf = ["attendance.approve_face"]
-const RATED: AnyOf = ["employees.view_appraisal"]
+/** A person's points, as their appraisal shows them. Rating work isn't enough: someone on it who rates others' sees their own alone there. */
+const RATED: AnyOf = [{ allowed: "appraisals" }]
+const ADVANCES: AnyOf = ["salary_advances.approve"]
+/** A person's employment record. */
+const EMPLOYMENT: AnyOf = ["employees.edit"]
+/** A task's costs, paid to whoever they're due to. */
+const TASK_COSTS: AnyOf = ["tasks.pay", "costs.view"]
+/** Roles and what each allows: the Super Admin's tab alone, whoever may give a role to a person. */
+const ROLES_TAB: AnyOf = [{ tab: "roles" }]
 const NAME_CHANGES: AnyOf = ["profile_requests.review"]
 const PORTAL_SETTINGS: AnyOf = ["client_messages.manage"]
 
@@ -129,6 +144,7 @@ export const ACTION_NEEDS: Record<string, AnyOf> = {
     // On a person.
     UPDATE_PERSON_DEDUCTIONS: PAY, DECIDE_SUSPENDED_DAYS: PAY, APPLY_MANUAL_PENALTY: PAY,
     RESEND_SETTLEMENT: ["settlements.view"],
+    END_CONTRACT: EMPLOYMENT, REINSTATE_USER: EMPLOYMENT,
     SYSTEM_DAY_OFF_RESET: ["dayoff.view"], CREATE_DAY_OFF: ["dayoff.view"],
     GIVE_CASH_ADVANCE: CASH, RETURN_CASH_ADVANCE: CASH, CORRECT_CASH_ADVANCE: CASH, CONFIRM_CASH_ADVANCE: CASH,
     MOVE_CASH_ADVANCE: CASH, TRANSFER_CASH_ADVANCE: CASH, SETTLE_CASH_ADVANCE: CASH,
@@ -136,12 +152,15 @@ export const ACTION_NEEDS: Record<string, AnyOf> = {
     REQUEST_FACE_REVERIFY: FACES, REQUIRE_FACE_VERIFICATION: FACES, STOP_FACE_VERIFICATION: FACES,
     ACCEPT_FACE_CONSENT: FACES, WITHDRAW_FACE_CONSENT: FACES, VIEW_FACE_PHOTO: FACES,
     REQUEST_PROFILE_UPDATE: NAME_CHANGES, APPROVE_PROFILE_UPDATE: NAME_CHANGES, REJECT_PROFILE_UPDATE: NAME_CHANGES,
+    // On a salary advance.
+    REQUEST_SALARY_ADVANCE: ADVANCES, WITHDRAW_SALARY_ADVANCE: ADVANCES, REJECT_SALARY_ADVANCE: ADVANCES,
+    APPROVE_SALARY_ADVANCE: PAY, SETTLE_SALARY_ADVANCE: PAY, MOVE_SALARY_ADVANCE_INSTALLMENT: PAY, SALARY_ADVANCE_AT_CONTRACT_END: PAY,
     // On a punch the system flagged.
     ACCEPT_FLAGGED_CHECK_IN: CORRECTS, REJECT_FLAGGED_CHECK_IN: CORRECTS,
     // On a task or an obligation.
     APPLY_TASK_PENALTY: PAY,
-    RATE_TASK: ["tasks.rate", "employees.view_appraisal"], RATE_OBLIGATION: ["obligations.rate", "employees.view_appraisal"],
-    UPDATE_PAYMENT_STATUS: ["tasks.pay", "costs.view"], BULK_UPDATE_PAYMENT_STATUS: ["tasks.pay", "costs.view"], BULK_UPDATE_PAYMENT: ["tasks.pay", "costs.view"],
+    RATE_TASK: RATED, RATE_OBLIGATION: RATED,
+    UPDATE_PAYMENT_STATUS: TASK_COSTS, BULK_UPDATE_PAYMENT_STATUS: TASK_COSTS, BULK_UPDATE_PAYMENT: TASK_COSTS,
     SET_SERVICE_FEE: CHARGES, SET_NOT_CHARGED: CHARGES, COLLECT_CHARGES: CHARGES, UNCOLLECT_CHARGE: CHARGES,
     // On a client: its people, its tax position, and its area.
     ADD_CLIENT_ACCOUNT: CLIENT_PEOPLE, ADD_CLIENT_ACCOUNT_NOT_SENT: CLIENT_PEOPLE, REMOVE_CLIENT_ACCOUNT: CLIENT_PEOPLE,
@@ -163,7 +182,7 @@ export const COMPANY_ACTS: Record<string, Needs> = {
     UPDATE_COMPANY: EVERYONE,
     UPDATE_PAYROLL_DEDUCTIONS: PAYROLL_TAB, UPDATE_SALARY_ADVANCE_POLICY: PAYROLL_TAB,
     SET_ATTENDANCE_PAYROLL_FROM: ATTENDANCE_TAB, CONFIRM_FACE_LEGAL: ATTENDANCE_TAB, WITHDRAW_FACE_LEGAL: ATTENDANCE_TAB,
-    COPY_ROLES: ROLES, SET_DEFAULT_ROLE: ROLES,
+    COPY_ROLES: ROLES_TAB, SET_DEFAULT_ROLE: ROLES_TAB,
     CLIENT_MFA_POLICY: PORTAL_SETTINGS,
 }
 
@@ -192,6 +211,8 @@ export type StoredEntry = {
     details: unknown
     before: unknown
     after: unknown
+    /** Whether an expense's entry is a task's cost paid back, as its row says. */
+    taskCost?: boolean
 }
 
 type Json = Record<string, unknown>
@@ -200,20 +221,27 @@ export const isObject = (v: unknown): v is Json => typeof v === "object" && v !=
 const own = <T>(of: Record<string, T>, key: string): T | null => Object.prototype.hasOwnProperty.call(of, key) ? of[key] : null
 
 function meets(reader: Reader, need: Need): boolean {
-    if (typeof need === "string") return canCompanyWide(reader, need)
-    return "tab" in need ? reader.settings.tabs.includes(need.tab) : reader.settings[need.setsUp]
+    if (typeof need === "string") {
+        const { module } = definitionOf(need)
+        return (!module || reader.has(module)) && canCompanyWide(reader, need)
+    }
+    return "tab" in need ? reader.settings.tabs.includes(need.tab) : reader.settings[need.allowed]
 }
 const holds = (reader: Reader, needs: Needs) => needs === EVERYONE || needs.some(need => meets(reader, need))
 
+/** What says which item an entry is on. */
+type ItemOf = Pick<StoredEntry, "entityType" | "details" | "taskCost">
+
 /** What the item an entry is on needs, or null for one that's no company's to read. */
-function needsOf(entry: Pick<StoredEntry, "entityType" | "details">): Needs | null {
+function needsOf(entry: ItemOf): Needs | null {
+    if (entry.entityType === "EXPENSE" && (entry.taskCost || (isObject(entry.details) && (entry.details.taskId || entry.details.costId)))) return TASK_COSTS
     // More time asked for, on a task or on an obligation.
     if (entry.entityType === "DEADLINE_REQUEST" && isObject(entry.details) && entry.details.obligationId) return ["obligations.extend"]
     return own(ITEM_NEEDS, entry.entityType)
 }
 
 /** Whether this reader may open the item an entry is on. */
-export function seesItem(reader: Reader, entry: Pick<StoredEntry, "entityType" | "details">): boolean {
+export function seesItem(reader: Reader, entry: ItemOf): boolean {
     const needs = needsOf(entry)
     return !!needs && holds(reader, needs)
 }
@@ -223,7 +251,7 @@ const actOf = (entry: Pick<StoredEntry, "action" | "details">): string =>
     entry.action === "ROLL_BACK" && isObject(entry.details) && typeof entry.details.rolledBack === "string" ? entry.details.rolledBack : entry.action
 
 /** Whether this reader may read what an entry says: its item is theirs to open, and so is what the act was about. */
-export function seesDetails(reader: Reader, entry: Pick<StoredEntry, "action" | "entityType" | "details">): boolean {
+export function seesDetails(reader: Reader, entry: ItemOf & Pick<StoredEntry, "action">): boolean {
     if (!seesItem(reader, entry)) return false
     const action = actOf(entry)
     if (entry.entityType === "COMPANY") {
@@ -247,10 +275,19 @@ export const KIND_NEEDS: Record<NamedKind, Needs> = {
     account: ["cash_accounts.manage"], location: ["locations.view"],
 }
 
-/** A field that needs more than its entry does, wherever it's said: pay, such as a person's salary in their edited account; the points of their appraisal; and the names of other items, kept as typed. */
+/**
+ * A field that needs more than its entry does, wherever it's said: pay, such
+ * as a person's salary in their edited account; the points of their
+ * appraisal; their own number; what a role allows; and the names of other
+ * items, kept as typed.
+ */
 const FIELD_NEEDS: Record<string, Needs> = {
     salary: PAY, salaryEffective: PAY, salaryReason: PAY, payable: PAY, netPay: PAY, personDeductions: PAY, otherDebts: PAY,
+    salaryMoved: PAY, deductSuspension: PAY, suspendedDays: PAY,
     pointsChange: RATED, pointsDeducted: RATED,
+    asked: ADVANCES, overInstallment: ADVANCES, overDebts: ADVANCES,
+    whatsappNumber: EMPLOYMENT,
+    grants: ROLES_TAB, separationOfDuties: ROLES_TAB, worksWithLess: ROLES_TAB,
     taskTitle: KIND_NEEDS.task, taskTitles: KIND_NEEDS.task, obligationTitle: KIND_NEEDS.obligation, clientName: KIND_NEEDS.client, clientNameAr: KIND_NEEDS.client,
 }
 
@@ -264,8 +301,11 @@ const LEFT_OUT = new Set([
 /** A secret, though its writer hides it already (lib/redact.ts). */
 const SECRET = /password|passcode|token|secret/i
 
-/** Of one act alone: signing in says no more than who and when. */
-const LEFT_OUT_OF: Record<string, readonly string[]> = { LOGIN: ["email", "role"], LOGIN_FAILURE: ["email"] }
+/** Of one act alone: signing in says no more than who and when, and which browsers someone trusts is on their own Security page. */
+const LEFT_OUT_OF: Record<string, readonly string[]> = {
+    LOGIN: ["email", "role"], LOGIN_FAILURE: ["email"],
+    TRUST_DEVICE: ["device"], REMOVE_TRUSTED_DEVICE: ["devices"], CLIENT_TRUST_DEVICE: ["device", "devices"], CLIENT_REMOVE_TRUSTED_DEVICE: ["device", "devices"],
+}
 
 /** An ID's field, and the field its name is shown as; any other ID says nothing to a reader, and is left out. */
 const NAMED_AS: Record<string, string> = {
@@ -290,8 +330,11 @@ export function idsIn(value: unknown, into = new Set<string>()): Set<string> {
     return into
 }
 
-/** How an entry's fields are read: whose name each ID is, and what this reader may see. Without a reader, as if they saw it all. */
-type Reading = { nameOf: (id: string) => Named | null; reader: Reader | null }
+/** The same, on one kind of item alone: how much of a client's tax position and of its people went with it. */
+const FIELD_NEEDS_ON: Record<string, Record<string, Needs>> = { VENDOR: { claims: TAX, people: CLIENT_PEOPLE } }
+
+/** How an entry's fields are read: whose name each ID is, what it's on, and what this reader may see. Without a reader, as if they saw it all. */
+type Reading = { nameOf: (id: string) => Named | null; on: string; reader: Reader | null }
 
 /** A value with the IDs in it named, or hidden where the name is of what this reader may not open; undefined where there's nothing left to say. */
 function named(value: unknown, reference: boolean, reading: Reading): unknown {
@@ -312,7 +355,7 @@ function shownFields(fields: Json, reading: Reading, { reference = false, withou
     const out: Json = {}
     for (const [key, value] of Object.entries(fields)) {
         if (LEFT_OUT.has(key) || SECRET.test(key) || isId(key) || without.includes(key) || value === undefined) continue
-        const needs = own(FIELD_NEEDS, key)
+        const needs = own(own(FIELD_NEEDS_ON, reading.on) ?? {}, key) ?? own(FIELD_NEEDS, key)
         // Nothing there, nothing hidden.
         if (needs && value !== null && reading.reader && !holds(reading.reader, needs)) { out[key] = HIDDEN; continue }
         const as = own(NAMED_AS, key)
@@ -332,7 +375,7 @@ export function shownEntry(reader: Reader, entry: StoredEntry, nameOf: (id: stri
     const never = LEFT_OUT_OF[entry.action] ?? []
     const parts = [entry.details, entry.before, entry.after]
     // Nothing's hidden where nobody would be told anything, as of a sign-in.
-    const says = (without: (part: Json) => readonly string[]) => parts.some(part => isObject(part) && shownFields(part, { nameOf, reader: null }, { without: [...never, ...without(part)] }))
+    const says = (without: (part: Json) => readonly string[]) => parts.some(part => isObject(part) && shownFields(part, { nameOf, on: entry.entityType, reader: null }, { without: [...never, ...without(part)] }))
     if (!seesDetails(reader, entry)) return says(() => []) ? { hidden: true } : { hidden: false, details: null, before: null, after: null }
 
     // A company's settings, each for whoever is shown its tab. One that isn't
@@ -356,7 +399,7 @@ export function shownEntry(reader: Reader, entry: StoredEntry, nameOf: (id: stri
             return !!it && itemNames.includes(it as string)
         }
         const again = once ? Object.keys(value).filter(said) : []
-        return shownFields(value, { nameOf, reader }, { without: [...never, ...notTheirs(value), ...again] }) ?? null
+        return shownFields(value, { nameOf, on: entry.entityType, reader }, { without: [...never, ...notTheirs(value), ...again] }) ?? null
     }
     // A name that changed is the change: said again whole.
     const changed = isObject(entry.before) && isObject(entry.after)
@@ -369,7 +412,7 @@ export function shownEntry(reader: Reader, entry: StoredEntry, nameOf: (id: stri
  * nothing by their name. The rest, such as a task's title or a client, only to
  * whoever may open it.
  */
-export function namesItem(reader: Reader, entry: Pick<StoredEntry, "entityType" | "details">): boolean {
+export function namesItem(reader: Reader, entry: ItemOf): boolean {
     return isPersonItem(entry.entityType) || entry.entityType === "COMPANY" || entry.entityType === "PAYROLL" || seesItem(reader, entry)
 }
 
