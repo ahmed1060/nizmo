@@ -5,7 +5,7 @@ import type { Permission, Scope } from "@/lib/permissions/catalogue"
 import { seenAt } from "@/lib/permissions/home"
 import { sessionHasModule } from "@/lib/features/require"
 import type { Module } from "@/lib/features/bundles"
-import { and, assignedToTeamWhere } from "@/lib/team-scope"
+import { tasksToReview } from "@/lib/to-decide"
 import { DECISION_KEYS, type DecisionKey } from "@/lib/decisions"
 import { mayApproveClientExpenses } from "@/lib/client-expenses"
 import { mayApproveClientFees } from "@/lib/client-fees"
@@ -36,19 +36,8 @@ export type DecisionDetail = {
 
 type Viewer = Actor & { id: string; role?: string | null; companyId?: string | null; featureAccess?: unknown }
 
-/**
- * Tasks handed in that this person may review, as the review itself decides:
- * company-wide, everyone's but their own and those they were taken off; for
- * a team, the team's, their own among it. `self` is them as they are, where
- * `viewer` is counted for their team alone: who may not review their own still may not.
- */
-function taskReviews(viewer: Viewer, companyId: string, self: Viewer): Prisma.TaskWhereInput {
-    const where: Prisma.TaskWhereInput = { companyId, status: "PENDING_CONFIRMATION" }
-    const me = { some: { id: viewer.id } }
-    if (grantFor(viewer, "tasks.review") === "TEAM") and(where, assignedToTeamWhere(viewer.id))
-    if (grantFor(self, "tasks.review") === "COMPANY") and(where, { NOT: { OR: [{ assignees: me }, { formerAssignees: me }] } })
-    return where
-}
+/** Tasks handed in that this person may review (lib/to-decide.ts), in the company; asked only of someone who reviews. */
+const taskReviews = (viewer: Viewer, companyId: string, self: Viewer): Prisma.TaskWhereInput => ({ companyId, ...tasksToReview(viewer, self) })
 
 /** The earliest of these, or null where any has no date, since the oldest could be that one. */
 const earliest = ({ _count, _min }: { _count: { _all: number; handedInAt: number }; _min: { handedInAt: Date | null } }) =>
@@ -104,13 +93,13 @@ function queuesOf(self: Viewer, companyId?: string | null, { timeZone = DEFAULT_
             detail: async () => ({
                 oldest: earliest(await prisma.task.aggregate({ where: taskReviews(viewer, company, self), _count: { _all: true, handedInAt: true }, _min: { handedInAt: true } })),
             }),
-            href: tasksListHref({ status: "PENDING_CONFIRMATION", teamOnly }),
+            href: tasksListHref({ status: "PENDING_CONFIRMATION", teamOnly, toDecide: true }),
         },
         {
             key: "obligationApprovals", mine: !superAdmin && has("OBLIGATIONS") && !!grantFor(viewer, "obligations.approve"),
             count: () => ObligationService.waitingForApproval(viewer as never, self as never),
             detail: async () => ({ oldest: await ObligationService.longestForApproval(viewer as never, self as never) }),
-            href: obligationsListHref(viewer, "PENDING_CONFIRMATION"),
+            href: obligationsListHref(viewer, "PENDING_CONFIRMATION", { toDecide: true }),
         },
         {
             // To review, or to make a task of: the count Task requests has in the side bar (§7.55).
@@ -157,12 +146,12 @@ function queuesOf(self: Viewer, companyId?: string | null, { timeZone = DEFAULT_
         {
             key: "taskRatings", mine: ratesTasks, count: async () => (await ratings()).tasks,
             detail: async () => ({ oldest: await RatingService.longestWaiting(viewer, "TASK") }),
-            href: tasksListHref({ status: "AWAITING_RATING", teamOnly }),
+            href: tasksListHref({ status: "AWAITING_RATING", teamOnly, toDecide: true }),
         },
         {
             key: "obligationRatings", mine: ratesObligations, count: async () => (await ratings()).obligations,
             detail: async () => ({ oldest: await RatingService.longestWaiting(viewer, "OBLIGATION") }),
-            href: obligationsListHref(viewer, "AWAITING_RATING"),
+            href: obligationsListHref(viewer, "AWAITING_RATING", { toDecide: true }),
         },
     ]
     // Counted for their team alone, a list that would show the company's opens on the team's too (review on PR 615).

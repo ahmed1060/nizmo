@@ -5,8 +5,8 @@ word, with a status for each point. New plans go in it too. It was put together
 on 31 December 2026, from `main` at `4b57c297`, and the 14 files it came from
 were then deleted.
 
-It holds 1792 points: 1378 done, and 158 pieces of work still open (§2).
-Of the ones done, 70 are verified and 1308 aren't yet.
+It holds 1793 points: 1380 done, and 157 pieces of work still open (§2).
+Of the ones done, 70 are verified and 1310 aren't yet.
 
 ## 1. How to read it
 
@@ -76,8 +76,8 @@ View raw, or in an editor.
 | `REALTIME_PLAN.md` | 32 | 17 | 0 | 5 | 7 | 3 | 3 |
 | `UI_PLAN.md` | 420 | 388 | 1 | 1 | 10 | 20 | 7 |
 | `mobile/RELEASE_PLAN.md` | 52 | 4 | 5 | 41 | 0 | 2 | 0 |
-| Everything else (§5.15) | 34 | 25 | 2 | 3 | 2 | 2 | 1 |
-| **All** | 1792 | 1378 | 34 | 176 | 120 | 84 | 70 |
+| Everything else (§5.15) | 35 | 27 | 2 | 2 | 2 | 2 | 1 |
+| **All** | 1793 | 1380 | 34 | 175 | 120 | 84 | 70 |
 
 ## 2. What's open now
 
@@ -224,7 +224,7 @@ is listed once. The first groups are in the owner's order.
 - **Not started** · ATTENDANCE_PLAN.md Phase 4 · later-plan-next: A plan PR for what comes next, from the first setup. Later item; fixes were made one by one (#355 to #366)
 - **Not started** · ATTENDANCE_PLAN.md Phase 4 · import-office-file: Check the import reads the file the office's PC software exports. Less needed now that the agent runs
 
-### Everything else that's open, or offered for later (45)
+### Everything else that's open, or offered for later (44)
 
 - **In progress** · CODEX_REVIEWS.md Waiting for Codex · catch-up: Bring the list of Codex reviews up to date after #535. Whether #547 and #550 were ever reviewed isn't recorded here
 - **In progress** · UI_PLAN.md log 2026-11-01 #145 · middle-dot: Follow-up: a middle dot between numbers reads as a zero in Arabic. Left for later in #145; most pages were moved off it since, one by one, but never all
@@ -270,7 +270,6 @@ is listed once. The first groups are in the owner's order.
 - **Not started** · REALTIME_PLAN.md Part 6a · sign-out-race: A tab opened just as another signs out can show online for 32 minutes. A known limit the owner chose to leave, to look at again if it's ever seen
 - **Not started** · DESIGN.md §10 · outfit-font: Take the Outfit font out once no page uses it. A small clean-up; UI_PLAN.md doesn't mention it
 - **Not started** · Our records R8: 46 stored files are exact copies of others, about 45 MB. A finding; nothing is decided
-- **Not started** · Our records R9: On the Super Admin's Home, two numbers open the whole list of companies. A finding; nothing is decided
 
 ## 3. Built, and waiting for somebody to try it
 
@@ -2361,9 +2360,10 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | R6 | Done | Yes | Company reports and device notifications turned on for both companies | done by the owner on the live site, 26 December 2026. LATER_CHANGES_PLAN.md §7.73 had planned one company first |
 | R7 | Dropped | - | A run-now button for the tax agent, and an hour that moves by itself | the owner's word, 27 December 2026. 8:00 is fixed; one run by hand is the `check` command |
 | R8 | Not started | No | 46 stored files are exact copies of others, about 45 MB | found while measuring the stored files, 27 December 2026. a finding; nothing is decided |
-| R9 | Not started | No | On the Super Admin's Home, two numbers open the whole list of companies | expiring subscriptions and banned companies link to /dashboard/companies with no filter (app/(dashboard)/dashboard/page.tsx). a finding; nothing is decided |
+| R9 | Done | No | On the Super Admin's Home, the numbers of companies open those they count | #674; Banned opens `?show=banned`, Total `?show=all` (app/(dashboard)/dashboard/page.tsx). expiring subscriptions still opens Needs attention, which has them among the rest |
 | R10 | Done | No | Custody given by mistake to someone who stays below zero can be taken back | #654; owedAsGiven and canTakeBack in lib/cash-advances.ts. found on 31 December 2026 while reviewing #649; the rule is in LATER_CHANGES_PLAN.md §7.51 and §7.66 |
 | R11 | Done | No | Give custody shows what it comes to under the amount, and says what the company owes with no minus | #662; givenBalances in lib/cash-advances.ts, CashAdvanceDialog.tsx. the owner approved the drawing on 31 December 2026; not tried on a real account |
+| R12 | Done | No | Home's and the month report's links open what they say, and Attendance today opens the names | #674; lib/to-decide.ts, attendanceNames in attendance-today.service.ts, components/attendance/TodayAttendance.tsx; LATER_CHANGES_PLAN.md §7.73 and §7.74. the owner asked for the review and approved each fix and the drawing on 31 December 2026; not tried on a real account |
 | PR #29 | Done | No | Mobile app workflow (APK + iPhone .ipa, by hand); sign-in lockout fixes | #29 merged 2026-10-03. from the PR's title; not compared again with today's code |
 | PR #30 | Done | No | Face check prototype: easier liveness, step retries, and feedback when a step counts | #30 merged 2026-10-04. from the PR's title; not compared again with today's code |
 | PR #32 | Done | No | Check-in reminder: say what actually calls it | #32 merged 2026-10-04. from the PR's title; not compared again with today's code |
@@ -10785,6 +10785,20 @@ No migration.
   what the company owes, with no minus. Given for a task or a client, it says
   the balance is what's held for that alone. How it's worked out is as it
   was. No migration.
+- **2026-12-31:** Every link on the dashboards read against what it says, at
+  the owner's word, and the wrong ones fixed (§7.73, §7.74, #674). Your punch
+  today opens that day's punches, not Days, which has no today yet. Day off
+  credit opens one's own history. The month report's late work and expired
+  records open that month's alone. The Super Admin's Banned and Total
+  companies open those. New links: the month's bonuses and deductions, to the
+  payroll or one's own salary; Your ratings, to one's own page; the Super
+  Admin's tasks and clients. Task reviews, obligation approvals and ratings
+  open only what the reader may decide, by a filter the list shows and lets
+  them clear, where the list had their own among it. All employees on Top
+  performers is only for whoever sees others' performance. Each number of
+  Attendance today opens a dialog with the names behind it, as far as its
+  reader sees others' attendance, read on the server. No migration, no new
+  permission.
 <!-- END LATER_CHANGES_PLAN.md -->
 
 <!-- BEGIN THIRD_CHANGES_PLAN.md -->

@@ -5,6 +5,7 @@ import { assertStepUp } from "@/lib/step-up"
 import { parsePaging } from "@/lib/pagination"
 import { createRecordSchema, updateRecordSchema } from "@/lib/validations/record.schema"
 import { recordsFilter } from "@/lib/record-expiry"
+import { isFilterPeriod } from "@/lib/appraisal-period"
 import { RecordService } from "@/lib/services/record.service"
 
 /**
@@ -24,12 +25,15 @@ export const GET = withStandardHandler(async (req, session) => {
     const expiry = recordsFilter(asked)
     if (asked && !expiry) return ApiResponse.badRequest("Filter by expiry with soon or expired.")
 
+    const expiredIn = searchParams.get("expiredIn")
+
     const result = await RecordService.list(session, {
         companyId: searchParams.get("companyId"),
         clientId: searchParams.get("clientId"),
         sectionId: searchParams.get("sectionId"),
         search: searchParams.get("search"),
         expiry,
+        expiredIn: isFilterPeriod(expiredIn) ? expiredIn : null,
         page,
         limit,
     })

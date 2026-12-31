@@ -74,16 +74,16 @@ describe("what waits for a decision", () => {
         expect(queues.map(q => q.key)).toEqual(DECISION_KEYS)
         expect(queues.map(q => q.count)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
         expect(Object.fromEntries(queues.map(q => [q.key, q.href]))).toEqual({
-            taskReviews: "/dashboard/tasks?status=PENDING_CONFIRMATION",
-            obligationApprovals: "/dashboard/obligations?status=PENDING_CONFIRMATION",
+            taskReviews: "/dashboard/tasks?status=PENDING_CONFIRMATION&toDecide=1",
+            obligationApprovals: "/dashboard/obligations?status=PENDING_CONFIRMATION&toDecide=1",
             taskRequests: "/dashboard/requests/task-requests?state=on_me",
             requests: "/dashboard/requests?tab=review&show=waiting",
             expenses: "/dashboard/costs?tab=expenses&status=WAITING",
             clientExpenses: "/dashboard/costs?tab=client-expenses&status=pending",
             clientFees: "/dashboard/costs?tab=client-expenses&fees=pending",
             facePhotos: "/dashboard/attendance?tab=face",
-            taskRatings: "/dashboard/tasks?status=AWAITING_RATING",
-            obligationRatings: "/dashboard/obligations?status=AWAITING_RATING",
+            taskRatings: "/dashboard/tasks?status=AWAITING_RATING&toDecide=1",
+            obligationRatings: "/dashboard/obligations?status=AWAITING_RATING&toDecide=1",
         })
     })
 
@@ -118,7 +118,7 @@ describe("what waits for a decision", () => {
         state.asked = []
         const [reviews] = await waitingForDecision(holding({ "tasks.view": "TEAM", "tasks.review": "TEAM" }))
         expect(whereOf("task")).toEqual({ companyId: "c1", status: "PENDING_CONFIRMATION", AND: [{ assignees: { some: { OR: [{ teamLeaderId: "u1" }, { id: "u1" }] } } }] })
-        expect(reviews.href).toBe("/dashboard/tasks?view=team&status=PENDING_CONFIRMATION")
+        expect(reviews.href).toBe("/dashboard/tasks?view=team&status=PENDING_CONFIRMATION&toDecide=1")
     })
 
     it("counts the team's alone where Home has that, still not what a company-wide reviewer may not decide: their own (review on PR 615)", async () => {
@@ -129,7 +129,7 @@ describe("what waits for a decision", () => {
             { assignees: { some: { OR: [{ teamLeaderId: "u1" }, { id: "u1" }] } } },
             { NOT: { OR: [{ assignees: me }, { formerAssignees: me }] } },
         ] })
-        expect(reviews.href).toBe("/dashboard/tasks?view=team&status=PENDING_CONFIRMATION")
+        expect(reviews.href).toBe("/dashboard/tasks?view=team&status=PENDING_CONFIRMATION&toDecide=1")
         // Each list that would show the company's opens on the team's too; one that reaches the team alone needs no telling.
         const hrefs = async (viewer: ReturnType<typeof holding>) => Object.fromEntries((await waitingForDecision(viewer, null, "TEAM")).map(q => [q.key, q.href]))
         const wide = { "expenses.approve": "COMPANY", "dayoff.approve": "COMPANY", "task_requests.approve": "COMPANY" }

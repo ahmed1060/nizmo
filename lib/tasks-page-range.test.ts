@@ -2,6 +2,10 @@ import { describe, it, expect, vi } from "vitest"
 import { withGrants } from "@/lib/permissions/test-actors"
 import { dueWeekTasks } from "@/lib/due-week"
 import { resolveTimeZone } from "@/lib/timezone"
+import { periodRange } from "@/lib/appraisal-period"
+import { countingWithin } from "@/lib/deadline-extension"
+import { seenAt } from "@/lib/permissions/home"
+import { tasksToDecide } from "@/lib/to-decide"
 
 /**
  * The Tasks list on a page past its last, as when its last task is deleted
@@ -88,6 +92,26 @@ describe("the Tasks list's Overdue filter (LATER_CHANGES_PLAN.md §7.73)", () =>
             status: { in: ["PENDING", "IN_PROGRESS"] },
             OR: [{ extendedTo: null, deadline: { lt: now } }, { extendedTo: { lt: now } }],
         }] })
+    })
+})
+
+describe("what a number on Home or in the month's report opened (LATER_CHANGES_PLAN.md §7.73, §7.74)", () => {
+    it("is the overdue tasks due in the report's month, by the date that counts", async () => {
+        expect(await open({ status: "OVERDUE", due: "2026-12-01..2026-12-31" }, 1)).toBe("shown")
+        const month = periodRange("2026-12-01..2026-12-31", new Date(), resolveTimeZone(null, null))!
+        expect(state.keys.where.AND).toHaveLength(2)
+        expect(state.keys.where.AND[1]).toEqual(countingWithin(month.gte, month.lt))
+        // No period at all, as an address typed wrong.
+        expect(await open({ due: "soon" }, 1)).toBe("shown")
+        expect(state.keys.where).toEqual({ companyId: "c1" })
+    })
+
+    it("is what waits for their own decision, their own tasks left out", async () => {
+        const admin = withGrants({ id: "admin", role: "ADMIN", companyId: "c1" })
+        expect(await open({ status: "PENDING_CONFIRMATION", toDecide: "1" }, 1)).toBe("shown")
+        expect(state.keys.where.AND).toContainEqual(tasksToDecide(admin))
+        expect(await open({ view: "team", toDecide: "1" }, 1)).toBe("shown")
+        expect(state.keys.where.AND).toContainEqual(tasksToDecide(seenAt(admin, "TEAM"), admin))
     })
 })
 

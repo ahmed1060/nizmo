@@ -1,6 +1,9 @@
 import { NOT_RATED_YET, UNRATED_COMPLETED } from "@/lib/rating"
-import { OVERDUE, overdueWork } from "@/lib/deadline-extension"
+import { countingWithin, OVERDUE, overdueWork } from "@/lib/deadline-extension"
 import { dueWeekObligations, isDueWeek } from "@/lib/due-week"
+import { obligationsToDecide } from "@/lib/to-decide"
+import { TO_DECIDE } from "@/lib/work-lists"
+import { seenAt } from "@/lib/permissions/home"
 import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth"
 import { accountRefusal } from "@/lib/account-refusal"
@@ -117,6 +120,15 @@ export default async function ObligationsPage(props: { searchParams: Promise<{ c
     // Completed in a period (LATER_CHANGES_PLAN.md §7.73).
     const completed = await periodIn((searchParams as any).completed, whereClause.companyId)
     if (completed) and(whereClause, obligationsCompletedIn(completed))
+    // Due in a period by the date that counts, as the month's report counts what's still late (§7.73).
+    const due = await periodIn((searchParams as any).due, whereClause.companyId)
+    if (due) and(whereClause, countingWithin(due.gte, due.lt))
+    // What waits for their own decision, as Home counts it (§7.74): their team's alone where the list is. Not
+    // for someone who sees only their own, whose list has nothing they may decide.
+    if ((searchParams as any)[TO_DECIDE] && scope !== null) {
+        const self = session?.user as any
+        and(whereClause, obligationsToDecide(searchParams.view === 'active' ? seenAt(self, 'TEAM') : self, self))
+    }
 
     // What the list shows, and nothing else of the row.
     const shown = {

@@ -27,7 +27,8 @@ export async function getSuperAdminOverviewStats() {
         // The businesses companies work for: clients (CLIENTS_PLAN.md
         // §0.1). The old Clients section's own list is gone; its records
         // are on each client now (§0.2).
-        prisma.client.count(),
+        // Those in use, as the Clients page it opens lists them.
+        prisma.client.count({ where: { archivedAt: null } }),
         prisma.task.groupBy({ by: ['status'], _count: true }),
         prisma.auditLog.count({
             where: { action: 'SYSTEM_API_ERROR', createdAt: { gte: oneDayAgo } }

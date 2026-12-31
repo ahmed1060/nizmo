@@ -23,6 +23,8 @@ import { useAdjustOnChange } from '@/lib/useAdjustOnChange'
 import { useCompanyChange } from '@/lib/useCompanyChange'
 import { useAddressPage, useAddressSearch, useAddressState } from '@/components/filters/useAddressState'
 import { recordsFilter, type RecordsFilter } from '@/lib/record-expiry'
+import { isFilterPeriod } from '@/lib/appraisal-period'
+import { PeriodSelect } from '@/components/filters/PeriodSelect'
 import RecordDialog from './RecordDialog'
 import RecordForm from './RecordForm'
 import RenewalDialog from './RenewalDocument'
@@ -72,6 +74,9 @@ export default function RecordsList({ clientId, sections = [], adding = false, o
     const { query, setQuery, search, clearSearch } = useAddressSearch(`${own}search`, setPage)
     const [asked, setExpiry] = useAddressState<string>(`${own}expiry`, '', raw => (clientId ? EXPIRIES.includes(raw) : recordsFilter(raw) !== null))
     const expiry: RecordsFilter | '' = recordsFilter(asked) ?? ''
+    // The month a company report's expired records fell in (LATER_CHANGES_PLAN.md §7.73): on every client's, with Expired alone.
+    const [askedPeriod, setExpiredIn] = useAddressState<string>('expiredIn', '', isFilterPeriod)
+    const expiredIn = !clientId && expiry === 'expired' ? askedPeriod : ''
     const [sectionId, setSectionId] = useAddressState<string>(`${own}section`, '', raw => sections.some(s => s.id === raw))
     const [viewing, setViewing] = useState<RecordItem | null>(null)
     const [editing, setEditing] = useState<RecordItem | null>(null)
@@ -80,6 +85,7 @@ export default function RecordsList({ clientId, sections = [], adding = false, o
     const params = new URLSearchParams({ page: String(page), limit: String(clientId ? CLIENT_PAGE_LIMIT : LIMIT) })
     if (search) params.set('search', search)
     if (expiry) params.set('expiry', expiry)
+    if (expiredIn) params.set('expiredIn', expiredIn)
     if (clientId) params.set('clientId', clientId)
     if (clientId && sectionId) params.set('sectionId', sectionId)
     if (!clientId && companyId) params.set('companyId', companyId)
@@ -123,8 +129,8 @@ export default function RecordsList({ clientId, sections = [], adding = false, o
             .catch(() => { /* the list is still there to find it in */ })
     }, [openRecordId, clientId])
 
-    const filtersOn = (expiry ? 1 : 0) + (sectionId ? 1 : 0)
-    const resetFilters = () => { clearSearch(); setExpiry(''); setSectionId(''); setPage(1) }
+    const filtersOn = (expiry ? 1 : 0) + (expiredIn ? 1 : 0) + (sectionId ? 1 : 0)
+    const resetFilters = () => { clearSearch(); setExpiry(''); setExpiredIn(''); setSectionId(''); setPage(1) }
     const changed = () => { void mutate(); onChanged?.() }
 
     const canEdit = can('records.contribute')
@@ -259,8 +265,10 @@ export default function RecordsList({ clientId, sections = [], adding = false, o
                     )}</Field>
                 )}
                 <Field label={t('records_col_expires')} hideLabel>{p => (
-                    <Select {...p} icon={HourglassIcon} value={expiry} onChange={e => { setExpiry(e.target.value); setPage(1) }} options={expiryOptions} />
+                    <Select {...p} icon={HourglassIcon} value={expiry} onChange={e => { setExpiry(e.target.value); setExpiredIn(''); setPage(1) }} options={expiryOptions} />
                 )}</Field>
+                {/* Here only while a link put it on, to say so and be cleared. */}
+                {expiredIn && <PeriodSelect about={t('records_expired_when')} value={expiredIn} onChange={period => { setExpiredIn(period); setPage(1) }} />}
             </FilterBar>
 
             {isLoading && !result && !failed

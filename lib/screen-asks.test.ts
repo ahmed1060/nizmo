@@ -508,6 +508,8 @@ const SCREENS: Record<string, Screen> = {
             // The company reports (LATER_CHANGES_PLAN.md §7.73): the page gives their button only to whoever they go to, and the route asks the same.
             "GET /api/company-reports/week": ANYONE,
             "GET /api/company-reports/month": ANYONE,
+            // The names behind Attendance today (§7.74): the card is drawn for whoever sees others' attendance, and the route asks the same.
+            "GET /api/attendance/today": ANYONE,
             // That they opened one, which clears their own red dot.
             "POST /api/company-reports/opened": ANYONE,
         },

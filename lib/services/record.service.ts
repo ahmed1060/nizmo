@@ -16,6 +16,7 @@ import { addDays, daysBetween, EXPIRES_SOON_DAYS, expiryDay, expiryRange, expiry
 import { ownFilePath, parseEarlierFiles, parseRecordFiles, storeEarlierFiles, storeRecordFiles, type EarlierRecordFile, type RecordFile } from "@/lib/record-files"
 import type { CreateRecordInput, CreateSectionInput, RenameSectionInput, RenewalInput, UpdateRecordInput } from "@/lib/validations/record.schema"
 import type { PersonNames } from "@/lib/names"
+import { periodDays } from "@/lib/appraisal-period"
 import { lockNotAvailable } from "@/lib/postgres-lock"
 
 /**
@@ -335,6 +336,8 @@ export type RecordListQuery = {
     search?: string | null
     /** On one client's page, Expiring soon and Expired are that client's, archived or not. */
     expiry?: RecordsFilter | null
+    /** With Expired, on every client's: only those whose date fell in this period (lib/appraisal-period.ts), as the month's report counts them (§7.73). */
+    expiredIn?: string | null
     page: number
     limit: number
 }
@@ -344,6 +347,7 @@ function expiryAlertRows(
     companyId: string | null,
     days: { timezone: string | null; today: string }[],
     query: Pick<RecordListQuery, "clientId" | "sectionId" | "search"> = {},
+    within: { from: string; to: string } | null = null,
 ) {
     const localDays = Prisma.join(days.map(({ timezone, today }) => Prisma.sql`(${timezone}::text, ${today}::date)`))
     const search = query.search?.trim()
@@ -363,6 +367,7 @@ function expiryAlertRows(
             ${query.sectionId ? Prisma.sql`AND s.id = ${query.sectionId}` : Prisma.empty}
             ${pattern ? Prisma.sql`AND (n.content ILIKE ${pattern} OR s.title ILIKE ${pattern}
                 OR c.name ILIKE ${pattern} OR c."nameAr" ILIKE ${pattern})` : Prisma.empty}
+            ${within ? Prisma.sql`AND n."expiryDate"::date BETWEEN ${within.from}::date AND ${within.to}::date` : Prisma.empty}
     `
 }
 
@@ -414,6 +419,8 @@ export class RecordService {
             const dayEnd = dayEndsAt(days ? days.map(d => d.timezone) : [zone])
             if (!localDays.length) return { data: [] as RecordRow[], total: 0, today, dayEndsAt: dayEnd }
             const expired = expiry === "expired"
+            const [year, month] = today.split("-").map(Number)
+            const within = expired && query.expiredIn ? periodDays(query.expiredIn, { year, month }) : null
             const order = expired ? Prisma.sql`DESC` : Prisma.sql`ASC`
             const result = await prisma.$transaction(async tx => {
                 const [summary] = await tx.$queryRaw<{
@@ -421,7 +428,7 @@ export class RecordService {
                     page: { id: string; daysLeft: number }[]
                 }[]>`
                     WITH matching AS (
-                        SELECT * FROM (${expiryAlertRows(companyId ?? null, localDays, query)}) AS records
+                        SELECT * FROM (${expiryAlertRows(companyId ?? null, localDays, query, within)}) AS records
                         WHERE ${EXPIRY_FILTERS[expiry]}
                     )
                     SELECT (SELECT COUNT(*)::int FROM matching) AS total,

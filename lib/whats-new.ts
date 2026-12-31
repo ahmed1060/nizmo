@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-31",
+        en: "On the Dashboard, each number in Attendance today now opens the names behind it: who came and when, who is on leave or a mission, and who hasn't been recorded yet. Your punch today opens that day's punches, your day off credit and your bonuses and deductions open your history, and what waits for your decision opens only what you decide.",
+        ar: "في لوحة التحكم، أصبح كل رقم في «الحضور اليوم» يفتح الأسماء التي وراءه: من حضر ومتى، ومن في إجازة أو مأمورية، ومن لم يسجّل بعد. وتفتح «بصمتك اليوم» بصمات ذلك اليوم، ويفتح رصيد إجازاتك ومكافآتك وخصوماتك سجلك، ويفتح ما ينتظر قرارك ما تقرره أنت فقط.",
+    },
+    {
+        on: "2026-12-31",
         en: "Give custody now shows what it comes to right under the amount, as you type it. A balance below zero is shown as the amount still owed to that person, in place of a number with a minus. Given for a task or a client, it says how much is held for that task or client alone.",
         ar: "أصبحت نافذة صرف العهدة تعرض النتيجة أسفل المبلغ مباشرةً أثناء كتابته. ويظهر الرصيد الأقل من الصفر على أنه المبلغ المستحق لصاحب العهدة، بدلًا من رقم بعلامة سالب. وعند صرفها لمهمة أو لعميل، يظهر المبلغ على أنه المخصّص لهذه المهمة أو لهذا العميل وحده.",
     },

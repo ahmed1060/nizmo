@@ -35,7 +35,8 @@ import { useAddressPage, useAddressSearch, useAddressState } from '@/components/
  * list, a table on computers and cards on phones, of each company's
  * subscription and package. It opens on the ones that need attention, the
  * only question worth asking on a Monday morning; All companies is the other
- * tab, kept in the address (`?show=all`). Each company's settings, payments,
+ * tab, kept in the address (`?show=all`); the banned ones (`?show=banned`) are what
+ * their number on Home opens. Each company's settings, payments,
  * Edit, Ban and Delete are in its menu.
  */
 type Company = {
@@ -49,7 +50,7 @@ type Company = {
     hasUnpaidPayment?: boolean
     subscription?: { state: SubscriptionState; date: string | null; daysRemaining: number | null }
 }
-type Listed = { data: Company[]; total: number; totalPages: number; totalCompanies: number; needsAttentionCount: number }
+type Listed = { data: Company[]; total: number; totalPages: number; totalCompanies: number; needsAttentionCount: number; bannedCount?: number }
 type Sort = 'date' | 'name'
 const LIMIT = 10
 
@@ -64,6 +65,8 @@ export default function CompaniesPage() {
     const params = useSearchParams()
     const pathname = usePathname()
     const all = params.get('show') === 'all'
+    // The banned ones, opened from their number on the Super Admin's Home: a tab only while it's the one shown.
+    const bannedOnly = params.get('show') === 'banned'
 
     // Kept in the address, so coming back to the list finds it as it was left.
     // Another tab, sort or search starts from its first page: page 3 of a
@@ -84,7 +87,7 @@ export default function CompaniesPage() {
     // answer tagged with what it was asked for: when one fails, the list says
     // so, rather than leave the last one's rows under the new search (Codex
     // on PR 171). A failed refresh of the rows on screen leaves them up.
-    const listUrl = isSuperAdmin ? `/api/companies?page=${page}&limit=${LIMIT}&filter=${all ? 'all' : 'needs-attention'}&sort=${sort}&search=${encodeURIComponent(search)}&lang=${locale}` : null
+    const listUrl = isSuperAdmin ? `/api/companies?page=${page}&limit=${LIMIT}&filter=${all ? 'all' : bannedOnly ? 'banned' : 'needs-attention'}&sort=${sort}&search=${encodeURIComponent(search)}&lang=${locale}` : null
     const { data, error, isValidating, mutate } = useSWR(scopedKey(listUrl, ''), scopedFetcher, { keepPreviousData: true })
     const failed = loadFailed(data, error, listUrl)
     const listed: Listed | null = failed ? null : forScope(data, '')?.data ?? null
@@ -174,6 +177,8 @@ export default function CompaniesPage() {
 
     const empty = search
         ? <EmptyState icon={MagnifyingGlassIcon} title={t('companies_none_match')} />
+        : bannedOnly
+            ? <EmptyState icon={CheckCircleIcon} title={t('companies_none_banned')} action={<ButtonLink href={tabHref('all')}>{t('companies_show_all')}</ButtonLink>} />
         : !all
             ? <EmptyState icon={CheckCircleIcon} title={t('nothing_needs_attention')} action={<ButtonLink href={tabHref('all')}>{t('companies_show_all')}</ButtonLink>} />
             : <EmptyState icon={BuildingsIcon} title={t('companies_none')} />
@@ -223,8 +228,9 @@ export default function CompaniesPage() {
                 action={<Button variant="primary" icon={PlusIcon} onClick={() => setEditing('new')}>{t('companies_add')}</Button>}
             />
             <TabLinks label={t('companies_tabs')} items={[
-                { href: tabHref(''), label: tab(t('needs_attention_filter'), listed?.needsAttentionCount), current: !all },
+                { href: tabHref(''), label: tab(t('needs_attention_filter'), listed?.needsAttentionCount), current: !all && !bannedOnly },
                 { href: tabHref('all'), label: tab(t('companies_tab_all'), listed?.totalCompanies), current: all },
+                ...(bannedOnly ? [{ href: tabHref('banned'), label: tab(t('banned_companies'), listed?.bannedCount), current: true }] : []),
             ]} />
             <FilterBar
                 search={<Field label={t('companies_search')} hideLabel>{p => (

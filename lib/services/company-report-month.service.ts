@@ -91,8 +91,8 @@ async function workOf(reader: Reader, month: Range, before: Range, asked: string
         tasks: tasks && { count: doneTasks.length, href: tasks.href({ completed: asked }), before: tasksBefore.length },
         obligations: obligations && { count: doneObligations.length, href: obligations.href({ completed: asked }), before: obligationsBefore.length },
         onTime: onTime && { ...onTime, before: onTimeOf([...tasksBefore, ...obligationsBefore]) },
-        lateTasks: late(lateTasks, tasks?.href({ status: OVERDUE })),
-        lateObligations: late(lateObligations, obligations?.href({ status: OVERDUE })),
+        lateTasks: late(lateTasks, tasks?.href({ status: OVERDUE, due: asked })),
+        lateObligations: late(lateObligations, obligations?.href({ status: OVERDUE, due: asked })),
     }
 }
 
@@ -115,7 +115,7 @@ async function expensesOf(reader: Reader, month: Range, before: Range, asked: st
     return staff || clients ? { staff, clients } : null
 }
 
-/** Active clients' whose date fell in the month and is still that one; the Records page's Expired filter, active clients' alone, has them among the rest. */
+/** Active clients' whose date fell in the month and is still that one; the Records page's Expired filter, active clients' alone, has them once kept to the month. */
 async function recordsOf(reader: Reader, { from, to }: ReportPeriod, daysAgo: DaysAgo): Promise<OverdueLine | null> {
     if (!sessionHasModule({ user: reader }, "RECORDS") || !can(reader, "records.view", { companyId: reader.companyId })) return null
     const { _count, _min } = await prisma.clientRecord.aggregate({
@@ -123,5 +123,5 @@ async function recordsOf(reader: Reader, { from, to }: ReportPeriod, daysAgo: Da
         _count: { _all: true }, _min: { expiryDate: true },
     })
     if (!_count._all) return null
-    return { count: _count._all, href: "/dashboard/records?expiry=expired", oldestDays: daysAgo(_min.expiryDate!.toISOString().slice(0, 10)) }
+    return { count: _count._all, href: `/dashboard/records?expiry=expired&expiredIn=${customPeriod(from, to)}`, oldestDays: daysAgo(_min.expiryDate!.toISOString().slice(0, 10)) }
 }

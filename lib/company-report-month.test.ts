@@ -96,7 +96,7 @@ describe("what the month's report says", () => {
 
     it("has what was due that month and still isn't done", async () => {
         const { work } = await monthReport(owner, NOW)
-        expect(work!.lateTasks).toEqual({ count: 2, href: "/dashboard/tasks?status=OVERDUE", oldestDays: 12 })
+        expect(work!.lateTasks).toEqual({ count: 2, href: "/dashboard/tasks?status=OVERDUE&due=2026-12-01..2026-12-31", oldestDays: 12 })
         expect(work!.lateObligations).toBeNull()
         const { where } = state.asked.find(a => a.of === "task" && isLate(JSON.stringify(a.where)))!
         const month = { gte: new Date(DECEMBER), lt: new Date("2026-12-31T22:00:00Z") }
@@ -114,7 +114,7 @@ describe("what the month's report says", () => {
     })
 
     it("has active clients' records whose date fell in the month and is still that one, as the Records page's Expired filter does", async () => {
-        expect((await monthReport(owner, NOW)).records).toEqual({ count: 2, href: "/dashboard/records?expiry=expired", oldestDays: 20 })
+        expect((await monthReport(owner, NOW)).records).toEqual({ count: 2, href: "/dashboard/records?expiry=expired&expiredIn=2026-12-01..2026-12-31", oldestDays: 20 })
         const { where } = state.asked.find(a => a.of === "clientRecord")!
         expect(where.section).toEqual({ client: { companyId: "c1", archivedAt: null } })
         expect(where.expiryDate).toEqual({ gte: new Date("2026-12-01T00:00:00Z"), lte: new Date("2026-12-31T00:00:00Z") })

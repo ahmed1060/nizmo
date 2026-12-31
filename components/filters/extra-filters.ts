@@ -1,4 +1,5 @@
 import type { ExtraFilter } from '@/components/locations/usePlaceFilters'
+import { TO_DECIDE } from '@/lib/work-lists'
 
 /** A filter's options for what's picked in the others, as a location's follow its client's. */
 export function optionsOf(filter: ExtraFilter, picked: Record<string, string>) {
@@ -12,6 +13,15 @@ export function optionsOf(filter: ExtraFilter, picked: Record<string, string>) {
  */
 export function teamFilter(view: string | null, label: string, everyone: string, team: string): ExtraFilter[] {
     return view ? [{ key: 'view', label, value: view, options: [{ value: '', label: everyone }, { value: view, label: team }] }] : []
+}
+
+/**
+ * A list narrowed to what waits for the viewer's own decision, opened from
+ * the number on Home that counted it (§7.74): a filter that says so and takes
+ * them back to all of it. There only while it's on.
+ */
+export function toDecideFilter(on: boolean, label: string, all: string, mine: string): ExtraFilter[] {
+    return on ? [{ key: TO_DECIDE, label, value: '1', options: [{ value: '', label: all }, { value: '1', label: mine }] }] : []
 }
 
 /**

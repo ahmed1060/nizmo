@@ -4,9 +4,10 @@ import { prisma } from "@/lib/prisma"
 import { decidedBySaved } from "@/lib/decided-by"
 import type { NoticeParam } from "@/lib/notice"
 import { sessionParam } from "@/lib/notice-names"
-import { can, canCompanyWide, grantFor } from "@/lib/permissions/can"
+import { can, canCompanyWide } from "@/lib/permissions/can"
 import { holdersOf } from "@/lib/permissions/holders"
-import { scopesToTeam, assignedToReportsWhere, and } from "@/lib/team-scope"
+import { scopesToTeam } from "@/lib/team-scope"
+import { obligationsToApprove } from "@/lib/to-decide"
 import { isTeamWork } from "@/lib/security"
 import { holdsTypedPoints } from "@/lib/rating"
 import { lockRatingApproval, tellCompletedUnrated } from "./optional-rating.service"
@@ -993,12 +994,8 @@ export class ObligationService {
 
     /** Which those are; null for someone who approves none. */
     private static forApproval(user: { id: string; companyId?: string | null; role?: string; grants?: string }, self: typeof user): Prisma.ObligationWhereInput | null {
-        const scope = grantFor(user as never, "obligations.approve")
-        if (!scope || !user.companyId) return null
-        const where: Prisma.ObligationWhereInput = { companyId: user.companyId, status: 'PENDING_CONFIRMATION' }
-        if (scope === 'TEAM') and(where as never, assignedToReportsWhere(user.id))
-        if (grantFor(self as never, "obligations.approve") !== 'TEAM') and(where as never, { NOT: { assignees: { some: { id: user.id } } } })
-        return where
+        const waiting = obligationsToApprove(user as never, self as never)
+        return waiting && user.companyId ? { companyId: user.companyId, ...waiting } : null
     }
 
     /** When the one that has waited longest for them was handed in (§7.73); null where one of them has no such date. */

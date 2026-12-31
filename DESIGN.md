@@ -1422,8 +1422,8 @@ These are built once, in the building-blocks PR, and every page uses them
   counts the company's, the team's or one's own, is picked in the role's
   permissions, never told from its name, and shows no more than they let the
   person see:
-  - **Your punch today** («بصمتك اليوم»), first of all, a line card opening My
-    attendance, for whoever has attendance of their own, so not an owner: the
+  - **Your punch today** («بصمتك اليوم»), first of all, a line card opening
+    that day's punches, for whoever has attendance of their own, so not an owner: the
     time they came, the time they left once they have, with "—" until then,
     and the day in a word. Late says by how long, only past the policy's
     grace, less any permission hours or mission. Before the first punch it
@@ -1438,7 +1438,9 @@ These are built once, in the building-blocks PR, and every page uses them
     place that says them. Each opens its list on exactly what it counts, by a
     filter the list's bar shows and Reset clears: Task requests on Waiting on
     you («بانتظارك»), those to review and those ready to create, and recurring
-    fees on those waiting for approval, alone on the Client expenses tab.
+    fees on those waiting for approval, alone on the Client expenses tab. Tasks
+    and Obligations open on Waiting for your decision («بانتظار قرارك»), which
+    leaves out what the reader may not decide, such as their own.
   - **Overdue tasks beside Overdue obligations:** how many, in
     `--problem-text` by the title, the three longest overdue, and View all,
     opening the list on Overdue. A kind with none isn't there; with neither,
@@ -1457,15 +1459,19 @@ These are built once, in the building-blocks PR, and every page uses them
     Expired, then Expiring soon, within 30 days as the badge is. It's there
     while either is above zero.
   - **Attendance today** («الحضور اليوم»), beside it, for whoever sees other
-    people's attendance, as far as they see it: how many came, opening today's
-    punches, how many are on leave, on a mission where there are any, and
-    haven't punched yet. Someone with a day off isn't counted; with nobody due,
+    people's attendance, as far as they see it: how many came, are on leave,
+    on a mission where there are any, and haven't punched yet. Each number is a
+    button that opens a dialog, 520px wide, with the names behind it: a tab for
+    each number, and the names scrolling under them in a room of one height,
+    those who came in the order they did, with the time, and View punches. Someone with a day off isn't counted; with nobody due,
     it says so.
   - **Top performers beside the tasks' donut,** the donut compact.
-  - **Day off credit beside Your ratings:** the credit's donut, compact, with
-    the latest request under it, for whoever asks for leave of their own.
+  - **Day off credit beside Your ratings:** the credit's donut, compact,
+    opening one's own history, with the latest request under it, for whoever
+    asks for leave of their own. The ratings open one's own page.
   - **Bonuses and deductions this month,** a line card, last: everyone's, as
-    far as Salary view reaches, or one's own, titled as theirs.
+    far as Salary view reaches, opening the month's payroll for whoever sees
+    it, or one's own, titled as theirs, opening their salary history.
   - **With no section at all,** the greeting and the buttons.
   - **The Super Admin's** starts with what needs attention, then the counts and
     the donut. With a company picked in the top bar, it's that company's Home.
@@ -5545,3 +5551,4 @@ changed:
 - **2026-12-31:** Installed from the browser, the site has the company's name and mark (§5.1), and the sign-in page has a line on a phone that says to sign in first (§5.5, Sign-in; `THIRD_CHANGES_PLAN.md` §1.4).
 - **2026-12-31:** The offer to install the site, a note above the first page that Not now moves to the bell (§5.1, §5.5, `THIRD_CHANGES_PLAN.md` §1.4).
 - **2026-12-31:** The phone's whole screen in one colour, in the app and on the home screen (§5.1, `UI_PLAN.md` §4.7), the side bar's drawer under the finger from the first third of the screen, round on the page's side, and the side bar floating on a computer (§4.2, §4.3, §5.1, §8, `UI_PLAN.md` §4.8), as the approved mockup draws them.
+- **2026-12-31:** Home's links open what they say, and each number of Attendance today opens a dialog with its names (§5.5, `LATER_CHANGES_PLAN.md` §7.74), as the approved mockup draws it. A filter a link alone puts on, Waiting for your decision or the month work was due in, is in the bar only while it's on (§5.4).

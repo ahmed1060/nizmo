@@ -778,7 +778,7 @@ export class CompanyService {
     static async listWithSubscription(options: {
         page?: number
         limit?: number
-        filter?: 'all' | 'needs-attention'
+        filter?: 'all' | 'needs-attention' | 'banned'
         sort?: 'name' | 'date'
         /** Part of a name, in either language, any case (the Super Admin's pages part 3a; PR 410). The counts stay the whole list's. */
         search?: string
@@ -847,7 +847,8 @@ export class CompanyService {
         })
 
         const found = search.trim() ? rows.filter(r => companyMatches(r, search)) : rows
-        const filtered = filter === 'needs-attention' ? found.filter(r => r.needsAttention) : found
+        const filtered = filter === 'needs-attention' ? found.filter(r => r.needsAttention)
+            : filter === 'banned' ? found.filter(r => r.isBanned) : found
 
         const sorted = sort === 'date'
             ? [...filtered].sort((a, b) => {
@@ -875,6 +876,7 @@ export class CompanyService {
             // and can tell "nothing needs attention" apart from "no companies".
             totalCompanies: rows.length,
             needsAttentionCount: rows.filter(r => r.needsAttention).length,
+            bannedCount: rows.filter(r => r.isBanned).length,
         }
     }
 

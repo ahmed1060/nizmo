@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-31",
+        prs: [674],
+        en: "Your Home's Banned companies and Total companies open those companies, and its tasks and clients now open their lists. Task reviews, approvals and ratings open Tasks and Obligations with toDecide=1, counted and listed by the same rule (lib/to-decide.ts). The month report's late work and expired records open that month alone (due, expiredIn). Attendance today's names come from GET /api/attendance/today, within the reader's reach on Home and attendance.view_team. No migration, no new permission.",
+        ar: "في صفحتك الرئيسية، يفتح رقما الشركات المحظورة وإجمالي الشركات تلك الشركات، وأصبحت المهام والعملاء يفتحان قائمتيهما. وتفتح مراجعات المهام والاعتمادات والتقييمات قائمتي المهام والالتزامات مع toDecide=1، بالقاعدة نفسها في العدّ والعرض (lib/to-decide.ts). ويفتح المتأخر والسجلات المنتهية في تقرير الشهر ما يخص ذلك الشهر وحده (due وexpiredIn). وتأتي أسماء «الحضور اليوم» من GET /api/attendance/today، في حدود ما يراه القارئ في الصفحة الرئيسية وattendance.view_team. بلا ترحيل ولا صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-31",
         prs: [662],
         en: "Give custody's form (CashAdvanceDialog) shows the recipient's balance before and after under the amount, then what's left at the source. A running balance below zero reads as what the company owes, with no minus (givenBalances in lib/cash-advances.ts). Custody for a task or a client reads as held for that alone. Nothing is worked out differently. No migration, no new permission.",
         ar: "تعرض نافذة صرف العهدة (CashAdvanceDialog) رصيد المستلم قبل التحويل وبعده أسفل المبلغ، ثم المتبقي في المصدر. ويظهر الرصيد العام الأقل من الصفر على أنه المستحق على الشركة، دون علامة سالب (givenBalances في lib/cash-advances.ts). وتظهر العهدة لمهمة أو لعميل على أنها المخصّص لها أو له وحده. ولم تتغير طريقة الحساب. بلا ترحيل ولا صلاحية جديدة.",

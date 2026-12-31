@@ -1,4 +1,5 @@
 import { beforeAll, beforeEach, describe, it, expect, vi } from "vitest"
+import { readFileSync } from "node:fs"
 import { renderToStaticMarkup } from "react-dom/server"
 import { en } from "./translations/en"
 import { serializeAccess, type Bundle } from "./features/bundles"
@@ -308,16 +309,16 @@ describe("one's own dashboard", () => {
 })
 
 describe("today's attendance (the owner, 24 December)", () => {
-    it("is one's own punch first of all, opening their attendance", async () => {
+    it("is one's own punch first of all, opening that day's punches", async () => {
         state.attendance.own = { state: "LATE", arrived: "2026-12-24T09:20:00", left: null, lateMinutes: 20 }
         const html = await home(at("EMPLOYEE"))
-        expect(html).toContain(`href="/dashboard/attendance?tab=days">`)
+        expect(html).toContain(`href="/dashboard/attendance?tab=punches&amp;year=2026&amp;month=12&amp;day=24">`)
         expect(html).toMatch(new RegExp(`${en.home_punch_arrived}: <strong>9:20\\s*am</strong>`, "i"))
         expect(html).toContain(`${en.home_punch_left}: <strong>—</strong>`)
         expect(html).toContain('<span class="ui-badge ui-badge-waiting">Late: 20 minutes</span>')
         expect(html.indexOf(en.home_punch)).toBeLessThan(html.indexOf(en.home_overdue_work))
-        // Whoever sees others' has everyone's days there, so theirs are picked out.
-        expect(await home(at("ADMIN"))).toContain('href="/dashboard/attendance?tab=days&amp;daysOf=a1">')
+        // Whoever sees others' has everyone's punches there, so theirs are picked out.
+        expect(await home(at("ADMIN"))).toContain('href="/dashboard/attendance?tab=punches&amp;year=2026&amp;month=12&amp;day=24&amp;punchesOf=a1">')
     })
 
     it("has no times before the first punch, and isn't there for someone with no attendance, as an owner", async () => {
@@ -329,16 +330,15 @@ describe("today's attendance (the owner, 24 December)", () => {
         expect(await home(at("ADMIN"))).not.toContain(en.home_punch)
     })
 
-    it("is one line of how many came, for whoever sees others', opening today's punches", async () => {
+    it("is one line of how many came, for whoever sees others', each number a button that opens its names", async () => {
         state.attendance.team = { came: 14, onLeave: 1, onMission: 0, notYet: 3 }
         const html = await home(at("ADMIN"))
         expect(html).toContain(line(en.home_attendance_today))
         for (const words of [`${en.home_attendance_came} 14`, `${en.audit_value_LEAVE} 1`, `${en.home_attendance_not_yet} 3`]) expect(html).toContain(words)
         expect(html).not.toContain(en.audit_value_MISSION)
-        expect(html).toMatch(/href="\/dashboard\/attendance\?tab=punches&amp;year=\d{4}&amp;month=\d+&amp;day=\d+"/)
-        // Counted for their team alone, it opens the team's (review on PR 615).
-        const team = { user: { id: ids.ADMIN, role: "ADMIN", companyId: "c1", firstName: "Amal", grants: encodeGrants({ "attendance.view_team": "COMPANY", "dashboard.attendance": "TEAM" } as any) } }
-        expect(await home(team)).toMatch(/href="\/dashboard\/attendance\?tab=punches&amp;[^"]*&amp;punchesOf=team"/)
+        expect(html.match(/<button type="button" class="ui-line-card-link" aria-haspopup="dialog">/g)).toHaveLength(3)
+        // Counted for their team alone, its way to the punches opens the team's (review on PR 615).
+        expect(readFileSync("app/(dashboard)/dashboard/page.tsx", "utf8")).toContain("if (shows.attendance === 'TEAM' && !scopesToTeam(viewer, 'attendance.view_team')) punches.set('punchesOf', 'team')")
         state.attendance.team = { came: 0, onLeave: 0, onMission: 0, notYet: 0 }
         expect(await home(at("ADMIN"))).toContain(en.home_attendance_nobody)
     })
