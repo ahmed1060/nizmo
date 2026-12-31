@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-31",
+        prs: [677],
+        en: "Whoever is on an open task or obligation (PENDING, IN_PROGRESS or PENDING_CONFIRMATION) sees its client as those on it do. It's part of the one rule, lib/services/client-visibility.ts, for queries and SQL alike, and is read from Task, Obligation and their assignees each time, so nothing is written to ClientStaff. A task's former assignees don't count, nor an earlier repeat of an obligation that's closed. Notices of the client's records and tax position that go to whoever sees it reach them too, by their role's permissions. No migration, no new permission.",
+        ar: "أصبح من لديه مهمة أو التزام مفتوح (PENDING أو IN_PROGRESS أو PENDING_CONFIRMATION) يظهر له عميل هذا العمل كما يظهر للمضافين إليه. وهو جزء من القاعدة الواحدة في lib/services/client-visibility.ts، في الاستعلامات وSQL معًا، ويُقرأ من المهام والالتزامات ومن عليها في كل مرة، فلا يُكتب شيء في ClientStaff. ولا يُحتسب من نُقلت عنه المهمة، ولا التكرار السابق المغلق من الالتزام. وتصله كذلك إشعارات سجلات العميل وموقفه الضريبي الموجهة إلى من يظهر له العميل، بحسب صلاحيات دوره. بلا ترحيل ولا صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-31",
         prs: [667],
         en: "The nightly clean-up deletes raw punches once their own year and the next are over, only those on days a payroll or a final settlement locked: 2026's from January 2028 (lib/services/attendance-punch-retention.service.ts). Attendance days and payslips stay as they are, each deletion is in the audit log, and a paid month that old isn't worked out again. No migration, no new permission.",
         ar: "تحذف المهمة الليلية البصمات الخام بعد انتهاء سنتها والسنة التالية لها، وفقط ما كان منها في أيام أقفلها كشف رواتب أو تسوية نهائية: بصمات ٢٠٢٦ بدءًا من يناير ٢٠٢٨ (lib/services/attendance-punch-retention.service.ts). وتبقى أيام الحضور وقسائم الرواتب كما هي، ويُسجَّل كل حذف في سجل المراجعة، ولا يُعاد حساب شهر مصروف بهذا القِدم. بلا ترحيل ولا صلاحية جديدة.",

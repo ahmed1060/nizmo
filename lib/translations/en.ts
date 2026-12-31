@@ -4858,7 +4858,7 @@ export const en = {
         perm_records_delete: "Delete records and sections",
         perm_clients_view: "See clients",
         perm_clients_view_all: "See all clients",
-        roles_clients_view_hint: "Only the clients they're responsible for.",
+        roles_clients_view_hint: "The clients they're responsible for or were added to, and any they have an open task or obligation for.",
         roles_clients_view_all_hint: "Every client of the company, those nobody is responsible for among them.",
         perm_clients_manage: "Manage clients",
         perm_clients_create: "Add clients",

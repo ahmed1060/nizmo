@@ -3,9 +3,11 @@ import { readFileSync } from "node:fs"
 import { withGrants } from "./permissions/test-actors"
 
 /**
- * A renewal's task given to someone who isn't on its client (CLIENTS_PLAN.md
- * §9.2): they see the client's name on it, and neither read nor write the
- * record behind it. They hand the task in as one who can't renew it does.
+ * A renewal's task and the record behind it (CLIENTS_PLAN.md §9.2): it's
+ * read and renewed by whoever sees the record's client, as the task's people
+ * do while it's open (lib/client-visibility.test.ts). One who doesn't, as
+ * where the task was moved to another client, hands it in as one who can't
+ * renew it does.
  */
 
 const { reads, prisma } = vi.hoisted(() => {
@@ -34,7 +36,7 @@ describe("a renewal's task", () => {
         expect(await mayRenew(as("a1", "ADMIN"))).toBe(true)
     })
 
-    it("doesn't for one who isn't on the client, whatever they may do with records", async () => {
+    it("doesn't for one who doesn't see the client, whatever they may do with records", async () => {
         reads.on = ["someone-else"]
         expect(await mayRenew(as("l1", "TEAM_LEADER"))).toBe(false)
     })
