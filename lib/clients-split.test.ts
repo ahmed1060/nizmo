@@ -6,6 +6,7 @@ import { PERMISSION_GROUPS } from "@/lib/permissions/matrix"
 import { BUILT_IN_GRANTS } from "@/lib/permissions/built-in"
 import { stepUpConfirmed } from "@/lib/permissions/test-actors"
 import { state, prismaMock, url, withBody } from "@/lib/permissions/client-access.harness"
+import { planPart } from "./plan-part"
 import { en } from "./translations/en"
 import { ar } from "./translations/ar"
 
@@ -161,7 +162,7 @@ describe("the screens", () => {
     })
 
     it("lists each part, with its routes, in the roles plan", () => {
-        const plan = readFileSync("ROLES_PLAN.md", "utf8")
+        const plan = planPart("ROLES_PLAN.md")
         const row = (p: string) => plan.split("\n").find(l => l.startsWith("|") && l.includes(`\`${p}\` |`))
         expect(row("clients.create")).toContain("`POST /clients`")
         expect(row("clients.edit")).toContain("`PUT /clients`")

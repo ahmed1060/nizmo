@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
 import { readFileSync } from "node:fs"
+import { planPart } from "./plan-part"
 import { PERMISSIONS, CATALOGUE_VERSION } from "@/lib/permissions/catalogue"
 import { encodeGrants, type Grants } from "@/lib/permissions/grants"
 import { PERMISSION_GROUPS } from "@/lib/permissions/matrix"
@@ -231,7 +232,7 @@ describe("the screens", () => {
     })
 
     it("list each part, with its routes, in the roles plan", () => {
-        const plan = read("ROLES_PLAN.md")
+        const plan = planPart("ROLES_PLAN.md")
         const row = (p: string) => plan.split("\n").find(l => l.startsWith("|") && l.includes(`\`${p}\` |`))
         expect(row("obligations.create")).toContain("`POST /obligations`")
         expect(row("obligations.edit")).toContain("`PUT /obligations/[id]`")

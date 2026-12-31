@@ -163,7 +163,7 @@ describe("the app's Arabic, part 3: every other command", () => {
     it("keeps the direction marks and the names of keys and files as they were", () => {
         expect(ar.punch_import_hint).toContain("(\u200E.xlsx أو \u200E.csv)")
         expect(ar.face_rekey_same_key).toContain("FACE_PHOTO_KEY على Vercel")
-        expect(ar.face_sys_hint).toContain("(يُنظر ATTENDANCE_PLAN.md §10)")
+        expect(ar.face_sys_hint).toContain("(يُنظر ATTENDANCE_PLAN.md §10 في MIGHTY_PLAN.md)")
     })
 
     it("changes nothing in English", () => {
