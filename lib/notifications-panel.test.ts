@@ -208,12 +208,20 @@ describe("the panel", () => {
     it("links document alerts to a fresh page load at the shared section", async () => {
         const html = await panel({ notices: [notice({ type: "CLIENT_DOCUMENT_FILE_ADDED", relatedId: "section 1" })] })
         expect(html).toContain('href="/portal/documents?section=section%201"')
-        expect(source()).toContain('const NoticeLink = isDocumentNotice(n.type) || n.type === CLIENT_TAX_NOTICE ? "a" : Link')
+        expect(source()).toContain('const NoticeLink = isDocumentNotice(n.type) || n.type === CLIENT_TAX_NOTICE || n.type === CLIENT_TAX_POSITION ? "a" : Link')
     })
 
     it("opens the Tax Authority's page from its notification, about one line or only counting them", async () => {
         const html = await panel({ notices: [notice({ type: "CLIENT_TAX_NOTICE", relatedId: "n1" }), notice({ id: "n9", type: "CLIENT_TAX_NOTICE", relatedId: null })] })
         expect(html.match(/href="\/portal\/tax-authority"/g)).toHaveLength(2)
+    })
+
+    it("opens the tax position from the notification that it was updated, in the reader's language", async () => {
+        const updated = notice({ type: "CLIENT_TAX_POSITION", relatedId: null, messageKey: "notice_portal_tax_position", messageParams: { sharedEventId: "tax-position:k1:2026-12-31" } })
+        const html = await panel({ notices: [updated] }, "ar")
+        expect(html).toContain('href="/portal"')
+        expect(html).toContain('<span class="ui-notice-text">تم تحديث الموقف الضريبي.</span>')
+        expect(await panel({ notices: [updated] })).toContain('<span class="ui-notice-text">The tax position was updated.</span>')
     })
 
     it("does not expose read status or marking controls in a client preview", async () => {

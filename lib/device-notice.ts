@@ -174,6 +174,7 @@ export const DEVICE_RULES: Record<NoticeKey, DeviceRule | typeof BELL | typeof P
     notice_portal_tax_ALERTS: client("push_client_tax"),
     notice_portal_tax_BELL: client("push_client_tax"),
     notice_portal_tax_more: client("push_client_tax"),
+    notice_portal_tax_position: client("push_client_tax_position"),
     notice_portal_section_shared: client("push_client_documents"),
     notice_portal_record_added: client("push_client_documents"),
     notice_portal_file_added: client("push_client_documents"),

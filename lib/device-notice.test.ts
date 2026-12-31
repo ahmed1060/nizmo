@@ -108,6 +108,12 @@ describe("what a lock screen says", () => {
         }
     })
 
+    it("tells a client their tax position was updated, and no figure of it", () => {
+        expect(deviceText(["notice_portal_tax_position"], tEn, "en", { sharedEventId: "tax-position:k1:2026-12-31" })).toBe("The tax position was updated.")
+        expect(deviceText(["notice_portal_tax_position"], tAr, "ar")).toBe("تم تحديث الموقف الضريبي.")
+        expect(deviceRule("notice_portal_tax_position")?.kind).toBe("CLIENT")
+    })
+
     it("tells a tax server gone silent from a fingerprint terminal, to the company's own and to a Super Admin", () => {
         for (const key of ["notice_tax_server_silent", "notice_tax_server_in_company"]) {
             expect(deviceText([key], tEn, "en"), key).toBe("Nothing is arriving from the office's tax server.")

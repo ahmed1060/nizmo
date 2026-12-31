@@ -10,6 +10,7 @@ import { changesOf } from "@/lib/audit-changes"
 import type { AuthenticatedTaxServer } from "@/lib/services/tax-server.service"
 import { dateOf, heldSource, replaceClaims } from "@/lib/services/tax-claim.service"
 import { sendTaxUpdateEmails, TAX_EMAILS_WITHIN_MS, taxEmailPlan, type TaxEmailPlan } from "@/lib/services/tax-update-email.service"
+import { tellPositionUpdated } from "@/lib/services/client-notifications.service"
 import { saveNotices, tellClient, type ShownNotice } from "@/lib/services/tax-notice.service"
 import { AUTOMATIC_COLUMNS, automaticOf } from "@/lib/tax-notice-settings"
 import type { NoticeKind } from "@/lib/tax-notices"
@@ -213,7 +214,8 @@ async function saveClaims(tx: Tx, server: Server, client: { id: string; name: st
     const before = await tx.taxServerClient.findUnique({ where: { companyId_taxNumberKey: { companyId: server.companyId, taxNumberKey: sent.key } }, select: { lastRunId: true } })
     if (!changed && was?.fromServer && before?.lastRunId === sent.runId && +was.asOf === +readOn) return { email: null }
 
-    const email = changed && !first ? await taxEmailPlan(tx, { ...of, name: client.name }, was?.emailedOn ?? null, today, sent.readOn) : null
+    const news = changed && !first
+    const email = news ? await taxEmailPlan(tx, { ...of, name: client.name }, was?.emailedOn ?? null, today, sent.readOn) : null
     const kept = {
         asOf: readOn, uploadedById: null, uploadedByName: null, uploadedAt: now, fromServer: true,
         // The day they were last emailed, the company's: one email a day however many times it's sent.
@@ -226,6 +228,7 @@ async function saveClaims(tx: Tx, server: Server, client: { id: string; name: st
         update: { ...kept, uploads: { increment: 1 } },
     })
     await tx.clientTaxSection.upsert({ where: section, create: { clientId: client.id, companyId: server.companyId, kind: "CLAIMS", readOn }, update: { readOn } })
+    if (news) await tellPositionUpdated(tx, { clientId: client.id, companyId: server.companyId }, today, now, changed)
     // Every day's run would be an entry for each client: only what changed is one.
     if (changed || first) {
         await AuditLogService.log("UPDATE_TAX_POSITION", "VENDOR", client.id, {

@@ -12,6 +12,7 @@ import type { StaffTaxStatement } from "@/lib/tax-statement"
 import { compareClaims, fileNamesClient, namedCompany, sentUpload, type ClaimDraft, type TaxClaimsNow, type TaxUploadSaved } from "@/lib/tax-file"
 import { accountantOf } from "@/lib/services/client-accountant.service"
 import { sendTaxUpdateEmails, taxEmailPlan, TAX_EMAILS_WITHIN_MS } from "@/lib/services/tax-update-email.service"
+import { tellPositionUpdated } from "@/lib/services/client-notifications.service"
 import { PRODUCTION_ORIGIN } from "@/lib/app-origin"
 
 /** A date column's day, as it was written. */
@@ -294,7 +295,8 @@ export async function replaceClaims(tx: Prisma.TransactionClient, client: { id: 
  * where another file was saved since its check screen read the claims, and,
  * until it's sent as confirmed, where the file's company isn't the client's.
  *
- * Once it's saved, the client's people are emailed where the company has
+ * The client's people are told in their bell, in the save (§3 of round 2's
+ * plan). Once it's saved, they're emailed where the company has
  * turned that on (§4.4, PR 351): who, worked out in the save; the emails
  * sent after it, until `sendBy`, so the route answers within its minute,
  * which say what they did.
@@ -350,6 +352,8 @@ export async function saveTaxFile(user: Uploader, body: unknown, now: Date = new
             update: { ...kept, uploads: { increment: 1 } },
             select: { uploads: true },
         })
+
+        await tellPositionUpdated(tx, { clientId: client.id, companyId: client.companyId }, today, now, added + changed + gone > 0)
 
         await AuditLogService.log("UPDATE_TAX_POSITION", "VENDOR", client.id, {
             tx,

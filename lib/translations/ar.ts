@@ -6127,6 +6127,7 @@ export const ar = {
         notice_portal_tax_ALERTS: "تنبيه جديد من مصلحة الضرائب\n{title}",
         notice_portal_tax_BELL: "إشعار جديد من مصلحة الضرائب\n{title}",
         notice_portal_tax_more: "وصل من مصلحة الضرائب: {what}.",
+        notice_portal_tax_position: "تم تحديث الموقف الضريبي.",
         // What a notice says on a device's lock screen (lib/device-notice.ts):
         // no name, title, amount or reason, as anyone beside it can read it.
         push_task_new: "أُسندت إليك مهمة جديدة.",
@@ -6184,6 +6185,7 @@ export const ar = {
         push_company_subscription: "اشتراك إحدى الشركات يحتاج إلى متابعتك.",
         push_subscription: "يقترب موعد انتهاء اشتراك الشركة.",
         push_client_tax: "وصل جديد من مصلحة الضرائب، ويظهر في البوابة.",
+        push_client_tax_position: "تم تحديث الموقف الضريبي.",
         push_client_statement: "كشف حساب جديد متاح في البوابة.",
         push_client_documents: "يوجد جديد في المستندات.",
         push_client_document_expiring: "يقترب موعد انتهاء أحد المستندات.",
