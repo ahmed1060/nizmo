@@ -9,6 +9,8 @@ import { isDateString, addDays } from "@/lib/attendance/calendar"
 /**
  * What needs a decision between two dates (ATTENDANCE_PLAN.md §13.1), for
  * whoever sees other people's attendance: attendance.view_team, at its scope.
+ * With `userId`, that person's alone, where the viewer sees them, and nothing
+ * of what waits on the other tabs, which is everyone's.
  */
 export const GET = withStandardHandler(async (req, session) => {
     const url = new URL(req.url)
@@ -20,7 +22,8 @@ export const GET = withStandardHandler(async (req, session) => {
     const to = url.searchParams.get("to") ?? ""
     if (!isDateString(from) || !isDateString(to) || to < from) return ApiResponse.badRequest("from and to must be dates, from first")
     if (to > addDays(from, 62)) return ApiResponse.badRequest("Ask for at most two months at a time")
-    const out = await AttendanceExceptionService.list(access.companyId, { from, to }, visible, {
+    const userId = url.searchParams.get("userId") || null
+    const out = await AttendanceExceptionService.list(access.companyId, { from, to, userId }, visible, userId ? { permissions: null, missing: null, unmatched: false } : {
         permissions: decidesFor(session, "attendance.approve_permissions"),
         missing: decidesFor(session, "attendance.correct"),
         unmatched: correctsCompany(session, access.companyId),
@@ -33,7 +36,7 @@ export const GET = withStandardHandler(async (req, session) => {
         rows.map(d => d.userId === me || can(session.user, "salary.view", { companyId: access.companyId, userId: d.userId, teamLeaderId: d.teamLeaderId })
             ? d : { ...d, deductionMinor: null, overtimeMinor: null, missionAllowanceMinor: null })
     // Re-verifications left undone (§9.5), counted for those who decide face verification; they open on its tab.
-    const decidesFace = canCompanyWide(session.user, "attendance.approve_face") && can(session.user, "attendance.approve_face", { companyId: access.companyId })
+    const decidesFace = !userId && canCompanyWide(session.user, "attendance.approve_face") && can(session.user, "attendance.approve_face", { companyId: access.companyId })
     const faceOverdue = decidesFace ? (await FaceVerificationService.overdueReverifications(access.companyId)).filter(o => o.userId !== me).length : null
     return ApiResponse.success({
         ...out,

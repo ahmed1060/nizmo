@@ -98,6 +98,19 @@ describe.skipIf(!ADMIN_URL)("daily exceptions, in Postgres", () => {
         expect(out.counts.late).toBe(2)
     })
 
+    it("lists one person's alone, and nobody outside whom the viewer sees", async () => {
+        const of = (userId: string, visible: Parameters<typeof Exceptions.list>[2]) => Exceptions.list("c1", { from: "2026-10-01", to: "2026-10-19", userId }, visible, NONE)
+        const ehab = await of("e1", ALL)
+        expect(dates(ehab.late)).toEqual(["2026-10-04", "2026-10-07", "2026-10-08"])
+        expect(ehab.counts).toMatchObject({ late: 3, incomplete: 1, overtime: 1, absent: 5 })
+        const amal = await of("a1", ALL)
+        expect(dates(amal.late, "e1")).toEqual([])
+        expect(dates(amal.absent, "e1")).toEqual([])
+        // Ehab is in nobody's team, so a leader who asks for that person by id is given nothing.
+        const leader = await of("e1", { kind: "TEAM", leaderId: "a1" })
+        expect(leader.counts).toMatchObject({ late: 0, incomplete: 0, overtime: 0, absent: 0 })
+    })
+
     it("excuses lateness with a reason: not charged, recorded as excused, off the list", async () => {
         expect(await day("2026-10-08")).toMatchObject({ lateMinutes: 60, deductionMinor: 15000 })
         await expect(Exceptions.decide("c1", { userId: "e1", date: "2026-10-08", subject: "LATENESS", outcome: "EXCUSED" }, "a1")).rejects.toEqual(refusal("REASON_REQUIRED"))
