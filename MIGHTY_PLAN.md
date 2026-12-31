@@ -4,8 +4,8 @@ This is Nizmo's one plan file. It holds every plan worked on so far, word for
 word, with a status for each point. New plans go in it too. It was put together
 on 31 December 2026, from `main` at `4b57c297`.
 
-It holds 1790 points: 1358 done, and 166 pieces of work still open (§2).
-Of the ones done, 68 are verified and 1290 aren't yet.
+It holds 1791 points: 1358 done, and 167 pieces of work still open (§2).
+Of the ones done, 70 are verified and 1288 aren't yet.
 
 ## 1. How to read it
 
@@ -53,9 +53,12 @@ gets its section in §6 and its rows in §5.
 A point can be a whole section or one piece of it, and the same work can be in
 more than one plan, so the counts are of points, not of features.
 
+At about 2 MB the file is past what GitHub's page shows. Open it there with
+View raw, or in an editor.
+
 | Plan | Points | Done | In progress | Not started | Dropped | Info | Done and verified |
 |---|---|---|---|---|---|---|---|
-| `LATER_CHANGES_PLAN.md` | 467 | 378 | 5 | 38 | 36 | 10 | 35 |
+| `LATER_CHANGES_PLAN.md` | 467 | 378 | 5 | 38 | 36 | 10 | 37 |
 | `THIRD_CHANGES_PLAN.md` | 38 | 9 | 10 | 12 | 3 | 4 | 0 |
 | `TAX_SERVER_PLAN.md` | 38 | 27 | 2 | 7 | 1 | 1 | 0 |
 | `TAX_SERVER_BUILD_PLAN.md` | 31 | 20 | 2 | 8 | 0 | 1 | 0 |
@@ -69,8 +72,8 @@ more than one plan, so the counts are of points, not of features.
 | `REALTIME_PLAN.md` | 32 | 17 | 0 | 5 | 7 | 3 | 3 |
 | `UI_PLAN.md` | 420 | 386 | 1 | 3 | 10 | 20 | 7 |
 | `mobile/RELEASE_PLAN.md` | 52 | 4 | 5 | 41 | 0 | 2 | 0 |
-| Everything else (§5.15) | 32 | 21 | 3 | 4 | 2 | 2 | 1 |
-| **All** | 1790 | 1358 | 44 | 184 | 120 | 84 | 68 |
+| Everything else (§5.15) | 33 | 21 | 4 | 4 | 2 | 2 | 1 |
+| **All** | 1791 | 1358 | 45 | 184 | 120 | 84 | 70 |
 
 ## 2. What's open now
 
@@ -116,10 +119,10 @@ is listed once. The first groups are in the owner's order.
 ### Planned on 31 December 2026, not started (5)
 
 - **Not started** · UI_PLAN.md §4.7: Full-height mobile layout: the background reaches both edges, the toolbar clear of the notch. Mockup approved. #652 already keeps the iPhone app's header clear of the status bar
-- **Not started** · UI_PLAN.md §4.8: Rounded floating side bar on computers; a rounded drawer with a reliable swipe on phones. Mockup waits for review. #652 already opens the side bar with a swipe; this is to find why it sometimes fails
-- **Not started** · UI_PLAN.md §4.9: Archive on Obligations and Tasks: completed and rejected work out of the way. Mockup approved
+- **Not started** · UI_PLAN.md §4.8: Rounded floating side bar on computers; a rounded drawer with a reliable swipe on phones. Mockup waits for review. Decided 31 December: the swipe starts from a wider edge and the drawer follows the finger. #652 already opens the side bar with a swipe; this is to find why it sometimes fails
+- **Not started** · UI_PLAN.md §4.9: Archive on Obligations and Tasks: completed and rejected work out of the way. Mockup approved. Decided 31 December: work goes to the archive once everything is over, rating included, so what waits for a rating stays in the list
 - **Not started** · CLIENTS_PLAN.md §9.1: Client records: the last five on a client's page, sections with a type and a page of their own. Needs a database change and a check for old records with no file
-- **Not started** · CLIENTS_PLAN.md §9.2: Which clients someone sees: those assigned to them, unless their role has View all clients. More than one employee can be assigned to a client
+- **Not started** · CLIENTS_PLAN.md §9.2: Which clients someone sees: those assigned to them, unless their role has View all clients. More than one employee can be assigned to a client. Decided 31 December: at first only the Admin role sees all, and the owner hands out the permission
 
 ### Fake locations (last in the owner's order, to review together before any code) (12)
 
@@ -224,11 +227,12 @@ is listed once. The first groups are in the owner's order.
 - **Not started** · ATTENDANCE_PLAN.md Phase 4 · later-plan-next: A plan PR for what comes next, from the first setup. Later item; fixes were made one by one (#355 to #366)
 - **Not started** · ATTENDANCE_PLAN.md Phase 4 · import-office-file: Check the import reads the file the office's PC software exports. Less needed now that the agent runs
 
-### Everything else that's open, or offered for later (46)
+### Everything else that's open, or offered for later (47)
 
 - **In progress** · CODEX_REVIEWS.md Waiting for Codex · catch-up: Bring the list of Codex reviews up to date after #535. Whether #547 and #550 were ever reviewed isn't recorded here
 - **In progress** · UI_PLAN.md log 2026-11-01 #145 · middle-dot: Follow-up: a middle dot between numbers reads as a zero in Arabic. Left for later in #145; most pages were moved off it since, one by one, but never all
 - **In progress** · Our records R2: One plan file from now on; the old files go only on the owner's word. The old files are still there. New plans go in this file
+- **In progress** · Our records R10: Custody given by mistake to someone who stays below zero can be taken back. The fix started on the owner's word the same day, in a small PR of its own
 - **Not started** · LATER_CHANGES_PLAN.md §3.1 · rest-of-the-list: The other names of the planned 2,000 in Nizmo's list. Optional: "more can be added at any time"; learned spellings fill the gap
 - **Not started** · LATER_CHANGES_PLAN.md §3.1 · tax-update-email-names: The tax update email names everyone in the reader's language. Waits until the tax portal's work is over
 - **Not started** · LATER_CHANGES_PLAN.md §3.1 · tax-notices-names: The tax portal's own notices name the client and company in the reader's language. Waits until the tax portal's work is over
@@ -287,8 +291,9 @@ their own tries until they ask for this list, then to go through it one by one.
   Firefox, and after signing out (THIRD_CHANGES_PLAN.md §1.3, #648).
 - Reviewers told of permission hours, missions, missing punches and overtime, on
   a real request (LATER_CHANGES_PLAN.md §7.78 and §7.80, #633, #637).
-- Deleting an entry before approval, and rolling back from the audit log (§7.66,
-  #588, #597 to #600). The owner put this off, with no rush.
+- Deleting an entry before approval, and rolling back anything but a day off
+  (§7.66, #588, #597 to #600). The owner put this off, with no rush. A day off
+  was rolled back for real in the last days of December, and it worked.
 - A client's page with its lists 5 to a page (§7.66, #587).
 - Lists that come back as they were left (§7.67, #589).
 - Suspended days: the question as a suspension is lifted, and the Payroll page's
@@ -870,17 +875,17 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | §7.64 · pr-565 | Done | No | Client expenses: the same filter bar as the other Costs tabs | #565 merged. no real use recorded |
 | §7.64 · pr-566 | Done | No | A search box in filters with many options | #566 merged. no real use recorded |
 | §7.65 | Done | No | Client portal round 2 | #574 to #579 merged; its steps are in CLIENT_PORTAL_ROUND_2_PLAN.md. no client had an account yet on 26 Dec (6128), so untried with a real one |
-| §7.66 | Done | No | Delete, the audit log, rollback and a client's page | #586 to #588 and #594 to #600 merged; lib/services/rollback-*.ts, components/audit/EntryRollback.tsx. the owner put off trying delete and rollback in the test company (our records) |
+| §7.66 | Done | No | Delete, the audit log, rollback and a client's page | #586 to #588 and #594 to #600 merged; lib/services/rollback-*.ts, components/audit/EntryRollback.tsx. a day off was rolled back for real (see pr-600). Deleting before approval and the other kinds of rollback aren't tried |
 | §7.66 · pr-586 | Done | No | PR 1: deleting an employee for good, Super Admin only | #586; merged 23 Dec. no real use recorded |
 | §7.66 · pr-587 | Done | No | PR 2: a client's page shows its lists 5 to a page | #587; merged 23 Dec. no real use recorded |
 | §7.66 · pr-588 | Done | No | PR 3: delete before approval, and its permission | #588; costs.delete_waiting in the catalogue. no real use recorded |
 | §7.66 · pr-594 | Done | Yes | PR 4: the audit log's base: company, before and after | #594; lib/services/audit-company.ts. 16 entries written by people on the live site were read back on 23 December 2026, each with its company (our records) |
 | §7.66 · pr-595 | Done | No | PR 5: audit entries for money, contracts and requests | #595; merged 23 Dec. no real use recorded |
 | §7.66 · pr-596 | Done | No | PR 6: audit entries for the rest, and the test | #596; lib/audit-coverage.test.ts. no real use recorded |
-| §7.66 · pr-597 | Done | No | PR 7: the Roll back button, on expense decisions | #597; components/audit/EntryRollback.tsx, rollback-expenses.ts. no real use recorded |
+| §7.66 · pr-597 | Done | Yes | PR 7: the Roll back button, on expense decisions | #597; components/audit/EntryRollback.tsx, rollback-expenses.ts. The owner used Roll back on the live site between 28 and 31 December 2026, and saw the button on a phone too (our records) |
 | §7.66 · pr-598 | Done | No | PR 8: rollback of collection, statements, reviews, punches | #598; rollback-work.ts, rollback-attendance.ts. no real use recorded |
 | §7.66 · pr-599 | Done | No | PR 9: rollback of payments, custody and cash accounts | #599; rollback-payments.ts, rollback-custody.ts. no real use recorded |
-| §7.66 · pr-600 | Done | No | PR 10: rollback of leave, advances, debts, transfers, settings | #600; rollback-requests.ts, rollback-transfer.ts, rollback-settings.ts. no real use recorded |
+| §7.66 · pr-600 | Done | Yes | PR 10: rollback of leave, advances, debts, transfers, settings | #600; rollback-requests.ts, rollback-transfer.ts, rollback-settings.ts. The owner rolled back a day-off approval on the live site between 28 and 31 December 2026: the request went back to Pending, the audit log has it, and its deductions were cleared in both months (our records). tried for a day off only; not for advances, debts, transfers or settings |
 | §7.66 · recycle-bin | Dropped | - | A recycle bin for deleted things | 5211: not in this plan. could be raised again later |
 | §7.66 · never-rolled-back | Dropped | - | Rolling back an approved payroll, an ended contract or a deletion | 5233 says these can't be rolled back. by design |
 | §7.66 · no-button-money | Dropped | - | Rollback of settlement payments, custody moved by itself, opening an account | 5419: no button on these. by design |
@@ -1528,7 +1533,7 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | log 2026-11-07 #215 | Done | No | A place picked from the search names the location and always drops the pin | #215; lib/place-search.ts |
 | log 2026-11-11 #254 | Done | No | The cash advance screens' Arabic is neutral as to who reads it | #254; lib/cash-advances-arabic.test.ts |
 | §9.1 | Not started | No | Client records: the last five on a client's page, sections with a type and a page of their own | written by the owner with Codex on 31 December 2026 (branch codex/nizmo-ui-client-plan); no code. needs a database change and a check for old records with no file |
-| §9.2 | Not started | No | Which clients someone sees: those assigned to them, unless their role has View all clients | written by the owner with Codex on 31 December 2026 (branch codex/nizmo-ui-client-plan); no code. more than one employee can be assigned to a client |
+| §9.2 | Not started | No | Which clients someone sees: those assigned to them, unless their role has View all clients | written by the owner with Codex on 31 December 2026 (branch codex/nizmo-ui-client-plan); no code. more than one employee can be assigned to a client. Decided 31 December: at first only the Admin role sees all, and the owner hands out the permission |
 
 ### 5.8 Client portal, from `CLIENT_PORTAL_PLAN.md`
 
@@ -2271,8 +2276,8 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | log 2026-11-20 #341 · password-8 | Done | No | A password is 8 to 72 characters wherever one is set | PASSWORD_MIN in lib/new-employee-form.ts, lib/password-rules.ts; #341. the owner's decision. #554 added a capital, a small letter, a number and a symbol to one people set for themselves |
 | log 2026-11-20 #342 | Done | No | The app's top bar, titles, cards and spacing as the owner's mock-up draws them | --text-card in app/globals.css and components/ui/ui.css; #342. the owner chose it from a mock-up; no try of the finished app is recorded |
 | §4.7 | Not started | No | Full-height mobile layout: the background reaches both edges, the toolbar clear of the notch | written by the owner with Codex on 31 December 2026 (branch codex/nizmo-ui-client-plan); no code. mockup approved. #652 already keeps the iPhone app's header clear of the status bar |
-| §4.8 | Not started | No | Rounded floating side bar on computers; a rounded drawer with a reliable swipe on phones | written by the owner with Codex on 31 December 2026 (branch codex/nizmo-ui-client-plan); no code. mockup waits for review. #652 already opens the side bar with a swipe; this is to find why it sometimes fails |
-| §4.9 | Not started | No | Archive on Obligations and Tasks: completed and rejected work out of the way | written by the owner with Codex on 31 December 2026 (branch codex/nizmo-ui-client-plan); no code. mockup approved |
+| §4.8 | Not started | No | Rounded floating side bar on computers; a rounded drawer with a reliable swipe on phones | written by the owner with Codex on 31 December 2026 (branch codex/nizmo-ui-client-plan); no code. mockup waits for review. Decided 31 December: the swipe starts from a wider edge and the drawer follows the finger. #652 already opens the side bar with a swipe; this is to find why it sometimes fails |
+| §4.9 | Not started | No | Archive on Obligations and Tasks: completed and rejected work out of the way | written by the owner with Codex on 31 December 2026 (branch codex/nizmo-ui-client-plan); no code. mockup approved. Decided 31 December: work goes to the archive once everything is over, rating included, so what waits for a rating stays in the list |
 
 ### 5.14 The app in the stores, from `mobile/RELEASE_PLAN.md`
 
@@ -2348,6 +2353,7 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | R7 | Dropped | - | A run-now button for the tax agent, and an hour that moves by itself | the owner's word, 27 December 2026. 8:00 is fixed; one run by hand is the `check` command |
 | R8 | Not started | No | 46 stored files are exact copies of others, about 45 MB | found while measuring the stored files, 27 December 2026. a finding; nothing is decided |
 | R9 | Not started | No | On the Super Admin's Home, two numbers open the whole list of companies | expiring subscriptions and banned companies link to /dashboard/companies with no filter (app/(dashboard)/dashboard/page.tsx). a finding; nothing is decided |
+| R10 | In progress | No | Custody given by mistake to someone who stays below zero can be taken back | a gap found on 31 December 2026 while reviewing #649. the fix started on the owner's word the same day, in a small PR of its own |
 | PR #29 | Done | No | Mobile app workflow (APK + iPhone .ipa, by hand); sign-in lockout fixes | #29 merged 2026-10-03. from the PR's title; not compared again with today's code |
 | PR #30 | Done | No | Face check prototype: easier liveness, step retries, and feedback when a step counts | #30 merged 2026-10-04. from the PR's title; not compared again with today's code |
 | PR #32 | Done | No | Check-in reminder: say what actually calls it | #32 merged 2026-10-04. from the PR's title; not compared again with today's code |
