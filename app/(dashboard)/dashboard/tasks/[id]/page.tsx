@@ -1,7 +1,7 @@
 import type { Prisma } from "@prisma/client"
 import NestedTaskPage from "./NestedTaskPage"
 import { mayAddNestedTask, mayFinishNestedTask, mayViewNestedTask, reachesAsFormer } from "@/lib/nested-task-access"
-import { isApproved } from "@/lib/rating"
+import { isApproved, shownStatus } from "@/lib/rating"
 import { getServerSession, type Session } from "next-auth"
 import { authOptions } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
@@ -42,7 +42,7 @@ const taskDetails = {
     // (CLIENTS_PLAN.md §6.9), for Add cost, with the task: asked
     // after the page came, a cost added first wasn't checked.
     // Its clock, for the extend dialog's new date (§7.34, 34a-2).
-    company: { select: { costNamesFromListOnly: true, timezone: true, reimbursementMethods: true } },
+    company: { select: { costNamesFromListOnly: true, timezone: true, reimbursementMethods: true, taskRatingOptional: true } },
 } satisfies Prisma.TaskInclude
 
 /** Who wrote a line of its log, where it keeps their id. */
@@ -115,7 +115,7 @@ export default async function TaskDetailPage(props: { params: Promise<{ id: stri
         finishedAt: original.nestedFinishedAt?.toISOString() ?? null,
     } : null}
         tasks={openedTasks.map(item => ({
-            id: item.id, title: item.title, status: item.status, original: item.id === originalId, mine: item.assignees.some(person => person.id === viewer.id),
+            id: item.id, title: item.title, status: shownStatus(item, item.company?.taskRatingOptional), original: item.id === originalId, mine: item.assignees.some(person => person.id === viewer.id),
             content: <TaskOnPage task={item} session={session} now={now} nested={grouped ? {
                 finished: hasFinished,
                 original: item.id === originalId,

@@ -182,7 +182,7 @@ function rateWork(permission: "tasks.rate" | "obligations.rate"): Ask {
     const service = "lib/services/rating.service.ts"
     return whenIn(service, permission,
         { in: service, code: 'const PERMISSION = { TASK: "tasks.rate", OBLIGATION: "obligations.rate" } as const' },
-        { in: service, code: 'const rateNow = waiting || (may && unrated)' })
+        { in: service, code: 'const rateNow = may && (leftUnrated || work.status === "AWAITING_RATING")' })
 }
 const LATE_ASKING = notHere("import { AskPermissionDialog } from '../attendance/RequestsTab'")
 

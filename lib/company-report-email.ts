@@ -126,7 +126,9 @@ export function monthReportEmail({ report, ...letter }: MonthEmailFacts): Writte
                 title: t("company_reports_month_work"),
                 lines: [
                     ...(work?.tasks ? [line(t("company_reports_tasks_completed"), work.tasks)] : []),
+                    ...(work?.tasksToRate ? [line(t("company_reports_tasks_to_rate"), work.tasksToRate)] : []),
                     ...(work?.obligations ? [line(t("company_reports_obligations_completed"), work.obligations)] : []),
+                    ...(work?.obligationsToRate ? [line(t("company_reports_obligations_to_rate"), work.obligationsToRate)] : []),
                     ...(work?.onTime ? [{ label: t("company_reports_on_time"), value: percent(work.onTime.done, work.onTime.of), href: null }] : []),
                     ...(work?.lateTasks ? [line(t("company_reports_tasks_still_late"), work.lateTasks)] : []),
                     ...(work?.lateObligations ? [line(t("company_reports_obligations_still_late"), work.lateObligations)] : []),

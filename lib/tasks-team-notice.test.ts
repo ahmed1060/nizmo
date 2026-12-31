@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
 import { withGrants } from "@/lib/permissions/test-actors"
+import { tasksIn } from "@/lib/work-archive"
 
 /**
  * A Team Leader's task notifications (LATER_CHANGES_PLAN.md §7.17; DESIGN.md
@@ -118,7 +119,7 @@ describe("everyone else's list is as it was", () => {
         state.teamOnly.add("t-team")
         const { view, where } = await open(admin(), { highlight: "t-team" })
         expect(view).toBe("active")
-        expect(where).toBe('{"companyId":"c1"}')
+        expect(where).toBe(JSON.stringify({ companyId: "c1", AND: [tasksIn(false)] }))
         expect(state.lookups).toEqual([])
     })
 })

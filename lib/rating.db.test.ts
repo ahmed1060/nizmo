@@ -298,16 +298,17 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
                 expect(await taskOf(id("required"))).toMatchObject({ status: "AWAITING_RATING" })
                 expect(await obligationOf(id("required-ob"))).toMatchObject({ status: "AWAITING_RATING" })
 
-                const listUnrated = async (kind: "tasks" | "obligations") => {
+                // Left unrated, they wait with the rest once the company asks for ratings again (UI_PLAN.md §4.9).
+                const listWaiting = async (kind: "tasks" | "obligations") => {
                     const handler = kind === "tasks" ? await import("@/app/api/tasks/route") : await import("@/app/api/obligations/route")
                     route.session = ADMIN
-                    const result = await handler.GET(new Request(`http://localhost/api/${kind}?status=NOT_RATED_YET`))
+                    const result = await handler.GET(new Request(`http://localhost/api/${kind}?status=AWAITING_RATING`))
                     expect(result.status).toBe(200)
                     const body = (await result.json()).data
-                    return body.data.map((row: { id: string }) => row.id).sort()
+                    return body.data.map((row: { id: string }) => row.id).filter((row: string) => row.startsWith(id(""))).sort()
                 }
-                expect(await listUnrated("tasks")).toEqual(["bulk", "costly", "waiting"].map(id))
-                expect(await listUnrated("obligations")).toEqual(["approved-ob", "waiting-ob"].map(id))
+                expect(await listWaiting("tasks")).toEqual(["bulk", "costly", "required", "waiting"].map(id))
+                expect(await listWaiting("obligations")).toEqual(["approved-ob", "required-ob", "waiting-ob"].map(id))
 
                 await db.query(`UPDATE "Task" SET "completedUnratedAt" = $1 WHERE id = $2`, [at, id("waiting")])
                 const e1 = { id: "e1", companyId: "c1", teamLeaderId: "t1" }
@@ -316,7 +317,7 @@ describe.skipIf(!ADMIN_URL)("rating finished work, in Postgres", () => {
                 })
                 await Rating.rate("TASK", id("waiting"), ADMIN, [good("e1", 8)])
                 expect(await Rating.pageFor("TASK", id("waiting"), ADMIN.user)).toMatchObject({ mayRate: false, ratings: [{ points: 8 }] })
-                expect(await listUnrated("tasks")).toEqual(["bulk", "costly"].map(id))
+                expect(await listWaiting("tasks")).toEqual(["bulk", "costly", "required"].map(id))
                 expect(await refusal(Rating.rate("TASK", id("waiting"), ADMIN, [good("e1", 8)]))).toBe("RATING_NOT_AWAITING")
                 expect(await Rating.monthFor("e1", "Africa/Cairo", november)).toMatchObject({ points: 8, count: 1 })
                 expect(await AppraisalService.profile(ADMIN.user, e1, "month", november)).toMatchObject({

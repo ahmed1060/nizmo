@@ -206,7 +206,7 @@ describe("the screens", () => {
         expect(read("components/obligations/ObligationForm.tsx")).toContain("const mayCreate = permissions.can('obligations.create')")
         // The team-only picker is the names-only list for adding obligations, by the server (PR 371).
         expect(read("components/obligations/ObligationForm.tsx")).toContain("fetchRetrying(assigneesUrl('obligations.create', selectedCompanyId))")
-        expect(read("app/(dashboard)/dashboard/obligations/ObligationsClient.tsx")).toContain("permissions.can('obligations.create') && (")
+        expect(read("app/(dashboard)/dashboard/obligations/ObligationsClient.tsx")).toContain("permissions.can('obligations.create') && <ButtonLink href=\"/dashboard/obligations/new\"")
     })
 
     it("on an obligation, offer each action by its own part", () => {

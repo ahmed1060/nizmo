@@ -135,6 +135,20 @@
 .ui-btn-secondary:hover {
   background: var(--brand-tint);
 }
+/* The archive of Tasks and Obligations (§5.2, §5.4): the waiting status's
+   yellow, nearly white, and all of it while the archive shows. */
+.ui-archive-button {
+  background: color-mix(in srgb, var(--status-waiting-bg) 34%, var(--panel));
+  border-color: color-mix(in srgb, var(--status-waiting-fg) 32%, var(--panel));
+  color: var(--status-waiting-fg);
+}
+.ui-archive-button:hover {
+  background: color-mix(in srgb, var(--status-waiting-bg) 62%, var(--panel));
+}
+.ui-archive-button[aria-pressed="true"] {
+  background: var(--status-waiting-bg);
+  border-color: color-mix(in srgb, var(--status-waiting-fg) 55%, var(--panel));
+}
 .ui-btn-quiet {
   background: transparent;
   color: var(--brand-text);
@@ -2109,6 +2123,17 @@
   color: var(--muted);
   font-size: var(--text-md);
   line-height: var(--leading-md);
+}
+/* Two lines in one place, the longer's room kept, so the buttons under them
+   stay where they are when the archive is shown (§5.4). */
+.ui-archive-lines {
+  display: grid;
+}
+.ui-archive-lines > span {
+  grid-area: 1 / 1;
+}
+.ui-archive-lines > [aria-hidden="true"] {
+  visibility: hidden;
 }
 /* A name kept on one line, such as a client's accountant (PR 344): one too
    long for a phone's width breaks rather than push the page sideways. */

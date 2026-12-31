@@ -478,7 +478,7 @@ describe("a role's own Home", () => {
         const html = await home(role({ ...SEES_ALL, "dashboard.task_status": "COMPANY" }))
         expect(html).toContain(section(en.home_task_status))
         for (const words of [en.home_needs_decision, en.home_overdue_work, en.home_my_week, en.home_client_records, en.home_pay_month, en.home_my_pay_month, en.credit_overview]) expect(html).not.toContain(words)
-        expect(state.read.filter(read => read !== "systemSettings.findUnique" && read !== "company.findUnique")).toEqual(["task.groupBy"])
+        expect(state.read.filter(read => read !== "systemSettings.findUnique" && read !== "company.findUnique")).toEqual(["task.groupBy", "task.count"])
     })
 
     it("greets, and nothing more, with none picked", async () => {
@@ -510,6 +510,8 @@ describe("a role's own Home", () => {
         expect(html).toContain(line(en.home_my_pay_month))
         expect(html).not.toContain(en.home_client_records)
         expect(html).not.toContain(en.home_needs_decision)
-        for (const read of ["salaryRecord.aggregate", "records.expiryAlertCounts", "task.count", "expense.count"]) expect(state.read).not.toContain(read)
+        // The one count of tasks is of those left unrated, for the chart.
+        expect(state.read.filter(read => read === "task.count")).toHaveLength(1)
+        for (const read of ["salaryRecord.aggregate", "records.expiryAlertCounts", "expense.count"]) expect(state.read).not.toContain(read)
     })
 })

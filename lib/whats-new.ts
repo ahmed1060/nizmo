@@ -12,6 +12,16 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-31",
+        en: "Tasks and Obligations now have an Archive, with a button beside the one that adds new work. Work moves there once it's completed and rated, or rejected, so the list keeps only what still needs something. A group of tasks moves together, after it's finished. If what you search for is in the archive, the page says so, with a button to it.",
+        ar: "أصبح للمهام والالتزامات أرشيف، بزر بجوار زر الإضافة. ينتقل إليه العمل بعد اكتماله وتقييمه، أو عند رفضه، فلا يبقى في القائمة إلا ما يحتاج إلى إجراء. وتنتقل مجموعة المهام معًا بعد إنهائها. وإذا كان ما تبحث عنه في الأرشيف، توضح الصفحة ذلك مع زر للوصول إليه.",
+    },
+    {
+        on: "2026-12-31",
+        en: "Completed now counts only work that has been rated, on the Dashboard, in the lists and in the reports. Work that's finished and not rated yet is under Awaiting rating, older work included, and can be rated from its page.",
+        ar: "أصبحت «مكتملة» تشمل الأعمال التي تم تقييمها فقط، في لوحة التحكم والقوائم والتقارير. أما الأعمال المنتهية التي لم تُقيّم بعد، ومنها القديمة، فتظهر ضمن «بانتظار التقييم»، ويمكن تقييمها من صفحتها.",
+    },
+    {
+        on: "2026-12-31",
         en: "The Dashboard, and the first page of the client's area, now offer to install the site on your device: with a button on Android and computers, and with the steps on an iPhone. Not now moves the offer to the bell, and Installed ends it on that browser.",
         ar: "أصبحت لوحة التحكم، والصفحة الأولى في بوابة العملاء، تعرضان تثبيت الموقع على جهازك: بزر على Android والكمبيوتر، وبالخطوات على iPhone. وينقل «ليس الآن» العرض إلى الجرس، وينهيه «تم التثبيت» في ذلك المتصفح.",
     },
