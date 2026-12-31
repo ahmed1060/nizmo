@@ -7,6 +7,7 @@ import { assignedToTeamWhere } from "@/lib/team-scope"
 import { dayRangeIn } from "@/lib/services/filter-zone"
 import { cents } from "@/lib/task-costs"
 import { assertStepUp } from "@/lib/step-up"
+import { ofSeenClients, seesClient } from "@/lib/services/client-visibility"
 import { CHARGE_STATUSES, SERVICE_FEE_MAX, type ChargeStatus } from "@/lib/charges"
 
 /**
@@ -42,7 +43,8 @@ const BY_STATUS: Record<ChargeStatus, Prisma.TaskCostWhereInput> = {
 /**
  * Which charges this person sees, filtered: their company's, or a Super
  * Admin's chosen one's, or with See charges for their team, their team's
- * tasks'. Null when there's nothing to list.
+ * tasks'; and of those, the clients' they see (client-visibility.ts). Null
+ * when there's nothing to list.
  */
 export async function chargesWhere(user: Actor & { id: string }, filters: ChargeFilters): Promise<Prisma.TaskCostWhereInput | null> {
     if (!can(user, "charges.view")) return null
@@ -50,7 +52,7 @@ export async function chargesWhere(user: Actor & { id: string }, filters: Charge
     if (companyId === undefined) return null
     // One client's, as its page lists them: its company's, and its days, whichever a Super Admin picked.
     if (companyId === null && filters.clientId) companyId = (await prisma.client.findUnique({ where: { id: filters.clientId }, select: { companyId: true } }))?.companyId ?? null
-    const task: Prisma.TaskWhereInput = { clientId: filters.clientId || { not: null } }
+    const task: Prisma.TaskWhereInput = { clientId: filters.clientId || { not: null }, ...ofSeenClients(user) }
     if (companyId) task.companyId = companyId
     if (grantFor(user, "charges.view") === "TEAM") Object.assign(task, assignedToTeamWhere(user.id))
     const AND: Prisma.TaskCostWhereInput[] = [{ task }, BY_STATUS[chargeStatus(filters.status)]]
@@ -65,14 +67,14 @@ export async function chargesWhere(user: Actor & { id: string }, filters: Charge
 }
 
 /**
- * The client a page's charges are for, by name, to whoever sees its
+ * The client a page's charges are for, by name, to whoever sees it and its
  * company's charges (§6.4): someone who may see nothing else of clients
  * still finds its page, to mark its charges collected.
  */
 export async function chargeClient(user: Actor, clientId: string) {
     if (!clientId || !can(user, "charges.view")) return null
     const client = await prisma.client.findUnique({ where: { id: clientId }, select: { id: true, name: true, nameAr: true, companyId: true } })
-    if (!client || (user.role !== "SUPER_ADMIN" && client.companyId !== user.companyId)) return null
+    if (!client || (user.role !== "SUPER_ADMIN" && client.companyId !== user.companyId) || !await seesClient(user, { clientId: client.id, companyId: client.companyId })) return null
     // In both languages, for its page's heading in the page's language (PR 416).
     return { id: client.id, name: client.name, nameAr: client.nameAr }
 }
@@ -157,8 +159,9 @@ export class ChargeService {
             where: { id: costId },
             select: { id: true, taskId: true, amount: true, serviceFee: true, notCharged: true, collectedAt: true, task: { select: { companyId: true, clientId: true } } },
         })
-        // Another company's is none of theirs, so it's not there.
+        // Another company's is none of theirs, nor one of a client they don't see, so it's not there.
         if (!cost || !cost.task.clientId || !can(session.user as Actor, permission, { companyId: cost.task.companyId })) throw new Error("CHARGE_NOT_FOUND")
+        if (!await seesClient(session.user as Actor, { clientId: cost.task.clientId, companyId: cost.task.companyId }, tx)) throw new Error("CHARGE_NOT_FOUND")
         return cost
     }
 

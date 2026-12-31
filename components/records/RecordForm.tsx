@@ -11,6 +11,8 @@ import { Button, Dialog, EmptyState, Field, FileChip, FileChips, FilePicker, Sea
 import { fetcher } from '@/lib/swr-fetcher'
 import { RECORD_FILES_FOLDER, RECORD_FILES_MAX, RECORD_FILE_ACCEPT, type RecordFile } from '@/lib/record-files'
 import { RECORD_TEXT_MAX, REMINDER_DAYS_MAX, SECTION_TITLE_MAX } from '@/lib/validations/record.schema'
+import type { RecordSectionKind } from '@/lib/record-sections'
+import { SectionKindChoice } from './SectionKind'
 import type { RecordItem, SectionItem } from './types'
 import { useClients } from './useClients'
 import { discardUploads as discard } from './discard-uploads'
@@ -25,19 +27,22 @@ type Errors = Partial<Record<'section' | 'content' | 'files' | 'reminder', strin
 /**
  * Adding a record to a client, or editing one (CLIENTS_PLAN.md §0.2): its
  * section, its text, its files and its expiry date with a reminder. A
- * client's first record names its first section. On the Records page, which
+ * section of documents asks for at least one file, and one of text records
+ * takes none (§9.1). A client's first record names its first section. On the Records page, which
  * client it's for is chosen here first, and that client's sections load for
  * it. New files upload when it's saved, so a cancelled form leaves nothing
  * behind: once uploaded, a file is kept for another try if the save fails,
  * and removed again if the form closes without saving it.
  */
-export default function RecordForm({ open, onClose, clientId, sections, record, onSaved }: {
+export default function RecordForm({ open, onClose, clientId, sections, sectionId, record, onSaved }: {
     open: boolean
     onClose: () => void
     /** The record's client; none to choose one here, on the Records page. */
     clientId?: string
     /** That client's sections; none to load them here. */
     sections?: SectionItem[]
+    /** The section a new record starts in, on that section's page. */
+    sectionId?: string
     /** The record being edited; none to add one. */
     record?: RecordItem | null
     /** Reloads the records: once saved, and when a save is refused because the record changed since it opened. */
@@ -45,13 +50,14 @@ export default function RecordForm({ open, onClose, clientId, sections, record, 
 }) {
     // Mounted afresh each time it opens, so it starts from the record as it is.
     if (!open) return null
-    return <Form onClose={onClose} clientId={clientId} sections={sections} record={record ?? null} onSaved={onSaved} />
+    return <Form onClose={onClose} clientId={clientId} sections={sections} startsIn={sectionId} record={record ?? null} onSaved={onSaved} />
 }
 
-function Form({ onClose, clientId, sections, record, onSaved }: {
+function Form({ onClose, clientId, sections, startsIn, record, onSaved }: {
     onClose: () => void
     clientId?: string
     sections?: SectionItem[]
+    startsIn?: string
     record: RecordItem | null
     onSaved: () => void
 }) {
@@ -76,7 +82,7 @@ function Form({ onClose, clientId, sections, record, onSaved }: {
     // leave an edited record nowhere else to move to.
     const list = loadsSections ? theirs?.data.sections : sections
     const sectionsFailed = loadsSections && !!forClient && !theirs && !!theirsError
-    const [sectionId, setSectionId] = useState(record?.section.id ?? '')
+    const [sectionId, setSectionId] = useState(record?.section.id ?? startsIn ?? '')
     // What was chosen, while the client has it (or a new one); otherwise its first, or a new one.
     const section = sectionId === NEW_SECTION || list?.some(s => s.id === sectionId) ? sectionId : list?.[0]?.id ?? NEW_SECTION
     const ready = !!forClient && list !== undefined
@@ -104,6 +110,13 @@ function Form({ onClose, clientId, sections, record, onSaved }: {
     }, [])
 
     const newSection = section === NEW_SECTION
+    // What the record's section holds: documents need a file, and text records take none (§9.1).
+    const [newKind, setNewKind] = useState<RecordSectionKind>('DOCUMENTS')
+    const kind = newSection ? newKind : list?.find(s => s.id === section)?.kind ?? record?.section.kind ?? 'DOCUMENTS'
+    const takesFiles = kind === 'DOCUMENTS'
+    // A document's files have nowhere to show among text records, so it isn't offered those sections.
+    const hasFiles = !!record && record.files.length + record.earlierFiles.length > 0
+    const noFileError = () => setErrors(e => ({ ...e, files: undefined }))
     const num = (n: number) => n.toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-GB')
 
     const addFiles = (files: File[]) => {
@@ -126,6 +139,7 @@ function Form({ onClose, clientId, sections, record, onSaved }: {
         const found: Errors = {}
         if (newSection && !sectionTitle.trim()) found.section = t('records_section_required')
         if (!content.trim()) found.content = t('records_text_required')
+        if (takesFiles && kept.length + picked.length === 0) found.files = t('records_files_required')
         const days = reminderDays.trim()
         if (days) {
             const n = Number(days)
@@ -160,8 +174,8 @@ function Form({ onClose, clientId, sections, record, onSaved }: {
         inFlight.current = true
         try {
             // Each upload joins the kept files at once, so a failed save isn't uploaded again.
-            let files = kept
-            for (const file of picked) {
+            let files = takesFiles ? kept : []
+            for (const file of takesFiles ? picked : []) {
                 const done = await upload(file)
                 unsaved.current.push(done.url)
                 files = [...files, done]
@@ -178,7 +192,7 @@ function Form({ onClose, clientId, sections, record, onSaved }: {
             const where = editing
                 // Its files as it opened, so an edit someone made since isn't undone.
                 ? { id: record!.id, sectionId: section, filesBefore: record!.files.map(f => f.url) }
-                : newSection ? { clientId: forClient, sectionTitle: sectionTitle.trim() } : { sectionId: section }
+                : newSection ? { clientId: forClient, sectionTitle: sectionTitle.trim(), sectionKind: newKind } : { sectionId: section }
             const res = await fetch('/api/records', {
                 method: editing ? 'PUT' : 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -209,7 +223,8 @@ function Form({ onClose, clientId, sections, record, onSaved }: {
     }
 
     const sectionOptions = [
-        ...(list ?? []).map(s => ({ value: s.id, label: s.title })),
+        ...(list ?? []).filter(s => s.kind === 'DOCUMENTS' || !hasFiles)
+            .map(s => ({ value: s.id, label: t('records_section_with_kind').replace('{section}', () => s.title).replace('{kind}', t(`records_kind_${s.kind}`)) })),
         ...(editing ? [] : [{ value: NEW_SECTION, label: t('records_new_section') }]),
     ]
 
@@ -260,14 +275,15 @@ function Form({ onClose, clientId, sections, record, onSaved }: {
             : <>
                 {list && list.length > 0 && (
                     <Field label={t('records_section')}>{p => (
-                        <Select {...p} value={section} onChange={e => setSectionId(e.target.value)} options={sectionOptions} disabled={saving} />
+                        <Select {...p} value={section} onChange={e => { setSectionId(e.target.value); noFileError() }} options={sectionOptions} disabled={saving} />
                     )}</Field>
                 )}
-                {newSection && (
+                {newSection && <>
                     <Field label={t('records_section_name')} hint={list?.length === 0 ? t('records_first_section_hint') : undefined} error={errors.section}>{p => (
                         <TextInput {...p} value={sectionTitle} onChange={e => setSectionTitle(e.target.value)} maxLength={SECTION_TITLE_MAX} autoComplete="off" disabled={saving} />
                     )}</Field>
-                )}
+                    <SectionKindChoice name={`${formId}-kind`} value={newKind} onChange={k => { setNewKind(k); noFileError() }} disabled={saving} />
+                </>}
             </>
 
     return (
@@ -288,7 +304,8 @@ function Form({ onClose, clientId, sections, record, onSaved }: {
                         <Field label={t('records_text')} hint={t('ui_characters_used').replace('{used}', num(content.length)).replace('{max}', num(RECORD_TEXT_MAX))} error={errors.content}>{p => (
                             <TextArea {...p} value={content} onChange={e => setContent(e.target.value)} maxLength={RECORD_TEXT_MAX} rows={4} disabled={saving} />
                         )}</Field>
-                        <div className="ui-field">
+                        {!takesFiles && <p className="ui-hint">{t('records_text_no_passwords')}</p>}
+                        {takesFiles && <div className="ui-field">
                             <span className="ui-label">{t('records_files')}</span>
                             {(kept.length > 0 || picked.length > 0) && (
                                 <FileChips label={t('records_files')}>
@@ -302,7 +319,7 @@ function Form({ onClose, clientId, sections, record, onSaved }: {
                             )}
                             <FilePicker label={t('records_attach')} hint={t('records_files_hint')} accept={RECORD_FILE_ACCEPT} onFiles={addFiles} disabled={saving || kept.length + picked.length >= RECORD_FILES_MAX} />
                             {errors.files && <span className="ui-error" role="alert">{errors.files}</span>}
-                        </div>
+                        </div>}
                         <DatePickerSingle label={t('records_expiry_date')} value={expiryDate} onChange={setExpiryDate} disabled={saving} />
                         <Field label={t('records_reminder')} hint={t('records_reminder_hint')} error={errors.reminder}>{p => (
                             <TextInput {...p} type="number" inputMode="numeric" autoComplete="off" min={1} max={REMINDER_DAYS_MAX} value={reminderDays} onChange={e => setReminderDays(e.target.value)} disabled={saving || !expiryDate} />

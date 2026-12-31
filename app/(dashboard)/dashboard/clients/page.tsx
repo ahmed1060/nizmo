@@ -5,12 +5,12 @@ import Link from 'next/link'
 import useSWR from 'swr'
 import { useSession } from 'next-auth/react'
 import {
-    ArchiveIcon, ArrowCounterClockwiseIcon, BuildingsIcon, CheckSquareIcon, CircleDashedIcon, HourglassIcon, MapPinIcon, PencilSimpleIcon, PhoneIcon, PlusIcon, StorefrontIcon, TranslateIcon, TrashIcon, UserIcon, WarningCircleIcon,
+    ArchiveIcon, ArrowCounterClockwiseIcon, BuildingsIcon, CheckSquareIcon, CircleDashedIcon, HourglassIcon, MapPinIcon, PencilSimpleIcon, PhoneIcon, PlusIcon, StorefrontIcon, TranslateIcon, TrashIcon, UserIcon, UsersIcon, WarningCircleIcon,
 } from '@phosphor-icons/react/ssr'
 import AccessDenied from '@/components/AccessDenied'
 import PlaceFields from '@/components/locations/PlaceFields'
 import {
-    Button, ConfirmDialog, DataList, Dialog, EmptyState, Field, FilterBar, FormNote, ItemTitle, ListCard, ListNote, NameFields, Page, PageHeader, Pager, pageOf, RowMenu, SearchInput, Select, StatusBadge, TextInput,
+    Button, ConfirmDialog, DataList, Dialog, EmptyState, Field, FilterBar, FormNote, ItemTitle, ListCard, ListNote, NameFields, Page, PageHeader, Pager, pageOf, Person, RowMenu, SearchInput, Select, StatusBadge, TextInput,
     type Column, type MenuItem,
 } from '@/components/ui'
 import { useLanguage } from '@/context/LanguageContext'
@@ -27,7 +27,7 @@ import { draftOf, pinOfLink, readPlace, emptyPlace, type PlaceDraft, type PlaceE
 import { archivesInstead, deleteForGoodQuestion, deleteQuestionKey, deletedToastKey } from '@/lib/client-delete'
 import type { TranslationKey } from '@/lib/translations'
 import { savedName } from '@/lib/names/name-fields'
-import { personName } from '@/lib/names'
+import { personName, type PersonNames } from '@/lib/names'
 import { clientMatches, clientMissing, clientName, clientsInOrder, missingCount, ownerName } from '@/lib/client-list'
 import {
     CLIENT_NAME_MAX, OWNER_NAME_MAX, clientMistakeText, clientNameErrors, clientRefusedField, missingNote, readyToSave,
@@ -50,7 +50,9 @@ interface Client {
     /** Its HQ, if it has one yet. */
     locations: { id: string; name: string; latitude: number | null; longitude: number | null }[]
     company?: { name: string; nameAr?: string | null }
-    createdBy: { firstName: string, lastName: string, firstNameAr?: string | null, lastNameAr?: string | null } | null
+    /** Its responsible accountant, none where nobody at work is, and the others who work on it (CLIENTS_PLAN.md §9.2). */
+    accountant?: PersonNames | null
+    staff?: PersonNames[]
     archivedAt?: string | null
     /** It has tasks or records, so deleting it archives it instead (CLIENTS_PLAN.md §4.3), and it stays in the archive. */
     inUse?: boolean
@@ -134,20 +136,27 @@ export default function ClientsPage() {
     const editsNames = mayEdit
     const [names, setNames] = useAddressState<'' | 'missing'>('names', '', raw => raw === 'missing')
 
+    // Whoever sees every client finds the ones nobody answers for (CLIENTS_PLAN.md §9.2); one who sees only their own has none to look for.
+    const seesAll = can('clients.view_all')
+    const [askedTeam, setTeam] = useAddressState<'' | 'none'>('team', '', raw => raw === 'none')
+    const team = seesAll ? askedTeam : ''
+
     // A Super Admin who hasn't picked a company sees every company's clients,
     // each with its company named: names are only unique within a company.
     const everyCompany = superAdmin && !selectedCompanyId
     const listParams = new URLSearchParams()
     if (superAdmin && selectedCompanyId) listParams.set('companyId', selectedCompanyId)
     if (archived) listParams.set('archived', '1')
-    const listUrl = `/api/clients${listParams.size ? `?${listParams}` : ''}`
+    // Who's on each, for its column.
+    listParams.set('team', '1')
+    const listUrl = `/api/clients?${listParams}`
     const { data: result, error, isLoading, isValidating, mutate } = useSWR<{ data: Client[] }>(sees ? listUrl : null, fetcher)
     const failed = !result && !!error
     const all = result?.data ?? []
     const search = query.trim().toLowerCase()
     // Each name in either language, an Arabic page's in Arabic order (DESIGN.md §5.3, PR 407).
     const ordered = clientsInOrder(all, locale)
-    const matching = ordered.filter(c => (!search || clientMatches(c, search)) && (names !== 'missing' || clientMissing(c).length > 0))
+    const matching = ordered.filter(c => (!search || clientMatches(c, search)) && (names !== 'missing' || clientMissing(c).length > 0) && (team !== 'none' || !c.accountant))
     // The clients in use only: an archived one can't be edited until it's restored.
     const missingNames = editsNames && !archived ? missingCount(all) : 0
     // The page asked for, or the last there is now, as when the last client on it is deleted.
@@ -218,7 +227,11 @@ export default function ClientsPage() {
         }
     }
 
-    const addedBy = (c: Client) => c.createdBy ? personName(c.createdBy, locale) : t('role_super_admin')
+    // Its responsible accountant first, then the others who work on it (CLIENTS_PLAN.md §9.2).
+    const teamOf = (c: Client) => [...(c.accountant ? [c.accountant] : []), ...(c.staff ?? [])].map(person => personName(person, locale))
+    const people = (c: Client) => teamOf(c).length
+        ? <Person names={teamOf(c)} moreLabel={n => `+${n.toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-GB')}`} />
+        : <span className="ui-item-detail">{t('client_accountant_no_one')}</span>
     // Its own page holds its records (CLIENTS_PLAN.md §0.2). Its name in the page's language, or the one it has.
     const name = (c: Client) => <Link href={`/dashboard/clients/${c.id}`} prefetch={false} className="ui-item-link"><bdi>{clientName(c, locale)}</bdi></Link>
     // What each client listed as missing a language is missing, its own name's or its owner's (DESIGN.md §5.3).
@@ -265,17 +278,17 @@ export default function ClientsPage() {
         { key: 'client', header: t('clients_col_client'), cell: c => <ItemTitle title={<>{name(c)}{old(c)}</>} detail={<bdi>{ownerName(c, locale)}</bdi>} detailIcon={UserIcon} /> },
         ...(names === 'missing' ? [{ key: 'missing', header: t('names_missing_column'), cell: missing }] : []),
         ...(everyCompany ? [{ key: 'company', header: t('clients_col_company'), cell: (c: Client) => <bdi>{c.company && companyNameIn(locale, c.company)}</bdi> }] : []),
+        { key: 'team', header: t('clients_col_team'), cell: people },
         { key: 'phone', header: t('clients_col_phone'), cell: phone },
         { key: 'location', header: t('clients_col_location'), cell: place },
-        { key: 'added', header: t('clients_col_added'), cell: c => <span className="ui-item-detail">{addedBy(c)}</span> },
         { key: 'actions', header: t('actions_label'), hideHeader: true, align: 'end' as const, cell: actions },
     ]
 
     const addLabel = say('clients_add', 'إضافة {name}', 'Add {name}')
     const empty = failed
         ? <EmptyState icon={WarningCircleIcon} title={t('clients_load_failed')} action={<Button busy={isValidating} onClick={() => { void mutate() }}>{t('try_again')}</Button>} />
-        : search || names
-            ? <EmptyState icon={StorefrontIcon} title={t('clients_none_found')} action={<Button variant="quiet" onClick={() => { clearSearch(); setNames(''); setPage(1) }}>{t('ui_reset_filters')}</Button>} />
+        : search || names || team
+            ? <EmptyState icon={StorefrontIcon} title={t('clients_none_found')} action={<Button variant="quiet" onClick={() => { clearSearch(); setNames(''); setTeam(''); setPage(1) }}>{t('ui_reset_filters')}</Button>} />
             : archived
                 ? <EmptyState icon={ArchiveIcon} title={t('clients_none_archived')} action={<Button variant="quiet" onClick={() => { setArchived(false); setPage(1) }}>{t('ui_reset_filters')}</Button>} />
                 : <EmptyState icon={StorefrontIcon} title={t('clients_none')} action={mayAdd ? <Button variant="primary" icon={PlusIcon} onClick={() => setAdding(true)}>{addLabel}</Button> : undefined} />
@@ -297,13 +310,21 @@ export default function ClientsPage() {
 
             <FilterBar
                 search={<Field label={t('clients_search')} hideLabel>{p => <SearchInput {...p} autoComplete="off" placeholder={t('clients_search')} value={query} onChange={e => { setQuery(e.target.value); setPage(1) }} />}</Field>}
-                activeCount={(archived ? 1 : 0) + (names ? 1 : 0)}
-                onReset={query || archived || names ? () => { clearSearch(); setArchived(false); setNames(''); setPage(1) } : undefined}
+                activeCount={(archived ? 1 : 0) + (names ? 1 : 0) + (team ? 1 : 0)}
+                onReset={query || archived || names || team ? () => { clearSearch(); setArchived(false); setNames(''); setTeam(''); setPage(1) } : undefined}
             >
                 <Field label={t('clients_status')} hideLabel>{p => (
                     <Select {...p} icon={CircleDashedIcon} value={archived ? 'archived' : ''} onChange={e => { setArchived(e.target.value === 'archived'); setPage(1) }}
                         options={[{ value: '', label: t('clients_in_use') }, { value: 'archived', label: t('clients_archived_status') }]} />
                 )}</Field>
+                {seesAll && (
+                    <Field label={t('clients_col_team')} hideLabel>{p => (
+                        <Select {...p} icon={UserIcon} value={team} onChange={e => { setTeam(e.target.value as '' | 'none'); setPage(1) }} options={[
+                            { value: '', label: t('clients_team_all') },
+                            { value: 'none', label: t('clients_team_none') },
+                        ]} />
+                    )}</Field>
+                )}
                 {editsNames && (
                     <Field label={t('names_filter_label')} hideLabel>{p => (
                         <Select {...p} icon={TranslateIcon} value={names} onChange={e => { setNames(e.target.value as '' | 'missing'); setPage(1) }} options={[
@@ -330,12 +351,13 @@ export default function ClientsPage() {
                                 status={old(c) || undefined}
                                 details={[
                                     { icon: UserIcon, text: <bdi>{ownerName(c, locale)}</bdi> },
+                                    { icon: UsersIcon, text: <span>{t('clients_col_team')}: <bdi>{teamOf(c).join(locale === 'ar' ? '، ' : ', ') || t('client_accountant_no_one')}</bdi></span> },
                                     { icon: PhoneIcon, text: phone(c) },
                                     { icon: MapPinIcon, text: place(c) },
                                     ...(everyCompany && c.company ? [{ icon: BuildingsIcon, text: <bdi>{companyNameIn(locale, c.company)}</bdi> }] : []),
                                     ...(names === 'missing' ? [{ icon: TranslateIcon, text: missing(c) }] : []),
                                 ]}
-                                foot={<><span className="ui-item-detail">{addedBy(c)}</span>{actions(c)}</>}
+                                foot={<><span />{actions(c)}</>}
                             />
                         )}
                         footer={<Pager page={page} pageCount={pageCount} onPage={setPage} summary={countOf(t, locale, matching.length, 'clients')} />}
@@ -482,9 +504,9 @@ function ClientForm({ title, client, pickCompany = false, companyId, onClose, on
                     requestAnimationFrame(() => formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus())
                     return
                 }
-                // Another client's tax number: which one's, under the field.
+                // Another client's tax number: which one's, under the field, where it's one they see.
                 if (body.code === 'CLIENT_TAX_NUMBER_TAKEN') {
-                    setTaxError(t('client_tax_number_taken').replace('{client}', clientName(body.client, locale)))
+                    setTaxError(body.client ? t('client_tax_number_taken').replace('{client}', clientName(body.client, locale)) : t('client_tax_number_taken_other'))
                     requestAnimationFrame(() => formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus())
                     return
                 }

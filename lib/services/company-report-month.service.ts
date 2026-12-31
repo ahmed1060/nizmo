@@ -4,16 +4,17 @@ import { can, canCompanyWide, type Actor } from "@/lib/permissions/can"
 import { sessionHasModule } from "@/lib/features/require"
 import { customPeriod, periodRange } from "@/lib/appraisal-period"
 import { mayApproveClientExpenses } from "@/lib/client-expenses"
-import type { Approved, MonthReport, OnTime } from "@/lib/company-report-month"
+import type { Approved, MonthReport, OnTime, Waiting } from "@/lib/company-report-month"
 import type { OverdueLine } from "@/lib/company-report-week"
 import { lastMonth, type ReportPeriod } from "@/lib/company-reports"
-import { obligationsCompletedIn, tasksCompletedIn } from "@/lib/completed-work"
+import { OBLIGATIONS_AWAITING_RATING, obligationsCompletedIn, TASKS_AWAITING_RATING, tasksCompletedIn } from "@/lib/completed-work"
 import { byCountingDeadline, countingDeadline, countingWithin, OVERDUE, overdueWork } from "@/lib/deadline-extension"
 import { parseExpiryDay } from "@/lib/record-expiry"
 import { calendarDateStr } from "@/lib/time"
 import { daysAgoOn, topOver } from "./company-report-week.service"
 import { waitingInDetail } from "./decisions.service"
 import { ExpenseService } from "./expense.service"
+import { ofSeenClients } from "./client-visibility"
 import { filterTimeZone } from "./filter-zone"
 import { workSeen } from "./overdue.service"
 
@@ -79,17 +80,21 @@ async function workOf(reader: Reader, month: Range, before: Range, asked: string
     const taskRows = (more: Prisma.TaskWhereInput[]): Promise<Handed[]> => tasks ? prisma.task.findMany({ where: { AND: [tasks.where, ...more] }, select }) : Promise.resolve([])
     const obligationRows = (more: Prisma.ObligationWhereInput[]): Promise<Handed[]> => obligations ? prisma.obligation.findMany({ where: { AND: [obligations.where, ...more] }, select }) : Promise.resolve([])
 
-    const [doneTasks, doneObligations, tasksBefore, obligationsBefore, lateTasks, lateObligations] = await Promise.all([
+    const [doneTasks, doneObligations, tasksBefore, obligationsBefore, tasksToRate, obligationsToRate, lateTasks, lateObligations] = await Promise.all([
         taskRows([tasksCompletedIn(month)]), obligationRows([obligationsCompletedIn(month)]),
         taskRows([tasksCompletedIn(before)]), obligationRows([obligationsCompletedIn(before)]),
+        taskRows([TASKS_AWAITING_RATING]), obligationRows([OBLIGATIONS_AWAITING_RATING]),
         taskRows([overdueWork(now), dueThen]), obligationRows([overdueWork(now), dueThen]),
     ])
     const late = (rows: Handed[], href: string | undefined): OverdueLine | null =>
         rows.length && href ? { count: rows.length, href, oldestDays: daysAgo(countingDeadline(byCountingDeadline(rows)[0])) } : null
+    const toRate = (rows: Handed[], href: string | undefined): Waiting | null => rows.length && href ? { count: rows.length, href } : null
     const onTime = onTimeOf([...doneTasks, ...doneObligations])
     return {
         tasks: tasks && { count: doneTasks.length, href: tasks.href({ completed: asked }), before: tasksBefore.length },
         obligations: obligations && { count: doneObligations.length, href: obligations.href({ completed: asked }), before: obligationsBefore.length },
+        tasksToRate: toRate(tasksToRate, tasks?.href({ status: "AWAITING_RATING" })),
+        obligationsToRate: toRate(obligationsToRate, obligations?.href({ status: "AWAITING_RATING" })),
         onTime: onTime && { ...onTime, before: onTimeOf([...tasksBefore, ...obligationsBefore]) },
         lateTasks: late(lateTasks, tasks?.href({ status: OVERDUE })),
         lateObligations: late(lateObligations, obligations?.href({ status: OVERDUE })),
@@ -108,7 +113,7 @@ async function expensesOf(reader: Reader, month: Range, before: Range, asked: st
         can(reader, "expenses.approve") || can(reader, "expenses.pay")
             ? approved("expenses", period => ExpenseService.approvedTotal({ user: reader as never }, companyId, period)) : null,
         mayApproveClientExpenses(reader) || canCompanyWide(reader, "charges.view") ? approved("client-expenses", async period => {
-            const { _count, _sum } = await prisma.clientExpense.aggregate({ where: { companyId, approvedAt: period }, _count: { _all: true }, _sum: { amount: true } })
+            const { _count, _sum } = await prisma.clientExpense.aggregate({ where: { companyId, approvedAt: period, ...ofSeenClients(reader) }, _count: { _all: true }, _sum: { amount: true } })
             return { count: _count._all, total: Number(_sum.amount ?? 0) }
         }) : null,
     ])
@@ -119,7 +124,7 @@ async function expensesOf(reader: Reader, month: Range, before: Range, asked: st
 async function recordsOf(reader: Reader, { from, to }: ReportPeriod, daysAgo: DaysAgo): Promise<OverdueLine | null> {
     if (!sessionHasModule({ user: reader }, "RECORDS") || !can(reader, "records.view", { companyId: reader.companyId })) return null
     const { _count, _min } = await prisma.clientRecord.aggregate({
-        where: { section: { client: { companyId: reader.companyId, archivedAt: null } }, expiryDate: { gte: parseExpiryDay(from)!, lte: parseExpiryDay(to)! } },
+        where: { section: { client: { companyId: reader.companyId, archivedAt: null, ...ofSeenClients(reader).client } }, expiryDate: { gte: parseExpiryDay(from)!, lte: parseExpiryDay(to)! } },
         _count: { _all: true }, _min: { expiryDate: true },
     })
     if (!_count._all) return null

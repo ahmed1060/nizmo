@@ -11,6 +11,7 @@ import { addClientSecurityNotice, sendClientSecurityNotice } from "./client-secu
 import { MfaService } from "./mfa.service"
 import { codeJustTaken, sniffDeviceLabel, TrustedDeviceService } from "./trusted-device.service"
 import { AuditLogService } from "./audit-log.service"
+import { seesClient } from "./client-visibility"
 
 type Account = Prisma.ClientAccountGetPayload<{ select: typeof CLIENT_SIGN_IN }>
 type Viewer = { id: string; role: string; companyId?: string | null }
@@ -107,6 +108,7 @@ export async function resetClientMfa(viewer: Viewer, id: string, url: string) {
         const account = await holdAccount(tx, id)
         const superAdmin = viewer.role === "SUPER_ADMIN"
         if (!superAdmin && viewer.companyId !== account.companyId) throw new Error("CLIENT_PERSON_NOT_FOUND")
+        if (!await seesClient(viewer, { clientId: account.clientId, companyId: account.companyId }, tx)) throw new Error("CLIENT_PERSON_NOT_FOUND")
         if (!account.mfaEnabled) return null
         await clearMfa(tx, account)
         await AuditLogService.log("CLIENT_MFA_RESET", "VENDOR", account.clientId, {

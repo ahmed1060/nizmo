@@ -4,6 +4,7 @@ import { Client } from "pg"
 import { stepUpConfirmed, withGrants } from "@/lib/permissions/test-actors"
 import { encodeGrants } from "@/lib/permissions/grants"
 import { calendarDateStr } from "@/lib/time"
+import { EVERYONE_ON_CLIENTS } from "@/lib/permissions/on-clients.harness"
 
 /**
  * A client statement (CLIENTS_PLAN.md §6.9; DESIGN.md §5.5, Client
@@ -114,6 +115,7 @@ describe.skipIf(!ADMIN_URL)("a client statement, in Postgres", () => {
         await db.connect()
         for (const m of MIGRATIONS) await db.query(sql(m))
         await db.query(DATA)
+        await db.query(EVERYONE_ON_CLIENTS)
         process.env.POSTGRES_PRISMA_URL = url.toString()
         statements = await import("@/lib/services/client-statement.service")
         lastMonth = (await import("@/lib/client-statement")).lastMonth

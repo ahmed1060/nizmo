@@ -1,12 +1,16 @@
 import { prisma } from "@/lib/prisma"
+import { stillLeft } from "@/lib/day-off-carry"
+import { creditFor } from "@/lib/day-off-credit"
 import { can, grantFor, type Actor, type Target } from "@/lib/permissions/can"
 import type { Permission } from "@/lib/permissions/catalogue"
 import { and, assignedToTeamWhere, teamMemberWhere } from "@/lib/team-scope"
 import { sessionHasModule } from "@/lib/features/require"
 import { dayOffListFilters } from "@/lib/services/day-off-query"
 import { addDays, toDateString } from "@/lib/attendance/calendar"
+import { paysOnlyApproved } from "@/lib/attendance/policy"
 import { localToInstant } from "@/lib/attendance/punch-import"
 import { PLATFORM_REASON } from "@/lib/services/attendance-flag.service"
+import { AttendancePolicyService } from "@/lib/services/attendance-policy.service"
 import { missionKey, missionScans, type MissionDayScans } from "@/lib/attendance/missions"
 import { nameInArabic, type PersonNames } from "@/lib/names"
 import { calendarDateStr } from "@/lib/time"
@@ -238,7 +242,7 @@ type DayOffRequest = {
     daysDeducted: number | null
     deductionType: string
     rejectionReason: string | null
-    user: { firstName: string; lastName: string; teamLeaderId: string | null; companyId: string | null; dayOffCredit: number }
+    user: { firstName: string; lastName: string; teamLeaderId: string | null; companyId: string | null; dayOffCredit: number; dayOffCreditSnapshots?: { year: number; remainingCredit: number; carriedDays: number }[] }
 }
 
 /**
@@ -270,7 +274,8 @@ export function dayOffRow(v: Viewer, r: DayOffRequest): FeedRow {
             deducted: r.daysDeducted ?? 0,
             deductedFrom: r.deductionType === "SALARY" ? "SALARY" : "CREDIT",
             rejectionReason: r.rejectionReason,
-            credit: mayDecide ? r.user.dayOffCredit : null,
+            // Left in the year its days are in: a closed year's own, for one approved late.
+            credit: mayDecide ? creditFor(r, { balance: r.user.dayOffCredit, closed: new Map((r.user.dayOffCreditSnapshots ?? []).map(s => [s.year, stillLeft(s)])) }) : null,
         },
     }
 }
@@ -284,7 +289,7 @@ const dayOff: Source = {
                 where,
                 orderBy: feedOrder(q.show),
                 take,
-                include: { user: { select: { firstName: true, lastName: true, firstNameAr: true, lastNameAr: true, teamLeaderId: true, companyId: true, dayOffCredit: true } } },
+                include: { user: { select: { firstName: true, lastName: true, firstNameAr: true, lastNameAr: true, teamLeaderId: true, companyId: true, dayOffCredit: true, dayOffCreditSnapshots: { select: { year: true, remainingCredit: true, carriedDays: true } } } } },
             }),
             prisma.dayOffRequest.count({ where }),
         ]).then(([rows, total]) => ({ rows: rows.map(r => dayOffRow(v, r)), total }))
@@ -753,6 +758,30 @@ export function overtimeDecisionRow(v: Viewer, a: OvertimeDecision): FeedRow {
     }
 }
 
+/**
+ * An approval says out of how many (ATTENDANCE_PLAN.md §13.1): the overtime
+ * its day has now. Read for the page shown alone, and only for approvals. Not
+ * where the day's policy has since come to pay all of its overtime, or none:
+ * what wasn't approved isn't what goes unpaid there (review on #666).
+ */
+export async function withWorkedOvertime(rows: FeedRow[]): Promise<FeedRow[]> {
+    const approved = rows.filter(r => r.status === "APPROVED" && r.overtime).map(r => r.overtime!)
+    if (approved.length === 0) return rows
+    const companies = [...new Set(approved.map(o => o.companyId))]
+    const [days, policies] = await Promise.all([
+        prisma.attendanceDay.findMany({
+            where: { overtimeStatus: "APPROVED", OR: approved.map(o => ({ companyId: o.companyId, userId: o.userId, date: new Date(`${o.date}T00:00:00Z`) })) },
+            select: { companyId: true, userId: true, date: true, overtimeMinutes: true },
+        }),
+        Promise.all(companies.map(async id => [id, await AttendancePolicyService.versions(id)] as const)).then(all => new Map(all)),
+    ])
+    const worked = new Map(days
+        .filter(d => paysOnlyApproved(policies.get(d.companyId) ?? [], toDateString(d.date)))
+        .map(d => [`${d.userId}:${toDateString(d.date)}`, d.overtimeMinutes]))
+    return rows.map(r => r.status === "APPROVED" && r.overtime
+        ? { ...r, overtime: { ...r.overtime, minutes: worked.get(`${r.overtime.userId}:${r.overtime.date}`) ?? null } } : r)
+}
+
 const OVERTIME_PERSON = { user: { select: { firstName: true, lastName: true, firstNameAr: true, lastNameAr: true, teamLeaderId: true } } } as const
 
 const overtime: Source = {
@@ -774,6 +803,7 @@ const overtime: Source = {
             prisma.attendanceDay.count({ where }),
         ]).then(([rows, total]) => ({ rows: rows.map(r => overtimeDayRow(v, r)), total }))
     },
+    complete: withWorkedOvertime,
 }
 
 // --- Check-in phones: a new one waits, then is in use, rejected, revoked or withdrawn (§2.3, part 4b)

@@ -402,8 +402,30 @@ describe("overtime on it (UI_PLAN.md §2.3, part 4a)", () => {
         const approved = await page({ rows: [day({ status: "APPROVED", overtime: { companyId: "c1", userId: "e2", date: "2026-10-29", minutes: null, firstIn: null, lastOut: null, approvedMinutes: 60, note: null } })], show: "done" })
         expect(approved).toContain("ui-badge ui-badge-good")
         expect(approved).toContain("requests_overtime_approved")
+        expect(approved).not.toContain("requests_overtime_partly")
         expect(client).toContain("t('requests_overtime_withdraw')")
         expect(client).toContain("'requests_overtime_withdraw_hint'")
+    })
+
+    it("approved in part, says so on its badge and out of how many; all of it, or more, reads as approved", async () => {
+        const decided = (approvedMinutes: number) => page({ rows: [day({ status: "APPROVED", overtime: { companyId: "c1", userId: "e2", date: "2026-10-29", minutes: 90, firstIn: null, lastOut: null, approvedMinutes, note: null } })], show: "done" })
+        const part = await decided(60)
+        expect(part).toContain("requests_overtime_partly")
+        expect(part).toContain("requests_overtime_part_approved")
+        for (const n of [90, 120]) {
+            const whole = await decided(n)
+            expect(whole).not.toContain("requests_overtime_part")
+            expect(whole).toContain("requests_overtime_approved")
+        }
+    })
+
+    it("may be approved in part, from its menu and its details, by whoever may decide it (ATTENDANCE_PLAN.md §13.1)", () => {
+        expect(client).toContain("const mayPart = (r: FeedRow) => r.mayDecide && !!r.overtime?.minutes")
+        expect(client).toContain("...(mayPart(r) ? [{ key: 'part'")
+        expect(client).toContain("{next(viewing, true)}")
+        expect(client).toContain("void approveAttendance(parting, part, why || null)")
+        expect(dialogs).toContain("...(part ? { minutes: part } : {})")
+        expect(dialogs).toContain("OVERTIME_MORE_THAN_WORKED: 'requests_overtime_more_than_worked'")
     })
 
     it("has no styles typed in", async () => {

@@ -5,8 +5,8 @@ word, with a status for each point. New plans go in it too. It was put together
 on 31 December 2026, from `main` at `4b57c297`, and the 14 files it came from
 were then deleted.
 
-It holds 1792 points: 1380 done, and 157 pieces of work still open (§2).
-Of the ones done, 70 are verified and 1310 aren't yet.
+It holds 1797 points: 1390 done, and 152 pieces of work still open (§2).
+Of the ones done, 70 are verified and 1320 aren't yet.
 
 ## 1. How to read it
 
@@ -62,22 +62,22 @@ View raw, or in an editor.
 
 | Plan | Points | Done | In progress | Not started | Dropped | Info | Done and verified |
 |---|---|---|---|---|---|---|---|
-| `LATER_CHANGES_PLAN.md` | 467 | 378 | 5 | 38 | 36 | 10 | 37 |
+| `LATER_CHANGES_PLAN.md` | 472 | 381 | 4 | 40 | 37 | 10 | 37 |
 | `THIRD_CHANGES_PLAN.md` | 38 | 22 | 2 | 7 | 3 | 4 | 0 |
 | `TAX_SERVER_PLAN.md` | 38 | 27 | 2 | 7 | 1 | 1 | 0 |
 | `TAX_SERVER_BUILD_PLAN.md` | 31 | 20 | 2 | 8 | 0 | 1 | 0 |
 | `FIRST_CHANGES_PLAN.md` | 12 | 10 | 0 | 0 | 1 | 1 | 0 |
-| `ATTENDANCE_PLAN.md` | 247 | 161 | 11 | 45 | 14 | 16 | 14 |
-| `CLIENTS_PLAN.md` | 159 | 131 | 0 | 3 | 19 | 6 | 8 |
+| `ATTENDANCE_PLAN.md` | 247 | 164 | 10 | 43 | 14 | 16 | 14 |
+| `CLIENTS_PLAN.md` | 159 | 134 | 0 | 0 | 19 | 6 | 8 |
 | `CLIENT_PORTAL_PLAN.md` | 112 | 84 | 1 | 10 | 13 | 4 | 0 |
 | `CLIENT_PORTAL_ROUND_2_PLAN.md` | 70 | 60 | 3 | 3 | 1 | 3 | 0 |
 | `CLIENT_PORTAL_ROUND_2_HANDOFF.md` | 8 | 2 | 0 | 1 | 0 | 5 | 0 |
 | `ROLES_PLAN.md` | 72 | 51 | 0 | 2 | 13 | 6 | 0 |
 | `REALTIME_PLAN.md` | 32 | 17 | 0 | 5 | 7 | 3 | 3 |
-| `UI_PLAN.md` | 420 | 388 | 1 | 1 | 10 | 20 | 7 |
+| `UI_PLAN.md` | 420 | 389 | 1 | 0 | 10 | 20 | 7 |
 | `mobile/RELEASE_PLAN.md` | 52 | 4 | 5 | 41 | 0 | 2 | 0 |
 | Everything else (§5.15) | 34 | 25 | 2 | 3 | 2 | 2 | 1 |
-| **All** | 1792 | 1380 | 34 | 174 | 120 | 84 | 70 |
+| **All** | 1797 | 1390 | 32 | 170 | 121 | 84 | 70 |
 
 ## 2. What's open now
 
@@ -117,12 +117,6 @@ is listed once. The first groups are in the owner's order.
 - **Not started** · THIRD_CHANGES_PLAN.md §1.6 · try-other-sign-in: Try on a preview: another sign-in, or signing out, leaves an installed copy working
 - **Not started** · THIRD_CHANGES_PLAN.md §1.6 · notification-icon: A notification's own icon on Android and computers becomes the company's. "Found, not in this work"; nobody asked for it yet
 
-### Planned on 31 December 2026, not started (3)
-
-- **Not started** · UI_PLAN.md §4.9: Archive on Obligations and Tasks: completed and rejected work out of the way. Mockup approved. Decided 31 December: work goes to the archive once everything is over, rating included, so what waits for a rating stays in the list
-- **Not started** · CLIENTS_PLAN.md §9.1: Client records: the last five on a client's page, sections with a type and a page of their own. Needs a database change and a check for old records with no file
-- **Not started** · CLIENTS_PLAN.md §9.2: Which clients someone sees: those assigned to them, unless their role has View all clients. More than one employee can be assigned to a client. Decided 31 December: at first only the Admin role sees all, and the owner hands out the permission
-
 ### Fake locations (last in the owner's order, to review together before any code) (12)
 
 - **Not started** · LATER_CHANGES_PLAN.md §7.35 · web-fix: A way for the web to trust a location sent from the browser. Open question; the fix the owner wants most, as the app isn't released yet
@@ -138,12 +132,8 @@ is listed once. The first groups are in the owner's order.
 - **Not started** · LATER_CHANGES_PLAN.md §7.35 · moved-place-recheck: Moving a task's place re-checks only locations with proof
 - **Not started** · LATER_CHANGES_PLAN.md §7.35 · company-without-app: A company without the app: browser locations wait for their reviewer. Part of the same decision; waits for the review
 
-### Decided in a plan, and found missing or partial in the code (6)
+### Decided in a plan, and found missing or partial in the code (2)
 
-- **In progress** · ATTENDANCE_PLAN.md §13.1 · partial-overtime: Approve part of a day's overtime from the screen. Minutes can be typed only when approving ahead of the day
-- **Not started** · LATER_CHANGES_PLAN.md §7.12 · payroll-page-warning: The Payroll page warns of a month over the limit on all debts. Never listed as left out: found by reading the code
-- **Not started** · ATTENDANCE_PLAN.md §13.1 · mark-leave: Mark an absent day as leave from the Exceptions screen. In the plan's table, nowhere said to be dropped
-- **Not started** · ATTENDANCE_PLAN.md §13.4 · integrity-spike: Red notice when failed check-ins suddenly rise. The Check-ins page shows the numbers, but nobody is told
 - **Not started** · CLIENT_PORTAL_ROUND_2_PLAN.md §3, What is sent · tax-position-bell: Tax position updated: a line in the client's bell. Decided (lines 257 and 265) and never built, though every plan says round 2 is done; the email exists
 - **Not started** · ROLES_PLAN.md §3.2 · audit-view: A company's own people can read its audit log. The permission exists and nothing checks it; no other plan file takes it up
 
@@ -223,8 +213,11 @@ is listed once. The first groups are in the owner's order.
 - **Not started** · ATTENDANCE_PLAN.md Phase 4 · later-plan-next: A plan PR for what comes next, from the first setup. Later item; fixes were made one by one (#355 to #366)
 - **Not started** · ATTENDANCE_PLAN.md Phase 4 · import-office-file: Check the import reads the file the office's PC software exports. Less needed now that the agent runs
 
-### Everything else that's open, or offered for later (45)
+### Everything else that's open, or offered for later (47)
 
+- **Not started** · LATER_CHANGES_PLAN.md §7.82 · tell-the-employee: Tell the employee when days are carried into their credit. Not asked for yet
+- **Not started** · LATER_CHANGES_PLAN.md §7.81 · next-year-guard: Leave for next year isn't held to what's left of this year's credit
+- **Not started** · LATER_CHANGES_PLAN.md §7.81 · rollback-renewed: Rolling back leave approved before the credit was renewed. Refused today; Reconsider to 0 days does the same meanwhile
 - **In progress** · CODEX_REVIEWS.md Waiting for Codex · catch-up: Bring the list of Codex reviews up to date after #535. Whether #547 and #550 were ever reviewed isn't recorded here
 - **In progress** · UI_PLAN.md log 2026-11-01 #145 · middle-dot: Follow-up: a middle dot between numbers reads as a zero in Arabic. Left for later in #145; most pages were moved off it since, one by one, but never all
 - **Not started** · LATER_CHANGES_PLAN.md §3.1 · rest-of-the-list: The other names of the planned 2,000 in Nizmo's list. Optional: "more can be added at any time"; learned spellings fill the gap
@@ -251,7 +244,6 @@ is listed once. The first groups are in the owner's order.
 - **Not started** · ATTENDANCE_PLAN.md §17.14 · supabase-pro: Move to Supabase Pro once a paying customer's payroll is there. The owner's decision; adds downloadable backups
 - **Not started** · ATTENDANCE_PLAN.md Phase 0 · exit-real-month: A real company runs a full month and agrees the numbers are right. The phase was built without it; the first customer's November data started from 1 November
 - **Not started** · ATTENDANCE_PLAN.md §21 · step-4: Pick a pilot company before Phase 0. Overtaken in practice by the first customer; goes with Phase 0's full real month
-- **Not started** · CLIENTS_PLAN.md §0.2 · reminder-who: The owner's answer: is whoever added a record the right person to remind? Open question; the feature is built the proposed way
 - **Not started** · CLIENT_PORTAL_PLAN.md §5.3 · reset-code-language: The password reset code's email in the person's own language. 'in English as theirs is for now' (line 760); the two-factor code emailed at sign-in uses the same English email; no later plan found takes it up
 - **Not started** · CLIENT_PORTAL_PLAN.md §10 · staff-drag-new: Staff drag the new button in place of the owner's older copy. Outside the code; not needed for a company on the office's tax server
 - **Not started** · CLIENT_PORTAL_PLAN.md §13 · send-to-nizmo: The export button hands its rows straight to Nizmo's upload. Starts with a test on the real portal; the office's tax server (#623 to #627) does away with the file where a company uses it
@@ -291,10 +283,25 @@ their own tries until they ask for this list, then to go through it one by one.
 - Deleting an entry before approval, and rolling back anything but a day off
   (§7.66, #588, #597 to #600). The owner put this off, with no rush. A day off
   was rolled back for real in the last days of December, and it worked.
+- Who sees which clients (CLIENTS_PLAN.md §9.2, #661): an employee's Clients
+  page with only theirs, a link to a client that isn't, a task for one with its
+  name alone, adding someone to a client and taking them off, the Responsible
+  column and its filter as an Admin, and giving a role See all clients.
 - A client's page with its lists 5 to a page (§7.66, #587).
+- Client records (CLIENTS_PLAN.md §9.1, #659): adding and renewing a document and
+  a text record, changing what an empty section holds, a section's own page on a
+  computer and a phone, and View all records from a client's page.
 - Lists that come back as they were left (§7.67, #589).
+- The archive on Tasks and Obligations (UI_PLAN.md §4.9, #660): the button on a
+  phone and a computer, a search whose result is in the archive, a group moving
+  once it's finished and rated, and rating an old task that had no rating, which
+  goes from Awaiting rating to the archive.
 - Suspended days: the question as a suspension is lifted, and the Payroll page's
   own (§7.69 and §7.71, #591, #593).
+- The annual leave reset's first run, on 1 January 2027: each person's 2026 on
+  their Day off credit tab, and what 2027 starts with (§7.81, #672).
+- Leave credit by year, carrying days into the new year for one person and for
+  several, and undoing it (§7.82, #673).
 - Leave deducted in its own month, and leave after a contract's end (§7.68 and
   §7.70, #590, #592).
 - Moving a task to other people, and a removed person's part (§7.63).
@@ -344,7 +351,7 @@ CLIENTS is `CLIENTS_PLAN.md`, THIRD is `THIRD_CHANGES_PLAN.md`.
 
 ### `LATER_CHANGES_PLAN.md`, §1 to §7.18
 
-- **The Payroll page's warning of a month over the limit on all debts.** Decided at 2563-2567 and planned "with salary advances" at 2636-2638; §7.12 (2533) and §7.5 (1669) both say Done. The code has no such warning: `debtsLimitPercent` is read only by the salary advance and settings services. Holds today: not built. Nothing in the file says it was dropped.
+- **The Payroll page's warning of a month over the limit on all debts.** Decided at 2563-2567 and planned "with salary advances" at 2636-2638; §7.12 (2533) and §7.5 (1669) both say Done. The code has no such warning: `debtsLimitPercent` is read only by the salary advance and settings services. Nothing in the file said it was dropped. Holds today: built in #665.
 - **Missions' days back.** §7.4, 4c (1651) and 1578 say the policy holds a number of days, 7 unless changed. §7.20 point 5 (line 2869 on, #448) removed it, and the code agrees (`lib/mission-days-back.test.ts`). §7.20 holds.
 - **The first day a request may be asked for.** §7.4 (1565, 1586, 1623) says never before the 1st of last month. §7.20 point 4 says from the payroll month's first day, or last month's until its payroll is approved. §7.20 holds.
 - **Missing punches.** 1580 says no limit, later. §7.20 point 6 (#448) limits how far back (`MISSING_PUNCH_OUT_OF_RANGE`). Only "how many a month" is still later.
@@ -420,8 +427,8 @@ CLIENTS is `CLIENTS_PLAN.md`, THIRD is `THIRD_CHANGES_PLAN.md`.
 - How far back a mission may be asked for. Line 821: a year; line 834 reasons from that. LATER_CHANGES_PLAN.md 7.4 (line 1561 on): 7 days, set in the policy (#434). 7.20 (line 2869, #448): from the first day of the payroll month. **7.20 holds**: `missionDays(from, today)` in lib/attendance/missions.ts, and policy.ts drops the saved days back. A year ahead and 90 days long still hold.
 - Permission hours. Line 507 ("in advance only, or within N hours") against LATER_CHANGES_PLAN.md 7.4 and 7.20. **The later plan holds**: `PERMISSION_WHEN` has AROUND_THE_DAY and ANY_DAY.
 - Raw scans pruned by the nightly job (lines 104, 1937) against the code: app/api/cron/prune deletes no scans. **The code holds: not built.** Nothing in the plan says so.
-- Critical notice for "an integrity spike" (line 1829) against the code: only silent terminals and face reviews are critical (tax alerts aside). **Not built.**
-- Exceptions tabs. Lines 1793 to 1799 list Mark leave, approve partially, and Requests, Unmatched and Flagged tabs. **The code holds**: six tabs, no Mark leave, overtime approved whole or rejected. Requests and flagged check-ins moved to the Requests page (lines 1298, 1529); unmatched numbers to Employee numbers.
+- Critical notice for "an integrity spike" (line 1829) against the code: only silent terminals and face reviews were critical (tax alerts aside). **Built since, in #664.**
+- Exceptions tabs. Lines 1793 to 1799 list Mark leave, approve partially, and Requests, Unmatched and Flagged tabs. **The code holds**: six tabs, no Mark leave until #670, overtime approved whole or rejected, and since #666 in part too. Requests and flagged check-ins moved to the Requests page (lines 1298, 1529); unmatched numbers to Employee numbers.
 - "Accept as it is" (lines 606, 611). The button now reads "Present, no deduction" (#430, LATER_CHANGES_PLAN.md 7.11).
 - Grace and rounding on a schedule (line 1067). ScheduleVersion has neither; grace is in the policy.
 - Face photo and consent fields on CheckInDevice (lines 1141 to 1148) against the code: FaceReview, FaceFrame and FaceWrappingKey tables. **The code holds.**
@@ -672,12 +679,12 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | §7.10 · companies-moved | Done | No | The live companies moved to payday on day 1 of the month after | by #430's migration 20270124000000_payday_and_close. outside the code; no check of it in production found in this file's log |
 | §7.10 · dont-move-payday | Dropped | - | A payday that stays on a day off | not offered, the owner 27 November; a day picked by hand for one month still stays |
 | §7.11 | Done | No | Clearer words on Attendance's Exceptions | #430; "Don't deduct", "Deduct per policy", "Present, no deduction" in lib/translations/en.ts |
-| §7.12 | In progress | No | Payroll deductions: income tax, social insurance and the company's own | #440, #442, #456, #491 on main; the Payroll page's warning of a month over the limit on all debts isn't. heading says Done; see item payroll-page-warning |
+| §7.12 | Done | No | Payroll deductions: income tax, social insurance and the company's own | #440, #442, #456, #491; the Payroll page's warning of a month over the limit on all debts in #665 |
 | §7.12 · 9a | Done | No | The company's deductions, on a card and as payslip lines | #440; components/CompanyDeductionsCard.tsx, payroll-deduction.service.ts. no company had set one by 29 November (lines 2680-2681) |
 | §7.12 · 9b | Done | No | Each person's deductions: as the company, their own, or not applied | #442; components/profile/PersonDeductionsCard.tsx |
 | §7.12 · brackets-and-insured-wage | Done | No | Income tax brackets and insured wage limits | #491; taxBrackets and insuredWage in lib/payroll-deductions.ts. planned for later here, merged 10 December |
 | §7.12 · debts-limit | Done | No | The limit on all debts together, checked when an advance is asked for | #445, #449; debtsLimitPercent in salary-advance-policy.service.ts |
-| §7.12 · payroll-page-warning | Not started | No | The Payroll page warns of a month over the limit on all debts | decided 27 November (lines 2563-2567 and 2636-2638); debtsLimitPercent is read only by the salary advance and settings services, nothing in payroll/page.tsx or the payroll services. never listed as left out: found by reading the code |
+| §7.12 · payroll-page-warning | Done | No | The Payroll page warns of a month over the limit on all debts, and moves an installment from there | #665; lib/debts-limit.ts, payroll/DebtsOverLimit.tsx. decided 27 November (lines 2563-2567 and 2636-2638), found missing by reading the code, mockup approved 31 December |
 | §7.12 · 9c | Done | No | A final settlement takes the payroll deductions, by the days worked | #456; settlement.service.ts. the text still says waiting to merge; no settlement had been made in production by 29 November |
 | §7.13 | Done | No | A salary change says which payroll it's for | #437; SALARY_MONTH_PASSED, PAYROLL_MONTH_LOCKED. the fix itself was confirmed on real payslips (see its item) |
 | §7.13 · zero-salary-fix | Done | Yes | Two November payslips that paid days at 0 put right | #437. The owner recalculated November's payroll draft on the real site, "so the two payslips paid at 0 are put right" (lines 7348-7349 and 2717-2719, 29 November) |
@@ -783,7 +790,7 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | §7.36 | Done | No | Rating optional: work completes without a rating, by a company switch | #515 (first #495); lib/services/optional-rating.service.ts, migration 20270227000000_optional_ratings |
 | §7.36 · counted-month | Done | No | A late rating counts in the month the work was completed | #515; 4200-4202. a rating that doesn't count at all is later (§7.57) |
 | §7.36 · switch-on-moves | Done | No | Turning it on moves work awaiting rating to Completed, not rated | #515; optional-rating.service.ts, completedUnratedAt |
-| §7.36 · not-rated-filter | Done | No | No reminder; a "Not rated yet" filter on Tasks and Obligations | #515; NOT_RATED_YET in ObligationsClient.tsx, rating_not_rated_yet |
+| §7.36 · not-rated-filter | Dropped | - | No reminder; a "Not rated yet" filter on Tasks and Obligations | #515; the filter went in #660: that work is under Awaiting rating now (UI_PLAN.md §4.9). still no reminder, and the badge is rating_not_rated_yet |
 | §7.37 | Done | No | Send a task or obligation back to In progress, by permission, with a reason | #518 (first #496); tasks.revert (111), obligations.revert (112), ReturnToProgressDialog.tsx. no role was given them; a company ticks them |
 | §7.37 · paid-costs-guard | Done | No | Work with a cost paid back on its own, or queued for a payslip, isn't returned | #524 (7725); the rule on top of #518's |
 | §7.37 · deadline-rules | Done | No | Returning late work asks for a new deadline, also from Pending confirmation | #537; ReturnToProgressDialog.tsx uses the redo days. asking one person of several to hand in again is §7.52 (#538) |
@@ -966,6 +973,11 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | §7.79 · first-real-client | Not started | No | Read the first real client and compare it with the portal, then every client | 8054-8056: still to be tried; unticked in TAX_SERVER_BUILD_PLAN.md Task 10. waits for the install |
 | §7.79 · other-program | Not started | No | The office's other program waits while the agent reads (outside the code) | the agent writes running.json for it (8124-8126); nothing records the other side done. someone else's program; until then nobody should start it while the agent runs |
 | §7.80 | Done | No | Whoever decides overtime hears that it waits | #637 merged 27 Dec; attendance-deciders.ts, attendance-exception.service.ts. heading says only "built". Sends nothing where a company doesn't pay overtime or pays it without approval |
+| §7.81 | Done | No | Each day of leave comes out of the credit of the year it falls in, and the annual reset follows it | #672; lib/services/day-off-credit.service.ts, lib/services/cron.service.ts. the first real run is on 1 January 2027 at 3:00 in Cairo |
+| §7.81 · next-year-guard | Not started | No | Leave for next year isn't held to what's left of this year's credit | today it's approved only while this year's balance covers it, as that balance holds it until the reset |
+| §7.81 · rollback-renewed | Not started | No | Rolling back leave approved before the credit was renewed | refused as before (CREDIT_RENEWED); Reconsider to 0 days gives each year its days back meanwhile |
+| §7.82 | Done | No | Everyone's leave credit by year, and carrying what's left into the new year by hand | #673; app/(dashboard)/dashboard/employees/day-off-years, lib/services/day-off-carry.service.ts, migration 20270426000000_day_off_carried. never by itself; waits for the owner's own yes to its database change |
+| §7.82 · tell-the-employee | Not started | No | Tell the employee when days are carried into their credit | nobody asked for it yet; their Day off credit tab says it meanwhile |
 | Not here | Info | - | The client portal's later ideas are kept in the client portal plan | 6370 points to CLIENT_PORTAL_PLAN.md section 13. its five ideas get their rows there |
 | Change log | Info | - | Change log of the later changes, 21 November to 28 December | 6374-8185, read in full; entries on numbered sections are covered by those sections' rows. last entry is #646 (28 Dec). #647 to #652 aren't in it |
 | log 2026-11-22 #368 | Done | No | The person filter on four lists asks for names only when the viewer may see employees | #368 merged 22 Nov; components/filters/useEmployeeOptions.ts, lib/person-filter.test.ts. also written in UI_PLAN.md 6857. Found by the builder's walk-through, not by a user |
@@ -1241,15 +1253,15 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | §12.2 | Done | No | Attendance's payslip lines written once, never doubled | model AttendancePayrollEntry, enum AttendanceCategory |
 | §12.3 | Done | No | Changes after payroll listed as differences to settle | model AttendanceDiscrepancy, app/api/attendance/discrepancies |
 | §13 | Done | No | Screens and notifications | #15 to #25, #147 to #153 |
-| §13.1 | Done | No | Daily exceptions screen | #15, #151, #273 to #275, #430; ExceptionsTab.tsx. tabs today: late or early, absent, incomplete, departure, overtime, decided |
-| §13.1 · mark-leave | Not started | No | Mark an absent day as leave from the Exceptions screen | the Absent tab offers only Deduct per policy or Don't deduct with a reason. in the plan's table, nowhere said to be dropped |
-| §13.1 · partial-overtime | In progress | No | Approve part of a day's overtime from the screen | app/api/attendance/overtime takes minutes; the screens approve all or reject. minutes can be typed only when approving ahead of the day |
+| §13.1 | Done | No | Daily exceptions screen | #15, #151, #273 to #275, #430, #675; ExceptionsTab.tsx. tabs today: late or early, absent, incomplete, departure, overtime, decided. filtered by employee since #675 |
+| §13.1 · mark-leave | Done | No | Mark an absent day as leave from the Exceptions screen | #670; lib/services/attendance-absence-leave.service.ts, app/(dashboard)/dashboard/attendance/AbsenceLeaveDialog.tsx |
+| §13.1 · partial-overtime | Done | No | Approve part of a day's overtime from the screen | #666; components/OvertimePartDialog.tsx, on Exceptions and on Requests |
 | §13.1 · request-tabs | Dropped | - | Requests, Unmatched and Flagged tabs on Exceptions | KINDS in ExceptionsTab.tsx has none of them. moved to the Requests page (#134 to #136) and Employee numbers |
 | §13.1 · live | Done | No | Attendance screens refresh as check-ins arrive | #265, #266; attendanceTopics in lib/live-updates |
 | §13.2 | Done | Yes | Terminal and agent health, on System health and the company's tab | at the setup on 21 November the agent read Connected, seen every minute, the terminal Working, and Clock off by 8 min (lines 3560, 3572). seen on the company's tab; the System health card isn't mentioned |
 | §13.3 | Done | No | Each employee sees their own days and why pay was deducted | #15; app/(dashboard)/dashboard/attendance |
 | §13.4 | Done | No | Notices in the bell and pushes to the app, never email | #15, #25, #633, #637; Notification.priority |
-| §13.4 · integrity-spike | Not started | No | Red notice when failed check-ins suddenly rise | no such alert in lib/services; only face reviews and silent terminals are critical. the Check-ins page shows the numbers, but nobody is told |
+| §13.4 · integrity-spike | Done | No | Red notice when failed check-ins suddenly rise | #664; lib/services/attendance-refusal-alerts.ts, lib/attendance/refusal-rise.ts. for the Super Admins only: 10 or more refused in 24 hours, of 3 or more employees, and 3 times the company's usual day |
 | §13.4 · reminder-scheduler | In progress | No | The 'you haven't checked in' reminder runs every few minutes | route app/api/cron/check-in-reminder built; not in vercel.json, needs an outside scheduler. a setting outside the code; the repo doesn't say if it was made (RELEASE_PLAN step 1 unticked) |
 | §13.4 · tell-deciders | Done | No | Whoever decides requests and overtime is told they wait | #633, #637; lib/services/attendance-deciders.ts |
 | §13.5 | Done | No | Who can do this? screen for the Super Admin | app/(dashboard)/dashboard/who-can/page.tsx |
@@ -1259,7 +1271,7 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | §13.9 | Done | No | A template to fill for the file import | #272; lib/attendance/punch-template.ts, app/api/attendance/import-template |
 | §14 | Done | No | Who corrects attendance, never their own | attendance.correct in lib/permissions/catalogue.ts |
 | §14 · own-number | Done | No | HR may match their own employee number | #366. asked after the first customer's setup; no later try recorded |
-| §15 | In progress | No | How long attendance data is kept | face photos and frames deleted (#27); days kept. the pruning of old scans is not built |
+| §15 | In progress | No | How long attendance data is kept | face photos and frames deleted (#27); days kept; old scans pruned (#667). the periods aren't checked against labour record rules |
 | §15 · prune-punches | Done | No | Delete old raw scans of paid months | #667: lib/services/attendance-punch-retention.service.ts, from app/api/cron/prune. Deletes nothing before January 2028 by its own rule |
 | §15 · labour-law-periods | Not started | No | Check keeping periods against labour record rules | no such check recorded. before any period is set |
 | §16 | Done | No | Two add-ons over HR: Terminals and Mobile App | #9, #361; lib/features/bundles.ts, add-on-sections.ts |
@@ -1392,8 +1404,8 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | §0.2 · add-record | Done | No | Add record on the Records page opens the whole form there | #82; RecordForm.tsx, api/records/clients |
 | §0.2 · files | Done | No | A record holds text and up to 10 files of 4 MB, removed from storage when unused | RECORD_FILES_MAX = 10 in lib/record-files.ts, RemovedRecordFile, api/records/uploads. photos and scanned PDFs are made smaller as they're picked since #620 and #621 |
 | §0.2 · expires-soon | Done | No | Expires soon shows from 30 days before the date, Expired after it | EXPIRES_SOON_DAYS = 30 in lib/record-expiry.ts. was Proposed; the owner settled on 30 days on 26 December (LATER §7.73) |
-| §0.2 · reminder | Done | No | A reminder to whoever added the record, some days before and on the day | record.service.ts withNotice, reading createdById and createdBySuperAdminId. built as proposed; the owner's answer isn't recorded, see its own row |
-| §0.2 · reminder-who | Not started | No | The owner's answer: is whoever added a record the right person to remind? | marked Proposed, 'to confirm or change' (132); no answer in the change log or later plans. open question; the feature is built the proposed way |
+| §0.2 · reminder | Done | No | A reminder of a record's expiry, some days before and on the day | record.service.ts withNotice; since #661 it goes to everyone who sees the client, see the next row |
+| §0.2 · reminder-who | Done | No | The owner's answer: is whoever added a record the right person to remind? | answered 31 December: no, everyone who sees the client is, for every record (§9.2); #661, record.service.ts toldOf, lib/record-reminders.test.ts |
 | §0.2 · no-delete-with-records | Dropped | - | A client with records can't be deleted until its records are | client.service.ts archives it instead. replaced by §4.3: a client with records is archived (#102) |
 | §0.3 | Done | Yes | Shipping the rename in four small PRs without breaking production | production run: 0c's grants renamed (1774), 0d's window 22:35-22:46 UTC with no errors after (1799); #82, #92, #94, #95 all merged 23 October; no @map of Vendor left, stored-names.ts gone |
 | §0.3 · 0a | Done | No | 0a: records move onto clients, with new permission names | #82, merged 23 October; migration 20261104000000_records_on_clients |
@@ -1521,7 +1533,7 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | §8 · rest-ui | Done | No | Then the rest of the UI plan: old pages one by one, and one Requests page | #117 to #222; UI_PLAN.md line 5171 says every page is on the building blocks. its own rows belong to UI_PLAN.md |
 | §8 · ui-tools | Done | No | The design tools are kept with the project | #77; .claude/skills holds ui-ux-pro-max and the others |
 | §9 | Info | - | Later: future enhancements | empty: 'Nothing waits here now'. two were added on 31 December 2026, §9.1 and §9.2 |
-| §10 | Info | - | Open questions | none left; the last answered on 15 October in UI_PLAN.md §2-§3. one Proposed point in §0.2 has no recorded answer: see reminder-who |
+| §10 | Info | - | Open questions | none left; the last answered on 15 October in UI_PLAN.md §2-§3, and the one Proposed point in §0.2 on 31 December (#661) |
 | §11 | Info | - | What was turned down | each below |
 | §11 · paid-to-locations | Dropped | - | 'Paid to' picked from shared locations | turned down |
 | §11 · owed-to-shops | Dropped | - | Tracking money owed to shops | turned down. the company doesn't buy on credit |
@@ -1540,8 +1552,8 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | log 2026-11-06 #212-#213 | Done | No | The bulk review keeps a file's unknown client in view, and reads rows once clients load | #212, #213; lib/bulk-tasks.ts, BulkTaskReviewModal.tsx |
 | log 2026-11-07 #215 | Done | No | A place picked from the search names the location and always drops the pin | #215; lib/place-search.ts |
 | log 2026-11-11 #254 | Done | No | The cash advance screens' Arabic is neutral as to who reads it | #254; lib/cash-advances-arabic.test.ts |
-| §9.1 | Not started | No | Client records: the last five on a client's page, sections with a type and a page of their own | written by the owner with Codex on 31 December 2026 (branch codex/nizmo-ui-client-plan); no code. needs a database change and a check for old records with no file |
-| §9.2 | Not started | No | Which clients someone sees: those assigned to them, unless their role has View all clients | written by the owner with Codex on 31 December 2026 (branch codex/nizmo-ui-client-plan); no code. more than one employee can be assigned to a client. Decided 31 December: at first only the Admin role sees all, and the owner hands out the permission |
+| §9.1 | Done | No | Client records: the last five on a client's page, sections with a type and a page of their own | #659; lib/record-sections.ts, components/records, app/(dashboard)/dashboard/clients/[id]/sections, migration 20270420000000. its database change goes in with it. One old record has no file |
+| §9.2 | Done | No | Which clients someone sees: those they're on, unless their role has See all clients | #661; lib/services/client-visibility.ts, components/clients/ClientTeam.tsx, model ClientStaff, clients.view_all, migration 20270421000000. its database change goes in with it. The built-in Admin alone sees all until the owner gives the permission to others |
 
 ### 5.8 Client portal, from `CLIENT_PORTAL_PLAN.md`
 
@@ -1878,7 +1890,7 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | §2.1 · me-group | Done | No | Me holds My payslips, My attendance and My cash advance | group 'me' in lib/side-bar.ts. no real use recorded |
 | §2.1 · account-menu | Done | No | Account menu keeps My profile, Security settings, History, Sign out | #205 merged; components/DashboardHeader.tsx. no real use recorded |
 | §2.1 · roles-and-access | Dropped | - | Roles and access item beside Company settings | #552 merged; no such item in lib/side-bar.ts. built in #138, then removed by the owner's decision (LATER_CHANGES_PLAN.md §7.59) |
-| §2.2 | Done | No | Super Admin side bar: Customers, Templates, Access, Operations | #93 merged; SUPER_ADMIN_GROUPS in lib/side-bar.ts. the table here is out of date: Role changes and Access reviews are gone |
+| §2.2 | Done | No | Super Admin side bar: Customers, Templates, Access, Operations | #93, #676; SUPER_ADMIN_GROUPS in lib/side-bar.ts. Attendance is there for them too since #676. the table here is out of date: Role changes and Access reviews are gone |
 | §2.2 · role-changes-reviews | Dropped | - | Role changes and Access reviews under Access | #552 merged; Access holds only superAdmins and whoCan in lib/side-bar.ts. built, then removed; the plan table still lists them |
 | §2.2 · terminal-brands | Done | No | Terminal brands joins Templates | #279 merged; app/(dashboard)/dashboard/terminal-brands/page.tsx. no real use recorded |
 | §2.2 · client-messages | Done | No | Client messages joins Templates | #347; app/(dashboard)/dashboard/client-messages/page.tsx. no real use recorded |
@@ -2285,7 +2297,7 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | log 2026-11-20 #342 | Done | No | The app's top bar, titles, cards and spacing as the owner's mock-up draws them | --text-card in app/globals.css and components/ui/ui.css; #342. the owner chose it from a mock-up; no try of the finished app is recorded |
 | §4.7 | Done | No | Full-height mobile layout: the background reaches both edges, the toolbar clear of the notch | #658; lib/phone-screen.ts, The phone's whole screen in components/ui/ui.css, NizmoScreenPlugin.java. written by the owner with Codex on 31 December 2026, their mockup approved the same day. takes the place of #652's frame in the iPhone app. no try on a phone recorded |
 | §4.8 | Done | No | Rounded floating side bar on computers; a rounded drawer with a reliable swipe on phones | #658; lib/drawer-swipe.ts, components/useSidebarSwipe.ts. written by the owner with Codex on 31 December 2026, their mockup approved the same day. why swipes failed is in the section. no try on a phone recorded |
-| §4.9 | Not started | No | Archive on Obligations and Tasks: completed and rejected work out of the way | written by the owner with Codex on 31 December 2026 (branch codex/nizmo-ui-client-plan); no code. mockup approved. Decided 31 December: work goes to the archive once everything is over, rating included, so what waits for a rating stays in the list |
+| §4.9 | Done | No | Archive on Obligations and Tasks: completed and rejected work out of the way | #660; lib/work-archive.ts, lib/completed-work.ts, components/work/Archive.tsx. written by the owner with Codex on 31 December 2026, their mockup approved the same day. completed counts rated work alone from here on; what was decided is in the section |
 
 ### 5.14 The app in the stores, from `mobile/RELEASE_PLAN.md`
 
@@ -4972,7 +4984,7 @@ with قبول: «قبول العذر» and «قبول».
 
 ### LATER_CHANGES_PLAN.md §7.12 Payroll deductions (Done, #440, #442, #456 and #491, merged 28 November to 10 December)
 
-> **Status: In progress** · **Verified: No** · open inside it: payroll-page-warning
+> **Status: Done** · **Verified: No**
 
 Talked through with the owner on 2026-11-27, from the law's limit on
 installments (§7.9).
@@ -5078,6 +5090,25 @@ installments (§7.9).
    - **With salary advances (§7.5):** the 25% limit's setting, its check
      when one's asked for, and the Payroll page's warning, as the debts it
      counts arrive with them.
+   - **The Payroll page's warning (#665; the mockup approved by the owner on
+     31 December 2026, `DESIGN.md` §5.5, Debts over the limit):** a draft
+     lists whose debts take more of the month than the limit, by how much,
+     and how it was worked out.
+     - Counted: a salary advance's installments and what's taken back of a
+       debt, as the month's lines have them. Not attendance, other
+       deductions, tax, insurance or custody.
+     - The limit is a share of the same net pay as when an advance is asked
+       for: the monthly salary, at the month's end, less the payroll
+       deductions, whatever the attendance.
+     - A warning only: approving asks nothing more, and an approved month
+       has none.
+     - The owner asked for something to do about it there: Move the next
+       installment, beside whoever has one due in that month, opens the
+       profile card's own dialog (§7.5, step 5a) and asks what it asks. The
+       ones after it follow, one a month, so two are never taken in one
+       month. A debt that isn't a salary advance can't be put off, so it has
+       no such button.
+     - No migration, no new permission.
    - **9c, a contract's final settlement** (decided by the owner on 29
      November; built in one PR, `DESIGN.md` first, waiting to merge): the
      settlement takes the payroll deductions a payslip would, by the days
@@ -6673,7 +6704,8 @@ Only the last step, Awaiting rating, is skipped.
   rated on 2 December counts in November.
 - **Turning the switch off (decided):** only work approved after that goes
   to Awaiting rating. Work already completed without a rating stays
-  completed and can still be rated.
+  completed and can still be rated. Changed on 31 December: it shows and
+  counts as awaiting its rating until it's rated (`UI_PLAN.md` §4.9, #660).
 
 **The owner’s decisions:**
 1. **Turning the switch on (decided, the owner, 3 December):** work
@@ -8953,6 +8985,77 @@ payroll is approved, so it went unpaid.
 
 No migration.
 
+### LATER_CHANGES_PLAN.md §7.81 Each day of leave out of its own year's credit (#672, built)
+
+> **Status: Done** · **Verified: No** · open inside it: next-year-guard, rollback-renewed
+
+Asked for by the owner on a call on 31 December 2026, hours before the annual
+reset's first run. Approving leave took all its days from the one balance there
+is. Leave approved in December for January came out of 2026's credit, and the
+reset would have handed 2027's back whole, as if it had never been taken. The
+closed year's record would have shown too little left, too.
+
+- **The rule:** a day comes out of the credit of the calendar year it falls in.
+  Leave over the new year is shared by its work days, as leave taken out of
+  salary is shared over its months (§7.68). 14 days from 31 December to 16
+  January are 1 of 2026's and 13 of 2027's.
+- **Nothing carries over.** What's left when a year ends stays on its record,
+  and the new year starts from the person's own allowance. The owner's word.
+  A button for it, and a page of everyone's closed years, are their own work.
+- **Until the reset,** leave approved for next year sits in this year's balance,
+  as before. The reset gives those days back to the year it closes and takes
+  them from the new one. Its audit entry says how many they were.
+- **After it,** a day in a closed year is that year's: approving a late request,
+  Reconsider, and rolling either back change that year's record and never go
+  below what it had left. The rest is the balance's.
+  Approving shows what's left in the year the leave is in.
+- **Saving someone's profile** works their balance out again. It now comes to
+  the same figure: it left out leave starting in another year whole, so a save
+  in January would have given back every January day of leave begun in December.
+- **An employee's history** lists leave over the new year under both years, each
+  with its own days, so a year adds up to what it says was left.
+- **The reset itself** holds each person as it renews them and reads them again,
+  so leave approved at the same moment is counted once, and a second run changes
+  nothing. It runs daily now: whoever it failed for is tried again the next day,
+  and System health shows it failing until then. It used to be said only in the
+  server's log, with the next try a year later.
+
+No migration, and nothing already saved is changed.
+
+### LATER_CHANGES_PLAN.md §7.82 Leave credit by year, and carrying it by hand (#673, built)
+
+> **Status: Done** · **Verified: No** · open inside it: tell-the-employee
+
+Asked for by the owner on the same call as §7.81: nothing carries over by
+itself, but there's a button for when it's needed, and each closed year's record
+matters a lot to them. The record was on each person's own history, one person
+at a time. The owner approved the mockup on 31 December 2026.
+
+- **Leave credit by year,** from the Employees page: everyone in a closed year,
+  with their allowance, the days taken from the credit and from salary, what was
+  left and what was carried. Seen with `dayoff.view`, for the company or the
+  viewer's team. Someone who left since stays in it.
+- **Carrying,** from there or from a person's Day off credit tab: some or all of
+  what was left, for one person or for those ticked (100 at once, all of them or
+  none). With `dayoff.adjust_credit`, which an Admin has, and never for oneself.
+- **Only from the last closed year into the one after,** once for each person.
+  Undo takes the days back while the balance still holds them, and they can be
+  carried again.
+- **The closed year's own figures never change.** How many days were carried is
+  kept beside them, `DayOffCreditSnapshot.carriedDays`.
+- **Changing the allowance, or saving a profile,** works the balance out again
+  with the days carried on top, holding the person as it's written.
+- **Reconsidering leave in the closed year** can take what that year still has,
+  less what was carried, so no day is taken twice. The same goes for approving a
+  late request, which shows what that year still has, and for rolling back. Days
+  given back are that year's; carrying them too is an undo and a new carry.
+- **The next reset** starts from the allowance alone, so days carried end with
+  the year they went into. What was left of them is in that year's record.
+- Both acts are in the audit log.
+
+Its migration, `20270426000000_day_off_carried`, only adds a column, zero for
+every year already closed, and waits for the owner's own yes.
+
 ## LATER_CHANGES_PLAN.md: Not here
 
 > **Status: Info** · **Verified: -**
@@ -10784,6 +10887,12 @@ No migration.
   what the company owes, with no minus. Given for a task or a client, it says
   the balance is what's held for that alone. How it's worked out is as it
   was. No migration.
+- **2026-12-31:** §7.81 added, on the owner's word, and built (#672): each day of
+  leave comes out of the credit of the year it falls in, before the annual
+  reset's first run on 1 January. No migration.
+- **2026-12-31:** §7.82 added, on the owner's word, and built (#673): everyone's
+  leave credit by year on one page, and a button that carries what's left into
+  the new year. Its migration adds one column.
 <!-- END LATER_CHANGES_PLAN.md -->
 
 <!-- BEGIN THIRD_CHANGES_PLAN.md -->
@@ -13969,7 +14078,7 @@ at all.
 
 ### ATTENDANCE_PLAN.md §13.1 Daily exceptions
 
-> **Status: Done** · **Verified: No** · open inside it: mark-leave, partial-overtime
+> **Status: Done** · **Verified: No**
 
 Only what needs a decision, with counts per tab, filtered by the viewer's
 permission scope:
@@ -13987,10 +14096,58 @@ permission scope:
 
 Every action is audited.
 
+**An absent day turned into leave** (#670; mockup approved by the owner on 31
+December 2026), for someone who was on leave and didn't record it:
+
+- **Where:** a third button on the Absent tab, Turn into leave, beside Don't
+  deduct and Deduct per policy.
+- **The window** asks for the type (regular, casual or sick), the days to take,
+  from the leave balance or the salary, and why. A balance that can't cover the
+  days takes them out of the salary, as approving leave does.
+- **Where they asked for leave themselves** and it still waits, the button is
+  Review the leave request, and approves that request, all its days, as the
+  Requests page does. It's undone as any approved request is.
+- **Who:** whoever may both correct that person's attendance and approve their
+  leave, in a company whose package has leave. Never on one's own day.
+- **Afterwards:** the day is leave, not an absence, so the policy takes nothing
+  for it. It's under Decided as Turned into leave, and the person is told.
+- **Undo** makes the day an absence again and puts back what was taken, until
+  the month's payroll is approved. The person is told of that too.
+- **Which year's balance:** the year the day is in (§7.81, #672). A day of
+  December turned into leave in January comes out of the old year's, the window
+  shows what's left of that year's, and undoing it gives it back there. What was
+  carried into the new year (§7.82) isn't left in the old one. Where too little
+  is left there, the days come out of the salary, whatever the new year has.
+- **Kept as** the decision on the absence and an approved day off with the same
+  id, so there's no migration.
+- **Left for later:** several absent days at once.
+
+**Part of a day's overtime** (#666; mockup approved by the owner on 31 December
+2026):
+
+- **Where:** on Exceptions, a button of its own, Approve part, between Approve
+  and Reject, so approving all of a day stays one press. On the Requests page,
+  the same in the request's menu and in its details.
+- **The window** asks how many minutes, says under them what's left and that it
+  isn't paid, and takes a reason if there is one. More than the day's overtime
+  is refused, by the server too once the day is over. Approving ahead stays a
+  limit, as before.
+- **The rest** isn't paid and waits for nothing. Withdrawing the decision has
+  the whole day wait again, while the month's payroll isn't approved.
+- **Afterwards:** Requests says Partly approved, and how many out of how many,
+  with the reason. The person's own Days list says it too, and their notice says
+  out of how many, and why. No migration: the decision always kept its minutes.
+
 The Exceptions, Days and Punches tabs, and the Super Admin's integrity
 view (§13.7), draw themselves again as check-ins come in, for whoever may
 see other people's attendance, at most every 30 seconds while they keep
 coming (`REALTIME_PLAN.md` part 4c, #265).
+
+**One employee's exceptions** (#675; asked for by the owner on 31 December
+2026): a Person field beside the month and the day, as on Days and Punches, of
+the people the viewer sees. Every tab, Decided included, and its count are then
+that employee's alone. The tiles above the tabs, which are everyone's, show only
+while nobody is picked.
 
 ### ATTENDANCE_PLAN.md §13.2 Device health on System Health
 
@@ -14012,7 +14169,7 @@ day itself, and, with round 10, ask for a mission (§6.10).
 
 ### ATTENDANCE_PLAN.md §13.4 Notifications — in-app and push, never email
 
-> **Status: Done** · **Verified: No** · open inside it: integrity-spike, reminder-scheduler
+> **Status: Done** · **Verified: No** · open inside it: reminder-scheduler
 
 - **In-app** through the existing `Notification` model.
 - **Push** to the check-in app — adopted in round 4. Not email; reaches the
@@ -14023,6 +14180,14 @@ day itself, and, with round 10, ask for a mission (§6.10).
   approval, a terminal offline during working hours, an integrity spike. If
   ordinary events are critical too, people learn to ignore red, and the one that
   matters is missed.
+- **An integrity spike** (decided 31 December 2026, #664) is 10 or more check-ins
+  refused in a company in 24 hours, of at least 3 employees, and at least 3 times
+  what it usually has in a day over the 30 days before. Those refused because the
+  month's payroll is approved don't count, nor do flagged ones, which wait for
+  their reviewer. It is told as they're refused, to the Super Admins only, saying
+  which company, and opens on Check-in review (§13.7), with why they were refused
+  and whose they were. It stays red until one of them marks it reviewed there;
+  only those refused after that count towards another.
 - Sent when: a day becomes `INCOMPLETE` or `ABSENT`, or with round 10
   `TO_CONFIRM` (built in #274), though not on a mission day (§6.10, built in #281); a check-in is flagged; a
   request is approved or rejected; **no check-in has arrived N minutes after the
@@ -16393,7 +16558,7 @@ Production has no data in these parts, so now is the right time.
 
 ### CLIENTS_PLAN.md §0.2 Today's Clients section becomes Records, and moves onto clients (Decided)
 
-> **Status: Done** · **Verified: No** · open inside it: reminder-who
+> **Status: Done** · **Verified: No**
 
 - Today's Clients section keeps, for each business, **sections** of
   **notes**. A note can have an attached file, an expiry date and a
@@ -16484,8 +16649,10 @@ change):
 - **"Expires soon"** shows from 30 days before a record's expiry date, up to
   and including the day, and "Expired" after it. The filter has both, with
   "Expired" beside the decided "Expiring soon".
-- **A reminder** goes to whoever added the record, a Super Admin too, as
-  it did in the old section: the chosen number of days before, and on the day. It says how
+- **A reminder** went to whoever added the record, a Super Admin too, as
+  it did in the old section, until the owner decided on 31 December 2026 that
+  everyone who sees the client gets it (§9.2). It goes the chosen number of
+  days before, and on the day. It says how
   many days are actually left. Changing the date or the reminder sends them
   again for the new date; the old section never did, so a renewed licence
   was never reminded about again.
@@ -17830,9 +17997,9 @@ each question.
 An advance for a particular task or client was here, and moved to §7.9 on
 2026-11-09.
 
-### CLIENTS_PLAN.md §9.1 Client Records (Not started)
+### CLIENTS_PLAN.md §9.1 Client Records (Done, #659)
 
-> **Status: Not started** · **Verified: No**
+> **Status: Done** · **Verified: No**
 
 - Keep the sidebar Records page as the company-wide search view, within the user's access. On each client page, show the five most recently added, edited, or renewed records, one row per record, followed by clickable sections. **View all records** opens Records filtered to that client.
 - Give each section one type, **Documents** or **Text records**. Show its type badge and record count on the section row. Each section opens a dedicated page with search, expiry filters, and **Add record** where permitted. Individual records open in the existing details dialog.
@@ -17840,14 +18007,47 @@ An advance for a particular task or client was here, and moved to §7.9 on
 - Keep linked renewal task requests and **View request**. Show expiry alongside renewal progress. Renewing a Document requires a new expiry date and a replacement file. Keep the previous file in history. Renewing a Text record requires a new expiry date and allows editing the text without a file.
 - Classify existing records and sections as Documents while preserving attachments and renewal history. Check for legacy entries without files before migration. Keep any such entries in their current sections and require a replacement file at renewal.
 
-### CLIENTS_PLAN.md §9.2 Client visibility by assignment (Not started)
+**Decided by the owner on 31 December 2026:**
 
-> **Status: Not started** · **Verified: No**
+- The mockup is approved. A document is neither saved nor renewed without a file, and a text record has none.
+- A section's type changes only while the section is empty. It's fixed once the section has its first record.
+
+**As built (#659):**
+
+- Its migration, `20270420000000_record_section_kind`, only adds: `ClientSection.kind`, Documents for every section there. It goes in as the pull request is merged, on the owner's word for both.
+- The older records were checked on 31 December 2026: one has no file. It stays where it is and opens as before, and is asked for a file when it's renewed or edited.
+- A record with files, those a renewal replaced too, isn't moved to a section of text records, where they'd have nowhere to show.
+- A record's text is kept as it's written, and whoever has View records and sees the client reads it. So the form says not to write passwords in it, only where they're kept.
+- On a client's page the 5 are by when each was added, edited or renewed last. Renew and Complete renewal are on the section's page and on Records.
+
+### CLIENTS_PLAN.md §9.2 Client visibility by assignment (Done, #661)
+
+> **Status: Done** · **Verified: No**
 
 - Default client visibility is limited to clients assigned to the signed-in user. An unassigned client is outside that user's default view.
 - Add a role permission labeled **View all clients**. It expands client visibility to all clients in the user's authorized company, including unassigned clients. It grants no other actions.
 - Enforce the visibility rule on the client list and direct client links at the server. Verify that Records links and client selectors cannot expose clients outside the same scope.
 - Keep one **Responsible accountant** per client and allow additional employees from the same company to be assigned to that client. The responsible accountant and all additional assignees can see that client under the default visibility rule. Assigning an additional employee leaves the responsible accountant in place and gives that employee visibility for that client only. Existing action permissions still apply.
+
+**Decided by the owner on 31 December 2026:**
+
+- The mockup is approved. One responsible accountant for each client, whose name and number the client's people see, and any number of other employees who see the client and work on it.
+- See all clients is the built-in Admin role's alone at first. The owner gives it to others once the feature is out.
+- A client record's expiry reminder goes to everyone who sees the client: its responsible accountant, the others on it, and whoever sees every client. That's for every record, and whoever added it isn't told for adding it.
+- Nobody is added to clients by themselves as it goes live, whatever work they have. The owner adds whoever needs one.
+- Someone given a task for a client they aren't on sees the client's name on the task and nothing else: the client's page and records don't open. If they need them, they're added to the client.
+
+**As built (#661):**
+
+- `lib/services/client-visibility.ts` is the one rule. Every way in to a client, or to what's a client's, asks it on the server after its own permission: the Clients page, a client's page, records and their files, locations, client expenses and fees, charges, statements, the tax position and notices, the client's people, the pickers and the Excel templates. `lib/client-visibility.test.ts` fails when something reads a client without it.
+- A client someone isn't on is answered as one that isn't there. A tax number it has already is refused without its name.
+- Its migration, `20270421000000_client_staff`, only adds: the `ClientStaff` table, empty, and `clients.view_all` for the built-in Admin. It goes in as the pull request is merged, on the owner's word for both.
+- Whoever adds a client and doesn't see them all is on it from the start.
+- The accountant is picked, and the others added and removed, in Who's responsible for this client on its page, by whoever holds `clients.pick_accountant`, now "Pick who's responsible for a client". It no longer needs the client portal, and the picker is gone from the tax position's foot.
+- The Clients page has a Responsible column in place of who added the client.
+- A record's expiry reminder goes to each of the people who see the client once, of those at work whose role holds See records. While there's nobody to tell, it isn't marked as sent, and goes once there is.
+- A task made from an approved request, or added under another task, keeps that one's client whoever makes it.
+- A renewal's task given to someone who isn't on the client doesn't show them the record's text or let them renew it. They hand it in as one who can't renew records does, and the record waits for whoever sees the client.
 
 ---
 
@@ -22759,7 +22959,8 @@ them, as today.
 | **Clients** | `clients.view` | See clients (named `vendors.*` until 0b, and in the database until 0c, `CLIENTS_PLAN.md` §0.3) | `GET /clients` |
 | | `clients.create` | Add a client (#365, split from `clients.manage`, `LATER_CHANGES_PLAN.md` §2), and a name's suggestion learning from clients' names and their owners' (#401, `LATER_CHANGES_PLAN.md` §3.1, step 3b) | `POST /clients`, `GET /names/suggest` |
 | | `clients.edit` | Change a client's details (#365), and a name's suggestion learning from clients' names and their owners' (#401) | `PUT /clients`, `GET /names/suggest` |
-| | `clients.pick_accountant` | Pick a client's responsible accountant, apart from editing it (LATER_CHANGES_PLAN.md §7.43) | `/clients/accountant` |
+| | `clients.view_all` | See every client of the company, and not only the ones they're on; includes `clients.view` (`CLIENTS_PLAN.md` §9.2) | — |
+| | `clients.pick_accountant` | Pick who's responsible for a client, its accountant and the others who work on it, apart from editing it (LATER_CHANGES_PLAN.md §7.43, `CLIENTS_PLAN.md` §9.2) | `/clients/accountant`, `/clients/staff` |
 | | `clients.delete` | Delete or archive a client, delete an archived one for good, and restore one from the archive, which undoes archiving (#365) | `DELETE /clients`, `PUT /clients` with `restore` |
 | | `clients.manage` | Retired (#386): split into the three above (#365), and the grant for companies already there (#385) wrote it as them in every role and template | — |
 | | `locations.view` | See the places tasks happen at: the Locations page, a client's locations, and the task form's pickers (`CLIENTS_PLAN.md` §2.9) | `GET /locations` |
@@ -24491,6 +24692,10 @@ permissions allow, as today.
 
 - **They come after the company's groups,** which the Super Admin sees for
   the company they've picked, as today.
+- **Attendance is one of those,** under People (#676; asked for by the owner
+  on 31 December 2026). It was left out, and opened from a company's
+  attendance settings or a notice. With no company picked, its page says to pick one.
+  My attendance stays out: the Super Admin has none.
 - **Terminal brands joins Templates** (#279): the list of fingerprint
   terminal brands companies pick from (`ATTENDANCE_PLAN.md` §17.9, round 9,
   #269).
@@ -24836,15 +25041,38 @@ The colour in style A (§7.2) isn't fixed: it's a setting.
 
 For implementation, use focused PRs. Check CI, the Vercel preview, and Codex review on each PR. Merge only after the owner approves.
 
-### UI_PLAN.md §4.9 Archive on Obligations and Tasks (Not started, mockup approved)
+### UI_PLAN.md §4.9 Archive on Obligations and Tasks (Done, mockup approved)
 
-> **Status: Not started** · **Verified: No**
+> **Status: Done** · **Verified: No**
 
 - Put **Archive** beside the filters on desktop web and below Search and Filters on mobile web and in the iOS and Android apps.
 - The default list excludes **Completed** and **Rejected**. **Awaiting rating** and overdue work remain visible. For obligations and standalone tasks, toggling Archive replaces the results on the same page with only Completed and Rejected. Toggling it again restores the default list.
 - Match the status filter to the selected view. In Archive, offer Completed and Rejected, plus **All archived statuses**.
 - Use Nizmo's existing button styling with a nearly white yellow tint for **Archive** and a soft yellow tint for **Viewing archive**. Keep the leading archive icon in both states and use the changed label to indicate selection without a checkmark.
 - Keep a nested task group together as one card. While the original task has no `finishedAt` timestamp, the group stays in the default list as **In progress**, even when individual tasks have reached a final status. The card shows the first task's creation date and has no finish date. When someone uses **Finish nested task** and the group is marked **Finished**, the recorded **Finished at** date moves the whole group to Archive. In the Tasks archive, include **Finished** as a filter option for those groups.
+
+**Decided by the owner on 31 December 2026, and built (#660):**
+
+- Work goes to the archive once everything is over, its rating included. What's
+  approved and still to be paid, and what waits for its rating, stay in the list.
+- The button sits beside the one that creates, after it, and under it on a
+  phone. Its words and place are the same whichever shows, so it doesn't move
+  when it's pressed.
+- A task group moves as one card, only after Finish nested tasks. One finished
+  with something in it still to rate waits in the list until that's rated.
+- A search says when what it looks for is in the archive, with a button to it.
+- **Completed counts what's rated, alone.** Work completed without a rating
+  while its company let it (`LATER_CHANGES_PLAN.md` §7.36) waits for its rating
+  like the rest, now the switch is off: on the owner's own company, 48 completed
+  in place of 77, and 60 waiting in place of 31. Home's chart keeps its look. The
+  month's report and its email, what's on time, both lists, Home's and the week
+  report's "waiting for your rating", the work's page and Costs all count it so.
+  Where a company still lets work complete without a rating, it's completed.
+- Such work can be rated from its page, as before. Rated, it's completed in the
+  month it was finished in, so an older month's number can rise, and it goes to
+  the archive. No reminder or notice goes out for it.
+- Performance scores, work finished before ratings, and work excluded from
+  rating are as they were. No database change.
 
 ## UI_PLAN.md §5. Order of work, across both plans (Decided)
 

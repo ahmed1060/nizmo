@@ -1,4 +1,6 @@
 import { z } from "zod"
+import { MAX_DAYS } from "@/lib/adjustment-form"
+import { ASKED_DAY_OFF_TYPES } from "@/lib/day-off-types"
 
 /** Shapes only; the request service says what is allowed (lib/services/attendance-request.service.ts). */
 
@@ -55,4 +57,15 @@ export const dayDecisionSchema = z.object({
     subject: z.enum(["LATENESS", "EARLY_LEAVE", "ABSENCE", "INCOMPLETE"]),
     outcome: z.enum(["EXCUSED", "ACCEPTED"]),
     reason: z.string().max(500).nullable().optional(),
+})
+
+/** An absent day turned into leave (ATTENDANCE_PLAN.md §13.1): its type, and the days it takes, from the balance or the salary. */
+export const absenceLeaveSchema = z.object({
+    companyId: z.string().optional(),
+    userId: z.string().min(1),
+    date,
+    type: z.enum(ASKED_DAY_OFF_TYPES),
+    days: z.number().min(0).max(MAX_DAYS),
+    from: z.enum(["CREDIT", "SALARY"]),
+    reason: z.string().max(500),
 })

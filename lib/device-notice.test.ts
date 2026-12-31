@@ -116,6 +116,10 @@ describe("what a lock screen says", () => {
         expect(deviceText(["notice_att_in_company"], tEn, "en")).toBe("Attendance scans from a terminal aren't arriving.")
     })
 
+    it("tells a Super Admin refused check-ins have risen, and names neither the company nor how many", () => {
+        expect(deviceText(["notice_att_refusals_rose"], tEn, "en", { company: "Delta", count: 24, usual: 2 })).toBe("Refused check-ins have suddenly risen at a company.")
+    })
+
     it("says nothing for what a device doesn't get", () => {
         expect(deviceText(["notice_task_updated"], tEn, "en")).toBe("")
     })

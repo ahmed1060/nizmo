@@ -3,7 +3,7 @@ import { createElement as h } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { monthReportEmail, monthSaysSomething } from "./company-report-email"
 import type { MonthReport } from "./company-report-month"
-import { obligationsCompletedIn, tasksCompletedIn } from "./completed-work"
+import { OBLIGATIONS_COMPLETED, obligationsCompletedIn, TASKS_COMPLETED, tasksCompletedIn } from "./completed-work"
 import { serializeAccess, type Bundle } from "./features/bundles"
 import { encodeGrants } from "./permissions/grants"
 import { withGrants } from "./permissions/test-actors"
@@ -88,6 +88,22 @@ describe("what the month's report says", () => {
         expect(period).toEqual({ from: "2026-12-01", to: "2026-12-31" })
         expect(work!.tasks).toEqual({ count: 4, href: "/dashboard/tasks?completed=2026-12-01..2026-12-31", before: 2 })
         expect(work!.obligations).toEqual({ count: 1, href: "/dashboard/obligations?completed=2026-12-01..2026-12-31", before: 0 })
+    })
+
+    it("has what waits for its rating now apart from what's completed, opening the list on it, and no line with none (UI_PLAN.md §4.9)", async () => {
+        expect((await monthReport(owner, NOW)).work).toMatchObject({ tasksToRate: null, obligationsToRate: null })
+        const { task } = state.answer
+        state.answer.task = where => where.includes('"AWAITING_RATING"') ? DONE.slice(0, 3) : task(where)
+        const report = await monthReport(owner, NOW)
+        expect(report.work).toMatchObject({ tasks: { count: 4 }, tasksToRate: { count: 3, href: "/dashboard/tasks?status=AWAITING_RATING" }, obligationsToRate: null })
+        const { Month } = await import("@/components/reports/CompanyReports")
+        expect(renderToStaticMarkup(h(Month, { report }))).toContain(en.company_reports_tasks_to_rate)
+        const { text } = monthReportEmail({
+            language: "en", t: key => en[key], report, origin: "https://nizmo.vercel.app", brand: null,
+            person: { firstName: "Karim", lastName: "Adel", firstNameAr: null, lastNameAr: null }, company: { name: "Al Noor Services", nameAr: null },
+        })
+        expect(text).toContain(`- ${en.company_reports_tasks_to_rate}: 3`)
+        expect(text).not.toContain(en.company_reports_obligations_to_rate)
     })
 
     it("has how much was on time by the date that counts, out of what has a hand-in's time", async () => {
@@ -204,14 +220,12 @@ describe("the lists' filter by when work was completed", () => {
     const period = { gte: new Date(DECEMBER), lt: new Date("2026-12-31T22:00:00Z") }
 
     it("is the day it was approved without a rating, else its rating's", () => {
-        const { status, ...when } = tasksCompletedIn(period) as any
-        expect(status).toBe("COMPLETED")
-        expect(when.OR).toEqual([
+        const when = { OR: [
             { completedUnratedAt: period },
             { completedUnratedAt: null, ratings: { some: { OR: [{ workCompletedAt: period }, { workCompletedAt: null, createdAt: period }] } } },
-        ])
-        // An obligation archived since is still completed.
-        expect(obligationsCompletedIn(period)).toEqual({ status: { in: ["COMPLETED", "ARCHIVED"] }, ...when })
+        ] }
+        expect(tasksCompletedIn(period)).toEqual({ AND: [TASKS_COMPLETED, when] })
+        expect(obligationsCompletedIn(period)).toEqual({ AND: [OBLIGATIONS_COMPLETED, when] })
     })
 
     it("offers four periods, and the days a report's link asks for while they're the ones picked", async () => {

@@ -18,6 +18,7 @@ import { ExpenseService } from "./expense.service"
 import { ObligationService } from "./obligation.service"
 import { RatingService } from "./rating.service"
 import { TaskRequestService } from "./task-request.service"
+import { ofSeenClients } from "./client-visibility"
 
 export { DECISION_KEYS, type DecisionKey }
 
@@ -91,9 +92,9 @@ function queuesOf(self: Viewer, companyId?: string | null, { timeZone = DEFAULT_
     let read: ReturnType<typeof RatingService.waitingFor> | undefined
     const ratings = () => read ??= RatingService.waitingFor(viewer)
 
-    const clientExpenses: Prisma.ClientExpenseWhereInput = { companyId: company, approvedAt: null }
+    const clientExpenses: Prisma.ClientExpenseWhereInput = { companyId: company, approvedAt: null, ...ofSeenClients(viewer) }
     // An archived client's isn't approved until the client is back.
-    const clientFees: Prisma.ClientFeeScheduleWhereInput = { companyId: company, approvedAt: null, rejectedAt: null, stoppedAt: null, client: { archivedAt: null } }
+    const clientFees: Prisma.ClientFeeScheduleWhereInput = { companyId: company, approvedAt: null, rejectedAt: null, stoppedAt: null, client: { archivedAt: null, ...ofSeenClients(viewer).client } }
     // Never one's own.
     const facePhotos: Prisma.FaceReviewWhereInput = { companyId: company, status: "PENDING", ...(superAdmin ? {} : { userId: { not: viewer.id } }) }
 

@@ -41,12 +41,12 @@ const task = (fields: object = {}) => ({
     ...fields,
 })
 
-async function tasksList(tasks: ReturnType<typeof task>[], { query = "", view = "active", reach = "COMPANY" as string | null, creates = true } = {}) {
+async function tasksList(tasks: ReturnType<typeof task>[], { query = "", view = "active", reach = "COMPANY" as string | null, creates = true, inOtherView = 0 } = {}) {
     address.query = query
     viewer.reach = reach
     viewer.creates = creates
     const { default: TasksClient } = await import("@/app/(dashboard)/dashboard/tasks/TasksClient")
-    return renderToStaticMarkup(h(TasksClient, { tasks, total: tasks.length, page: 1, totalPages: 1, currentUserId: me.id, view, now: NOW }))
+    return renderToStaticMarkup(h(TasksClient, { tasks, total: tasks.length, inOtherView, page: 1, totalPages: 1, currentUserId: me.id, view, now: NOW }))
 }
 
 describe("the Tasks list", () => {
@@ -171,6 +171,52 @@ describe("the Tasks list", () => {
         expect(filtered).toContain("tasks_empty_filters")
         expect(filtered).toContain("ui_reset_filters")
         expect(await tasksList([])).toContain("tasks_empty")
+    })
+})
+
+describe("the archive (UI_PLAN.md §4.9)", () => {
+    const button = (html: string) => /<button[^>]*ui-archive-button[^>]*aria-pressed="(true|false)"[^>]*>|<button[^>]*aria-pressed="(true|false)"[^>]*ui-archive-button[^>]*>/.exec(html)
+    const pressed = (html: string) => { const found = button(html); return found && (found[1] ?? found[2]) }
+    const options = (html: string) => [...html.matchAll(/<option value="([^"]*)"/g)].map(m => m[1])
+
+    it("has its button after the one that adds, for whoever adds or not, pressed while it shows", async () => {
+        const list = await tasksList([task()])
+        expect(list.indexOf("ui-archive-button")).toBeGreaterThan(list.indexOf('href="/dashboard/tasks/new"'))
+        expect(pressed(list)).toBe("false")
+        expect(pressed(await tasksList([task()], { query: "archive=1" }))).toBe("true")
+        expect(pressed(await tasksList([task()], { creates: false }))).toBe("false")
+        // The words under the title keep both lines' room, so nothing moves.
+        for (const query of ["", "archive=1"]) {
+            const html = await tasksList([task()], { query })
+            for (const words of ["tasks_subtitle", "tasks_archive_subtitle", "work_archive"]) expect(html).toContain(words)
+        }
+    })
+
+    it("shows on a status or a period only it has, as a number's link to completed work picks", async () => {
+        for (const query of ["status=COMPLETED", "status=REJECTED", "completed=month"]) expect(pressed(await tasksList([task()], { query })), query).toBe("true")
+        expect(pressed(await tasksList([task()], { query: "status=AWAITING_RATING" }))).toBe("false")
+    })
+
+    it("offers each view its own statuses and orders", async () => {
+        const list = options(await tasksList([task()]))
+        const archive = options(await tasksList([task()], { query: "archive=1" }))
+        for (const value of ["AWAITING_RATING", "PENDING", "OVERDUE", "smart_asc"]) expect([list.includes(value), archive.includes(value)], value).toEqual([true, false])
+        for (const value of ["COMPLETED", "REJECTED"]) expect([list.includes(value), archive.includes(value)], value).toEqual([false, true])
+        expect(list).not.toContain("NOT_RATED_YET")
+    })
+
+    it("says a search with nothing here is in the other view, with the way to it", async () => {
+        const inArchive = await tasksList([], { query: "search=gate", inOtherView: 3 })
+        expect(inArchive).toContain("archive_list_no_results")
+        expect(inArchive).toContain("archive_search")
+        const inList = await tasksList([], { query: "search=gate&archive=1", inOtherView: 2 })
+        expect(inList).toContain("archive_no_results")
+        expect(inList).toContain("archive_search_list")
+        // In neither, it's as before.
+        expect(await tasksList([], { query: "search=gate" })).toContain("tasks_empty_filters")
+        // Nothing left in the list, and work in the archive.
+        expect(await tasksList([], { inOtherView: 2 })).toContain("archive_list_empty")
+        expect(await tasksList([], { query: "archive=1" })).toContain("archive_empty")
     })
 })
 

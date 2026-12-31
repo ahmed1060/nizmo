@@ -213,14 +213,21 @@ export const PERMISSIONS = {
     "records.delete":           { code: 28, module: "RECORDS", scopes: COMPANY, implies: ["records.view"], highRisk: CANNOT_BE_UNDONE },
     // These were vendors.*, with the same codes and meaning
     // (CLIENTS_PLAN.md §0.3).
+    // Which ones: those the person is on, as the responsible accountant or
+    // one of the others who work on it, and everywhere a client or what's
+    // its shows (lib/services/client-visibility.ts; CLIENTS_PLAN.md §9.2).
     "clients.view":             { code: 29, module: "CLIENTS", scopes: COMPANY },
+    // Every one of the company's, those nobody is on among them. It widens
+    // which clients, and gives no other action.
+    "clients.view_all":         { code: 139, module: "CLIENTS", scopes: COMPANY, implies: ["clients.view"] },
     // Split by what it does (LATER_CHANGES_PLAN.md §2, PR 365): adding a
     // client; changing its details and picking its responsible accountant;
     // and deleting or archiving one, deleting an archived one for good and
     // restoring one from the archive, which undoes archiving.
     "clients.create":           { code: 72, module: "CLIENTS", scopes: COMPANY, implies: ["clients.view"] },
     "clients.edit":             { code: 73, module: "CLIENTS", scopes: COMPANY, implies: ["clients.view"] },
-    // Picking who a client's people write to, apart from editing the client (LATER_CHANGES_PLAN.md §7.43).
+    // Picking who's on a client, apart from editing it: its responsible accountant, whom its people
+    // write to (LATER_CHANGES_PLAN.md §7.43), and the others who work on it (CLIENTS_PLAN.md §9.2).
     "clients.pick_accountant":  { code: 120, module: "CLIENTS", scopes: COMPANY, implies: ["clients.view"] },
     "clients.delete":           { code: 74, module: "CLIENTS", scopes: COMPANY, implies: ["clients.view"] },
     // The places tasks happen at (CLIENTS_PLAN.md §2.9): seeing them, adding
@@ -551,7 +558,9 @@ export type Permission = keyof typeof PERMISSIONS
 // role by what kind of person it's for: what Home shows.
 // 39: tax.manage_server (code 138, TAX_SERVER_PLAN.md), which its migration
 // gives the built-in Admin.
-export const CATALOGUE_VERSION = 39
+// 40: clients.view_all (code 139, CLIENTS_PLAN.md §9.2), which its migration
+// gives the built-in Admin.
+export const CATALOGUE_VERSION = 40
 
 /**
  * Permissions that no longer exist, by name, with the code each had: never

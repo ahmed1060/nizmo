@@ -44,14 +44,14 @@ const obligation = (fields: object = {}) => ({
     ...fields,
 })
 
-async function obligationsList(rows: ReturnType<typeof obligation>[], { query = "", sees = true, manages = true, seesPeople = true, reach = "COMPANY" as "TEAM" | "COMPANY" | null, view = "my" } = {}) {
+async function obligationsList(rows: ReturnType<typeof obligation>[], { query = "", sees = true, manages = true, seesPeople = true, reach = "COMPANY" as "TEAM" | "COMPANY" | null, view = "my", inOtherView = 0 } = {}) {
     address.query = query
     viewer.sees = sees
     viewer.manages = manages
     viewer.seesPeople = seesPeople
     viewer.reach = reach
     const { default: ObligationsClient } = await import("@/app/(dashboard)/dashboard/obligations/ObligationsClient")
-    return renderToStaticMarkup(h(ObligationsClient, { obligations: rows, total: rows.length, page: 1, totalPages: 1, currentUserId: me.id, view, now: NOW }))
+    return renderToStaticMarkup(h(ObligationsClient, { obligations: rows, total: rows.length, inOtherView, page: 1, totalPages: 1, currentUserId: me.id, view, now: NOW }))
 }
 const cards = (html: string) => html.slice(html.indexOf('<ul class="ui-cards"'))
 
@@ -154,6 +154,52 @@ describe("the Obligations list", () => {
         expect(filtered).toContain("obligations_empty_filters")
         expect(filtered).toContain("ui_reset_filters")
         expect(await obligationsList([])).toContain("obligations_empty")
+    })
+})
+
+describe("the archive (UI_PLAN.md §4.9)", () => {
+    const button = (html: string) => /<button[^>]*ui-archive-button[^>]*aria-pressed="(true|false)"[^>]*>|<button[^>]*aria-pressed="(true|false)"[^>]*ui-archive-button[^>]*>/.exec(html)
+    const pressed = (html: string) => { const found = button(html); return found && (found[1] ?? found[2]) }
+    const options = (html: string) => [...html.matchAll(/<option value="([^"]*)"/g)].map(m => m[1])
+
+    it("has its button after the one that adds, for whoever adds or not, pressed while it shows", async () => {
+        const list = await obligationsList([obligation()])
+        expect(list.indexOf("ui-archive-button")).toBeGreaterThan(list.indexOf('href="/dashboard/obligations/new"'))
+        expect(pressed(list)).toBe("false")
+        expect(pressed(await obligationsList([obligation()], { query: "archive=1" }))).toBe("true")
+        expect(pressed(await obligationsList([obligation()], { manages: false }))).toBe("false")
+        // The words under the title keep both lines' room, so nothing moves.
+        for (const query of ["", "archive=1"]) {
+            const html = await obligationsList([obligation()], { query })
+            for (const words of ["obligations_subtitle", "obligations_archive_subtitle", "work_archive"]) expect(html).toContain(words)
+        }
+    })
+
+    it("shows on a status or a period only it has, as a number's link to completed work picks", async () => {
+        for (const query of ["status=COMPLETED", "status=REJECTED", "completed=month"]) expect(pressed(await obligationsList([obligation()], { query })), query).toBe("true")
+        expect(pressed(await obligationsList([obligation()], { query: "status=AWAITING_RATING" }))).toBe("false")
+    })
+
+    it("offers each view its own statuses and orders", async () => {
+        const list = options(await obligationsList([obligation()]))
+        const archive = options(await obligationsList([obligation()], { query: "archive=1" }))
+        for (const value of ["AWAITING_RATING", "PENDING", "OVERDUE", "smart_asc"]) expect([list.includes(value), archive.includes(value)], value).toEqual([true, false])
+        for (const value of ["COMPLETED", "REJECTED"]) expect([list.includes(value), archive.includes(value)], value).toEqual([false, true])
+        expect(list).not.toContain("NOT_RATED_YET")
+    })
+
+    it("says a search with nothing here is in the other view, with the way to it", async () => {
+        const inArchive = await obligationsList([], { query: "search=gate", inOtherView: 3 })
+        expect(inArchive).toContain("archive_list_no_results")
+        expect(inArchive).toContain("archive_search")
+        const inList = await obligationsList([], { query: "search=gate&archive=1", inOtherView: 2 })
+        expect(inList).toContain("archive_no_results")
+        expect(inList).toContain("archive_search_list")
+        // In neither, it's as before.
+        expect(await obligationsList([], { query: "search=gate" })).toContain("obligations_empty_filters")
+        // Nothing left in the list, and work in the archive.
+        expect(await obligationsList([], { inOtherView: 2 })).toContain("archive_list_empty")
+        expect(await obligationsList([], { query: "archive=1" })).toContain("archive_empty")
     })
 })
 

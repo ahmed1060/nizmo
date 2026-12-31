@@ -13,6 +13,8 @@ import { useCan, useViewer } from '@/lib/useCan'
 import { useFeatures } from '@/lib/features/useFeatures'
 import { forPerson, historyParts, type HistoryTab } from '@/lib/history-parts'
 import AccessDenied from '@/components/AccessDenied'
+import { CarryOne, UndoCarry } from '@/components/leave/CarryDayOff'
+import type { DayOffCarryAct } from '@/lib/day-off-carry'
 import { SalaryTab, type Debt, type SalaryRecord, type Settlement } from './SalaryTab'
 import { DayOffTab, ReconsiderDayOff, type DayOffHistory, type DayOffRequest } from './DayOffTab'
 import { CostsTab, type UserCost } from './CostsTab'
@@ -95,6 +97,9 @@ export default function EmployeeHistoryPage() {
 
     // The day off whose days are being reconsidered, from its row on the Day off credit tab.
     const [reconsidering, setReconsidering] = useState<DayOffRequest | null>(null)
+    // What was left of the last closed year, being carried into this one or taken back (LATER_CHANGES_PLAN.md §7.82).
+    const canCarry = canFor('dayoff.adjust_credit', id)
+    const [carrying, setCarrying] = useState<{ does: DayOffCarryAct; year: number; left: number; carried: number } | null>(null)
     const searchParams = useSearchParams()
     const highlightId = searchParams.get('highlight')
     // The tab is in the address, so a reload or a link opens it; ?highlight= keeps its place beside it.
@@ -210,6 +215,8 @@ export default function EmployeeHistoryPage() {
                     retry={() => { void dayOffQuery.mutate() }}
                     canReconsider={canReevaluateDayOff}
                     onReconsider={setReconsidering}
+                    canCarry={canCarry}
+                    onCarry={(does, year, left, carried) => setCarrying({ does, year, left, carried })}
                 />
             )}
             </div>
@@ -219,6 +226,15 @@ export default function EmployeeHistoryPage() {
                 onClose={() => setReconsidering(null)}
                 onDone={() => { setReconsidering(null); void dayOffQuery.mutate() }}
             />
+            {id && carrying && dayOffHistory && (() => {
+                const Asking = carrying.does === 'carry' ? CarryOne : UndoCarry
+                return <Asking
+                    person={{ id, name, left: carrying.left, now: dayOffHistory.remainingCredit, carried: carrying.carried }}
+                    year={carrying.year}
+                    onClose={() => setCarrying(null)}
+                    onDone={() => { setCarrying(null); void dayOffQuery.mutate() }}
+                />
+            })()}
         </Page>
     )
 }

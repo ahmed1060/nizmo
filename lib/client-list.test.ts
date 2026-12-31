@@ -74,11 +74,11 @@ describe("the names still missing a language", () => {
 describe("the Clients page", () => {
     const page = readFileSync("app/(dashboard)/dashboard/clients/page.tsx", "utf8")
 
-    it("shows each name in the page's language, the owner's and who added it too", () => {
+    it("shows each name in the page's language, the owner's and who's responsible for it too", () => {
         expect(page).toContain("<bdi>{clientName(c, locale)}</bdi></Link>")
         expect(page).toContain("detail={<bdi>{ownerName(c, locale)}</bdi>}")
         expect(page).toContain("{ icon: UserIcon, text: <bdi>{ownerName(c, locale)}</bdi> }")
-        expect(page).toContain("const addedBy = (c: Client) => c.createdBy ? personName(c.createdBy, locale) : t('role_super_admin')")
+        expect(page).toContain("[...(c.accountant ? [c.accountant] : []), ...(c.staff ?? [])].map(person => personName(person, locale))")
         expect(page).toContain("label={t('ui_more_actions_for').replace('{name}', clientName(c, locale))}")
         expect(page).toContain(".replace('{name}', () => clientName(toDelete, locale))")
         expect(page).toContain("deleteForGoodQuestion({ ...forGood, name: clientName(forGood, locale) }, t, locale)")
@@ -91,7 +91,7 @@ describe("the Clients page", () => {
 
     it("lists the ones missing a language for whoever may edit clients, and counts the ones in use", () => {
         expect(page).toContain("const editsNames = mayEdit")
-        expect(page).toContain("(names !== 'missing' || clientMissing(c).length > 0)")
+        expect(page).toContain("(names !== 'missing' || clientMissing(c).length > 0) && (team !== 'none' || !c.accountant)")
         expect(page).toContain("const missingNames = editsNames && !archived ? missingCount(all) : 0")
         expect(page).toContain("{missingNames > 0 && <ListNote icon={TranslateIcon} title={countOf(t, locale, missingNames, 'one_language')}>{t('names_missing_note_body')}</ListNote>}")
         expect(page).toContain("...(names === 'missing' ? [{ key: 'missing', header: t('names_missing_column'), cell: missing }] : [])")
@@ -100,13 +100,21 @@ describe("the Clients page", () => {
     })
 
     it("counts the Names select among the filters, resets it, and starts its list on its first page", () => {
-        expect(page).toContain("activeCount={(archived ? 1 : 0) + (names ? 1 : 0)}")
-        expect(page).toContain("clearSearch(); setArchived(false); setNames(''); setPage(1)")
+        expect(page).toContain("activeCount={(archived ? 1 : 0) + (names ? 1 : 0) + (team ? 1 : 0)}")
+        expect(page).toContain("clearSearch(); setArchived(false); setNames(''); setTeam(''); setPage(1)")
         expect(page).toContain("setNames(e.target.value as '' | 'missing'); setPage(1)")
     })
 
-    it("asks for who added each client in both languages", () => {
+    it("asks for who's on each client in both languages, and only for its own list", () => {
         const route = readFileSync("app/api/clients/route.ts", "utf8")
-        expect(route).toContain("createdBy: { select: { firstName: true, lastName: true, firstNameAr: true, lastNameAr: true } }")
+        expect(route).toContain("select: { id: true, firstName: true, lastName: true, firstNameAr: true, lastNameAr: true, status: true }")
+        expect(route).toContain("searchParams.get('team') === '1' ? await teamsOf(")
+        expect(page).toContain("listParams.set('team', '1')")
+    })
+
+    it("offers the filter for clients nobody answers for to whoever sees every client (CLIENTS_PLAN.md §9.2)", () => {
+        expect(page).toContain("const seesAll = can('clients.view_all')")
+        expect(page).toContain("const team = seesAll ? askedTeam : ''")
+        expect(page).toContain("{seesAll && (\n                    <Field label={t('clients_col_team')} hideLabel>")
     })
 })

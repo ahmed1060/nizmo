@@ -146,7 +146,7 @@ describe("someone taken off, still on its record", () => {
         const ratings = source("lib/services/rating.service.ts")
         expect(ratings).toContain("? withTakenOff(await tx.task.findUnique({ where: { id }, select: { ...select, formerAssignees: select.assignees } }))")
         expect(ratings).toContain("return { ...rest, assignees: [...work.assignees, ...formerAssignees.filter(person => !seen.has(person.id))] }")
-        expect(ratings).toContain("formerAssignees: { none: { id: user.id } } } as Prisma.TaskWhereInput")
+        expect(ratings).toContain("{ ...TASKS_AWAITING_RATING, ...where, formerAssignees: { none: { id: user.id } } }")
         expect(tasks).toContain('assignees: [...oldTask.assignees, ...oldTask.formerAssignees] }, userId)')
         expect(source("app/(dashboard)/dashboard/tasks/[id]/client.tsx")).toContain("people={[...(task.assignees ?? []), ...(task.formerAssignees ?? [])]}")
     })
