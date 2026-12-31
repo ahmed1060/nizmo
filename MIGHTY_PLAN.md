@@ -1257,7 +1257,7 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | §12.2 | Done | No | Attendance's payslip lines written once, never doubled | model AttendancePayrollEntry, enum AttendanceCategory |
 | §12.3 | Done | No | Changes after payroll listed as differences to settle | model AttendanceDiscrepancy, app/api/attendance/discrepancies |
 | §13 | Done | No | Screens and notifications | #15 to #25, #147 to #153 |
-| §13.1 | Done | No | Daily exceptions screen | #15, #151, #273 to #275, #430; ExceptionsTab.tsx. tabs today: late or early, absent, incomplete, departure, overtime, decided |
+| §13.1 | Done | No | Daily exceptions screen | #15, #151, #273 to #275, #430, #675; ExceptionsTab.tsx. tabs today: late or early, absent, incomplete, departure, overtime, decided. filtered by employee since #675 |
 | §13.1 · mark-leave | Not started | No | Mark an absent day as leave from the Exceptions screen | the Absent tab offers only Deduct per policy or Don't deduct with a reason. in the plan's table, nowhere said to be dropped |
 | §13.1 · partial-overtime | Done | No | Approve part of a day's overtime from the screen | #666; components/OvertimePartDialog.tsx, on Exceptions and on Requests |
 | §13.1 · request-tabs | Dropped | - | Requests, Unmatched and Flagged tabs on Exceptions | KINDS in ExceptionsTab.tsx has none of them. moved to the Requests page (#134 to #136) and Employee numbers |
@@ -14101,6 +14101,12 @@ The Exceptions, Days and Punches tabs, and the Super Admin's integrity
 view (§13.7), draw themselves again as check-ins come in, for whoever may
 see other people's attendance, at most every 30 seconds while they keep
 coming (`REALTIME_PLAN.md` part 4c, #265).
+
+**One employee's exceptions** (#675; asked for by the owner on 31 December
+2026): a Person field beside the month and the day, as on Days and Punches, of
+the people the viewer sees. Every tab, Decided included, and its count are then
+that employee's alone. The tiles above the tabs, which are everyone's, show only
+while nobody is picked.
 
 ### ATTENDANCE_PLAN.md §13.2 Device health on System Health
 

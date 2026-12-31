@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-31",
+        en: "Attendance's Exceptions can now be filtered by employee, as Days and Punches can. Every list there, and the number beside its name, is then that employee's alone, what's already decided included.",
+        ar: "أصبح من الممكن تصفية الاستثناءات في صفحة الحضور حسب الموظف، كما في الأيام والبصمات. وتعرض كل قوائمها عندئذ، والعدد بجوار اسم كل منها، ما يخص هذا الموظف وحده، ومنه ما تم البت فيه.",
+    },
+    {
+        on: "2026-12-31",
         en: "Part of a day's overtime can now be approved, such as one hour of two, from Attendance's Exceptions and from Requests: the rest isn't paid. Whoever worked it sees how much was approved, and why where a reason was given.",
         ar: "أصبح من الممكن اعتماد جزء من العمل الإضافي في يوم، مثل ساعة من ساعتين، من الاستثناءات في صفحة الحضور ومن صفحة الطلبات، ولا يُدفع الباقي. ويظهر للموظف القدر المعتمد، والسبب إن ذُكر.",
     },

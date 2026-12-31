@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-31",
+        prs: [675],
+        en: "GET /api/attendance/exceptions takes userId, beside the viewer's own scope and never past it, so a list cut at 500 rows is cut after the filter. The tiles above the lists count everyone's, so they aren't counted for one person. Kept in the address as exceptionsOf. No migration, no new permission.",
+        ar: "أصبح GET /api/attendance/exceptions يقبل userId مع نطاق من يطلبه دون أن يتجاوزه، فالقائمة التي تتوقف عند ٥٠٠ صف تتوقف بعد التصفية. والأرقام أعلى القوائم تخص الجميع، فلا تُحسب عند اختيار موظف واحد. ويُحفظ الاختيار في عنوان الصفحة باسم exceptionsOf. بلا ترحيل ولا صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-31",
         prs: [666],
         en: "Overtime approved in part (components/OvertimePartDialog.tsx), where a company pays only approved overtime. The route already took minutes; now, once a day is over, more than its overtime is refused (OVERTIME_MORE_THAN_WORKED). The days list and the Requests page say how much of it was approved, and the notice says out of how many. No migration, no new permission: attendance.approve_overtime, as before.",
         ar: "اعتماد جزء من العمل الإضافي (components/OvertimePartDialog.tsx) في الشركة التي لا تدفع إلا المعتمد منه. كان المسار يقبل الدقائق أصلًا، وأصبح يرفض ما يزيد على العمل الإضافي في يوم انتهى (OVERTIME_MORE_THAN_WORKED). وتعرض قائمة الأيام وصفحة الطلبات القدر المعتمد منه، ويذكر الإشعار من أصل كم. بلا ترحيل ولا صلاحية جديدة: attendance.approve_overtime كما كانت.",

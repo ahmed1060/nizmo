@@ -133,6 +133,35 @@ describe("the exceptions' period", () => {
     })
 })
 
+describe("one person's exceptions", () => {
+    const SEARCH = "tab=exceptions&year=2026&month=10"
+    const whose = (html: string) => {
+        const at = html.indexOf('class="ui-label">Person</label>')
+        return at < 0 ? "" : html.slice(at, html.indexOf("</select>", at))
+    }
+
+    it("are picked beside the month and the day, everyone's until then, by the same list as Days", async () => {
+        const field = whose(period(panel(await page())))
+        expect(field).toMatch(/<option value="" selected="">Everyone<\/option>/)
+        expect(field).toContain('<option value="u2">Sami Nabil</option>')
+        expect(period(panel(await page({ locale: "ar" })))).toContain('class="ui-label">الموظف</label>')
+    })
+
+    it("are asked of the server, whichever the kind and the day, and kept in the address", async () => {
+        const html = panel(await page({ search: `${SEARCH}&exceptionsOf=u2&kind=decided` }))
+        expect(whose(html)).toMatch(/<option value="u2" selected="">Sami Nabil<\/option>/)
+        expect(asked()).toEqual(["/api/attendance/exceptions?from=2026-10-01&to=2026-10-30&userId=u2"])
+        await page({ search: `${SEARCH}&day=15&exceptionsOf=u2` })
+        expect(asked()).toEqual(["/api/attendance/exceptions?from=2026-10-15&to=2026-10-15&userId=u2"])
+    })
+
+    it("are everyone's again for somebody the list doesn't have, as the field then says", async () => {
+        const html = panel(await page({ search: `${SEARCH}&exceptionsOf=elsewhere` }))
+        expect(whose(html)).toMatch(/<option value="" selected="">Everyone<\/option>/)
+        expect(asked()).toEqual(["/api/attendance/exceptions?from=2026-10-01&to=2026-10-30"])
+    })
+})
+
 describe("what waits elsewhere", () => {
     it("is a tile for each that waits, opening where it's decided, the month kept", async () => {
         const top = tiles(panel(await page({ search: "tab=exceptions&year=2026&month=10" })))
@@ -141,6 +170,11 @@ describe("what waits elsewhere", () => {
         // Nothing overdue, no tile.
         expect(top).not.toContain("Face checks overdue")
         expect(panel(await page())).not.toMatch(/<button[^>]*>[^<]*(Requests waiting|Punches with no person)/)
+    })
+
+    it("has no tile where the server counted none of it, as for one person", async () => {
+        const one = { ...DATA, counts: { ...DATA.counts, permissions: null, missing: null, unmatched: null, faceOverdue: null } }
+        expect(tiles(panel(await page({ shows: one as unknown as typeof DATA, search: "tab=exceptions&exceptionsOf=u2" })))).toBe("")
     })
 })
 
