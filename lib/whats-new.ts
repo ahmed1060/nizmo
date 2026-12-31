@@ -12,6 +12,16 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2026-12-31",
+        en: "On a phone, the side menu now follows your finger: swipe from anywhere in the first third of the screen, on the menu's side, and it opens. Swipe it back to close it. A wide table or a row of tabs still scrolls under your finger as before.",
+        ar: "على الهاتف، أصبحت القائمة الجانبية تتحرك مع إصبعك: اسحب من أي مكان في الثلث الأول من الشاشة من جهة القائمة لتفتح، واسحبها في الاتجاه العكسي لتغلق. وتبقى الجداول العريضة وصفوف التبويبات تتحرك تحت إصبعك كما كانت.",
+    },
+    {
+        on: "2026-12-31",
+        en: "Nizmo added to a phone's home screen now fills the screen in one colour, from the clock to the bottom edge. On a computer, the side menu has round corners and stands a little off the window's edges.",
+        ar: "أصبح Nizmo المضاف إلى الشاشة الرئيسية للهاتف يملأ الشاشة بلون واحد، من الساعة حتى الحافة السفلية. وعلى الكمبيوتر، أصبحت القائمة الجانبية بحواف دائرية وتبتعد قليلًا عن حواف النافذة.",
+    },
+    {
+        on: "2026-12-31",
         en: "Custody can be given to someone whose balance is below zero, even if it stays below zero after it. Given from a cash account by mistake, it can now be reversed too, and their balance goes back to what it was.",
         ar: "يمكن إعطاء العهدة لمن رصيده أقل من الصفر، حتى إن بقي أقل من الصفر بعدها. وإذا أُعطيت بالخطأ من حساب نقدي، أصبح من الممكن عكس التحويل أيضًا، ويعود الرصيد كما كان.",
     },

@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-31",
+        prs: [658],
+        en: "In the app and on a phone's home screen, a small script in the page's head (lib/phone-screen.ts) asks for the whole screen before the first paint and marks the page with data-screen; a browser's tab gets neither. The iPhone app's frame from PR 652 is gone, and Android has a plugin of its own, NizmoScreen, for phones whose web view is from before version 140. Both apps need a new build, made once this is live. The side menu's swipe is lib/drawer-swipe.ts and components/useSidebarSwipe.ts. No migration, no new permission.",
+        ar: "في التطبيق وعلى الشاشة الرئيسية للهاتف، يطلب نص برمجي صغير في رأس الصفحة (lib/phone-screen.ts) الشاشة كاملة قبل أول رسم، ويضع على الصفحة data-screen، ولا يحدث ذلك في تبويب المتصفح. وأُزيل إطار تطبيق iPhone المضاف في PR ٦٥٢، وأصبح لتطبيق Android إضافة خاصة به، NizmoScreen، للهواتف التي يسبق WebView فيها الإصدار ١٤٠. ويحتاج التطبيقان إلى نسخة جديدة تُبنى بعد نزول هذا التعديل. وسحب القائمة الجانبية في lib/drawer-swipe.ts وcomponents/useSidebarSwipe.ts. بلا ترحيل ولا صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-31",
         prs: [649, 654],
         en: "Custody given to someone whose balance stays below zero can be rolled back from its entry in the audit log, as well as reversed on its cash account. Only what they were left holding has to be there still: the part that paid what the company owed them as it was recorded comes back as owed. No migration, no new permission.",
         ar: "يمكن التراجع عن عهدة أُعطيت لمن بقي رصيده أقل من الصفر من إدخالها في سجل المراجعة، وكذلك عكسها في حسابها النقدي. ولا يُشترط أن يبقى معه إلا ما زاد على المستحق له: فالجزء الذي سدّد ما كان مستحقًا له على الشركة وقت التسجيل يعود مستحقًا كما كان. بلا ترحيل ولا صلاحية جديدة.",
