@@ -28,7 +28,7 @@ export const ar = {
         install_offer: "يمكن تثبيت «{name}» على هذا الجهاز، وفتحه من أيقونته مباشرةً.",
         install_offer_steps: "لإضافة «{name}» إلى الشاشة الرئيسية:",
         install_step_open: "الضغط على «إضافة»، ثم الفتح من الأيقونة الجديدة",
-        install_app: "ثبّت التطبيق",
+        install_app: "تثبيت التطبيق",
         install_done: "تم التثبيت",
         sign_in_identifier_needed: "يُرجى إدخال البريد الإلكتروني أو اسم المستخدم.",
         sign_in_password_needed: "يُرجى إدخال كلمة المرور.",
