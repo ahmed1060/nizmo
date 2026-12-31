@@ -3885,9 +3885,10 @@ These are built once, in the building-blocks PR, and every page uses them
     a salary advance is asked for. Exactly at the limit isn't over it.
   - **Move the next installment,** at the row's end, for whoever may manage
     their salary advances, where one is due in that month: the profile
-    card's own dialog (Managing a salary advance, above). Moved, the
-    register is read again. With more than one due, the largest is first.
-    Someone whose debts aren't salary advances has no button.
+    card's own dialog (Managing a salary advance, above), with the months
+    after this one alone. Moved, the register is read again. With more than
+    one due, the largest is first. Someone whose debts aren't salary advances
+    has no button.
   - **In the list of everyone,** the same people have a badge beside their
     name, "Debts over the limit".
   - An approved month has neither, as its figures are fixed.

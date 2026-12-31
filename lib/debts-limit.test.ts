@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest"
 import { readFileSync } from "node:fs"
 import { debtsOver, installmentToMove, isDebtLine } from "./debts-limit"
 import { netPayOf } from "./salary-advance"
-import type { AdvanceBalance } from "./salary-advance-repay"
+import { moveMonths, type AdvanceBalance } from "./salary-advance-repay"
 
 /**
  * Whose debts take more of a month than the company's limit
@@ -64,6 +64,19 @@ describe("the installment that may be moved out of the month", () => {
 
     it("isn't one due in an earlier month still open, which moving would only bring here", () => {
         expect(installmentToMove([advance("a")], { year: 2026, month: 12 })).toBeNull()
+    })
+
+    it("goes to a later month alone: one already moved here isn't offered the month it came from, which would still take it here", () => {
+        const back = { year: 2026, month: 11 }, here = { year: 2026, month: 12 }, on = { year: 2027, month: 1 }
+        const moved = advance("a", { next: { ...here, number: 3, amountMinor: 200_000 }, moveTo: [back, on] })
+        expect(installmentToMove([moved], here)?.moveTo).toEqual([on])
+        // The profile card still offers it: there, moving it back undoes the move.
+        expect(moved.moveTo).toEqual([back, on])
+        expect(installmentToMove([{ ...moved, moveTo: [back] }], here)).toBeNull()
+        // As the advance's own list has it, October approved and November's put off to December.
+        const list = moveMonths({ taken: 2, months: 6, first: { year: 2026, month: 9 }, moved: here }, { year: 2026, month: 10 })
+        expect(list[0]).toEqual(back)
+        expect(installmentToMove([{ ...moved, moveTo: list }], here)?.moveTo[0]).toEqual(on)
     })
 
     it("is none where none is due, or it has nowhere to go", () => {

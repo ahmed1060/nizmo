@@ -50,11 +50,15 @@ export function debtsOver(
  * The salary advance whose next installment moving would take off this month:
  * one due in it, with a month to move to. Not one due in an earlier month
  * still open, whose installment a later draft shows too: moved into this
- * month, it would still be taken here. The largest installment first, so with
- * more than one, once it's moved the next is offered.
+ * month, it would still be taken here. Nor to an earlier month, as one already
+ * moved here has among its own: this month would take it all the same (Codex
+ * review on PR 665). The largest installment first, so with more than one,
+ * once it's moved the next is offered.
  */
 export function installmentToMove(advances: AdvanceBalance[], month: PayrollMonth): AdvanceBalance | null {
+    const here = payrollMonthKey(month)
     return advances
-        .filter(a => a.next && payrollMonthKey(a.next) === payrollMonthKey(month) && a.moveTo.length > 0)
+        .map(a => ({ ...a, moveTo: a.moveTo.filter(m => payrollMonthKey(m) > here) }))
+        .filter(a => a.next && payrollMonthKey(a.next) === here && a.moveTo.length > 0)
         .sort((a, b) => b.next!.amountMinor - a.next!.amountMinor)[0] ?? null
 }
