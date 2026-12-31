@@ -15,9 +15,21 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2026-12-31",
-        prs: [669],
+        prs: [670],
         en: "An absence turned into leave (POST /api/attendance/absence-leave) writes the decision on the day and an approved DayOffRequest with the same id in one transaction, and undoing the decision deletes both and puts back the balance or the salary deduction. It takes attendance.correct and dayoff.approve over that person, and a package with leave. The audit log has it under the decision on the day. No migration, no new permission.",
         ar: "يكتب تحويل الغياب إلى إجازة (POST /api/attendance/absence-leave) قرار اليوم وطلب إجازة معتمدًا DayOffRequest بالمعرّف نفسه في معاملة واحدة، ويحذفهما التراجع عن القرار ويعيد الرصيد أو خصم الراتب. ويتطلب attendance.correct وdayoff.approve على ذلك الموظف، وباقة فيها الإجازات. ويظهر في سجل المراجعة ضمن القرار على اليوم. بلا ترحيل ولا صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-31",
+        prs: [662],
+        en: "Give custody's form (CashAdvanceDialog) shows the recipient's balance before and after under the amount, then what's left at the source. A running balance below zero reads as what the company owes, with no minus (givenBalances in lib/cash-advances.ts). Custody for a task or a client reads as held for that alone. Nothing is worked out differently. No migration, no new permission.",
+        ar: "تعرض نافذة صرف العهدة (CashAdvanceDialog) رصيد المستلم قبل التحويل وبعده أسفل المبلغ، ثم المتبقي في المصدر. ويظهر الرصيد العام الأقل من الصفر على أنه المستحق على الشركة، دون علامة سالب (givenBalances في lib/cash-advances.ts). وتظهر العهدة لمهمة أو لعميل على أنها المخصّص لها أو له وحده. ولم تتغير طريقة الحساب. بلا ترحيل ولا صلاحية جديدة.",
+    },
+    {
+        on: "2026-12-31",
+        prs: [658],
+        en: "In the app and on a phone's home screen, a small script in the page's head (lib/phone-screen.ts) asks for the whole screen before the first paint and marks the page with data-screen; a browser's tab gets neither. The iPhone app's frame from PR 652 is gone, and Android has a plugin of its own, NizmoScreen, for phones whose web view is from before version 140. Both apps need a new build, made once this is live. The side menu's swipe is lib/drawer-swipe.ts and components/useSidebarSwipe.ts. No migration, no new permission.",
+        ar: "في التطبيق وعلى الشاشة الرئيسية للهاتف، يطلب نص برمجي صغير في رأس الصفحة (lib/phone-screen.ts) الشاشة كاملة قبل أول رسم، ويضع على الصفحة data-screen، ولا يحدث ذلك في تبويب المتصفح. وأُزيل إطار تطبيق iPhone المضاف في PR ٦٥٢، وأصبح لتطبيق Android إضافة خاصة به، NizmoScreen، للهواتف التي يسبق WebView فيها الإصدار ١٤٠. ويحتاج التطبيقان إلى نسخة جديدة تُبنى بعد نزول هذا التعديل. وسحب القائمة الجانبية في lib/drawer-swipe.ts وcomponents/useSidebarSwipe.ts. بلا ترحيل ولا صلاحية جديدة.",
     },
     {
         on: "2026-12-31",
