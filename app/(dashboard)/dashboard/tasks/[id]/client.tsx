@@ -54,6 +54,7 @@ import { nameOr, shownFileName } from '@/lib/file-kind'
 import { FinishRenewalDialog, type RenewalChoiceSent } from '@/components/records/RenewalDocument'
 import { fileToSend, pickMaxBytes, pickMaxText, smallerFile } from '@/lib/smaller-file'
 import { taskLocationSigns, type AppSigns } from '@/lib/mobile/task-location'
+import type { LocationMark } from '@/lib/task-location-flags'
 
 /** Done with: decided, and nothing more is handed in. */
 const DECIDED = ['APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED']
@@ -83,7 +84,7 @@ export function TaskNotFound() {
  * decision; what needs saying about it; its details, notes and files; then
  * its costs, location history and what its assignee hands in.
  */
-export default function TaskDetailClient({ task: initialTask, now, userRole, userId, creator, isRestricted, isFormer = false, costNamesFromList = false, rating = null, moreTimeAsked = false, authorsAr, nested }: {
+export default function TaskDetailClient({ task: initialTask, now, userRole, userId, creator, isRestricted, isFormer = false, costNamesFromList = false, rating = null, moreTimeAsked = false, authorsAr, locationMarks = null, nested }: {
     task: any
     /** When the server drew it, so its deadline reads the same on the server and here. */
     now: number
@@ -103,6 +104,8 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
     moreTimeAsked?: boolean
     /** The Arabic names of whoever wrote its log, by their ids (LATER_CHANGES_PLAN.md §3.1, step 8s). */
     authorsAr?: Record<string, string>
+    /** One mark for each of its locations (LATER_CHANGES_PLAN.md §7.83), for whoever reviews it; null while they're hidden. */
+    locationMarks?: Record<string, LocationMark> | null
     nested?: { finished: boolean; originalHref?: string; original: boolean }
 }) {
     const { t, locale } = useLanguage()
@@ -1126,6 +1129,7 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
                         userId={userId}
                         locked={locked}
                         setLocationToDelete={setLocationToDelete}
+                        marks={locationMarks}
                     />
 
                     {/* What whoever it's for hands in, while they're working on it. */}

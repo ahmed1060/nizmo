@@ -175,7 +175,7 @@ describe("the side bar", () => {
             "customers: companies, packages, allUsers",
             "templates: roleTemplates, policyTemplates, publicHolidays, terminalBrands, clientMessages",
             "access: superAdmins, whoCan",
-            "operations: checkIns, auditLogs, systemHealth, systemSettings",
+            "operations: checkIns, taskLocations, auditLogs, systemHealth, systemSettings",
         ])
         // Attendance under People, as an Admin has it: the company's they've picked (UI_PLAN.md §2.2).
         expect(groups).toContain("people: employees, attendance, requests, taskRequests")

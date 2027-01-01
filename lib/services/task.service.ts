@@ -22,7 +22,7 @@ import { extractCoords, extractAccuracy, locationVerdict } from "@/lib/location"
 import { supabase } from "@/lib/storage"
 import { normalizeJsonInput } from "@/lib/json-input"
 import { ATTACHMENT_NAME_MAX, attachmentsIn, checkAttachments } from "@/lib/attachment-files"
-import { SystemSettingsService } from "./system-settings.service"
+import { checkTarget } from "./task-check-target"
 import { earliestDeadline } from "@/lib/deadline"
 import { countingDeadline, extendDaysOf, extendedDeadline, EXTEND_REASON_MAX } from "@/lib/deadline-extension"
 import { calendarDateStr, DEFAULT_TIME_ZONE } from "@/lib/time"
@@ -50,21 +50,6 @@ import { LOCK_WAIT } from "./attendance-lock"
 import { onlyOne } from "./audit-company"
 import { changesOf, type AuditChanges } from "@/lib/audit-changes"
 import { countsAsAttendance, recomputeCheckInDays, syncTaskCheckIns, type CheckInDays } from "./task-check-in"
-
-/**
- * Where a task's check measures from (CLIENTS_PLAN.md §2.5): its location's
- * pin, and that location's own radius or the system's. A task from before
- * locations has its typed location's coordinates, if it had any, and the
- * system's radius.
- */
-async function checkTarget(task: { location: string | null; place: { latitude: number | null; longitude: number | null; radiusMeters: number | null } | null }) {
-    const { locationVerifyRadiusMeters } = await SystemSettingsService.get()
-    if (task.place && task.place.latitude !== null && task.place.longitude !== null) {
-        return { coords: { lat: task.place.latitude, lng: task.place.longitude }, radius: task.place.radiusMeters ?? locationVerifyRadiusMeters }
-    }
-    const coords = extractCoords(task.location)
-    return coords ? { coords, radius: locationVerifyRadiusMeters } : null
-}
 
 const PLACE = { select: { latitude: true, longitude: true, radiusMeters: true } } as const
 

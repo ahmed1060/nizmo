@@ -1,5 +1,5 @@
 import { after } from "next/server"
-import { withStandardHandler } from "@/lib/api-utils"
+import { getClientIp, withStandardHandler } from "@/lib/api-utils"
 import { ApiResponse } from "@/lib/api-response"
 import { TaskService } from "@/lib/services/task.service"
 import { verifyResourceAccess } from "@/lib/security"
@@ -28,7 +28,7 @@ export const PUT = withStandardHandler(async (req, session, json, { params }) =>
         // Saved already, whatever becomes of its signs. The Super Admin isn't somebody whose location is checked.
         if (location && session.user.role !== 'SUPER_ADMIN') {
             const failed = (e: unknown) => console.error("Task location signs failed", e)
-            const check = await TaskLocationSignService.keep(task, userId, appSigns).catch(failed)
+            const check = await TaskLocationSignService.keep(task, userId, appSigns, getClientIp(req.headers)).catch(failed)
             if (check) after(() => check().catch(failed))
         }
         return ApiResponse.success(shapeTask(session.user, task))

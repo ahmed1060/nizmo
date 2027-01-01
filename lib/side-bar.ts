@@ -20,7 +20,7 @@ type PageKey =
     | 'companies' | 'packages' | 'allUsers'
     | 'roleTemplates' | 'policyTemplates' | 'publicHolidays' | 'terminalBrands' | 'clientMessages'
     | 'superAdmins' | 'whoCan'
-    | 'checkIns' | 'auditLogs' | 'systemHealth' | 'systemSettings'
+    | 'checkIns' | 'taskLocations' | 'auditLogs' | 'systemHealth' | 'systemSettings'
 
 export type SideBarItemKey = ModuleKey | PageKey
 
@@ -57,6 +57,8 @@ export const PAGES: Record<PageKey, { href: string; labelKey: TranslationKey }> 
     superAdmins: { href: '/dashboard/super-admins', labelKey: 'super_admins' },
     whoCan: { href: '/dashboard/who-can', labelKey: 'who_can_title' },
     checkIns: { href: '/dashboard/check-ins', labelKey: 'chk_title' },
+    // The trial of the signs of a fake location on tasks (LATER_CHANGES_PLAN.md §7.83).
+    taskLocations: { href: '/dashboard/task-locations', labelKey: 'tloc_title' },
     auditLogs: { href: '/dashboard/audit-logs', labelKey: 'audit_logs' },
     systemHealth: { href: '/dashboard/health', labelKey: 'system_health' },
     systemSettings: { href: '/dashboard/system-settings', labelKey: 'system_settings' },
@@ -89,7 +91,7 @@ export const SUPER_ADMIN_GROUPS: readonly SideBarGroup[] = [
     { key: 'customers', labelKey: 'nav_group_customers', items: ['companies', 'packages', 'allUsers'] },
     { key: 'templates', labelKey: 'nav_group_templates', items: ['roleTemplates', 'policyTemplates', 'publicHolidays', 'terminalBrands', 'clientMessages'] },
     { key: 'access', labelKey: 'nav_group_access', items: ['superAdmins', 'whoCan'] },
-    { key: 'operations', labelKey: 'nav_group_operations', items: ['checkIns', 'auditLogs', 'systemHealth', 'systemSettings'] },
+    { key: 'operations', labelKey: 'nav_group_operations', items: ['checkIns', 'taskLocations', 'auditLogs', 'systemHealth', 'systemSettings'] },
 ]
 
 /** What decides who sees which item. */

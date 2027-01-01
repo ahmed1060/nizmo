@@ -1139,7 +1139,7 @@ const OUTSIDE: Record<string, string> = {
     "companies/[id]/settings/client-messages/[kind]": "the Super Admin's", "companies/[id]/settings/terminal-guide": "the Super Admin's", "companies/[id]/settings/tax-server-problems": "the Super Admin's", "companies/[id]/settings/tax-server-guide": "the Super Admin's",
     "health": "the Super Admin's", "packages": "the Super Admin's", "policy-templates": "the Super Admin's",
     "public-holidays": "the Super Admin's", "role-templates": "the Super Admin's",
-    "super-admins": "the Super Admin's", "system-settings": "the Super Admin's", "terminal-brands": "the Super Admin's",
+    "super-admins": "the Super Admin's", "system-settings": "the Super Admin's", "terminal-brands": "the Super Admin's", "task-locations": "the Super Admin's",
     "usernames": "the Super Admin's", "who-can": "the Super Admin's", "ui-kit": "the Super Admin's",
     "cash-advances/mine": "one's own", "change-password": "one's own", "email-settings": "one's own", "mfa-settings": "one's own",
     "security-settings": "one's own", "notification-settings": "one's own",

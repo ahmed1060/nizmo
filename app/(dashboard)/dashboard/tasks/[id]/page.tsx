@@ -16,6 +16,7 @@ import type { CostRow } from '@/lib/task-costs'
 import { arabicNames } from "@/lib/names/arabic"
 import { RatingService } from '@/lib/services/rating.service'
 import { RecordService } from '@/lib/services/record.service'
+import { TaskLocationWatchService } from '@/lib/services/task-location-watch.service'
 
 const taskDetails = {
     // Select, not `assignees: true` — the latter fetches every User
@@ -211,6 +212,12 @@ async function TaskOnPage({ task, session, now, nested }: {
     const id = task.id
     const moreTimeAsked = !!session && (await prisma.deadlineRequest.count({ where: { taskId: id, userId: session.user.id, status: "PENDING" } })) > 0
 
+    // One mark beside each of its locations, for whoever reviews it, as its
+    // locations route asks; nobody is sent any while they're hidden (§7.83).
+    const hasLocations = Array.isArray(task.comments) && task.comments.some((c: any) => c?.type === 'LOCATION_ADDED')
+    const locationMarks = hasLocations && can(viewer, 'tasks.review') && await verifyResourceAccess(session, id, 'TASK', 'tasks.review')
+        ? await TaskLocationWatchService.marksOn(id, userId) : null
+
     return <TaskDetailClient
         task={serializedTask}
         now={now}
@@ -225,6 +232,7 @@ async function TaskOnPage({ task, session, now, nested }: {
         rating={viewer.id ? await RatingService.pageFor('TASK', task.id, viewer) : null}
         moreTimeAsked={moreTimeAsked}
         authorsAr={Object.fromEntries(authorsInArabic)}
+        locationMarks={locationMarks}
         nested={nested}
     />
 }

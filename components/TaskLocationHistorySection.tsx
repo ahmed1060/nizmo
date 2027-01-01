@@ -8,10 +8,11 @@ import SafeDate from '@/components/SafeDate'
 import { useFeatures } from '@/lib/features/useFeatures'
 import SectionBoundary from './SectionBoundary'
 import { useCan } from '@/lib/useCan'
-import { Button, Card, Choice, Dialog, StatusBadge, type StatusTone } from '@/components/ui'
+import { Button, Card, CheckMark, Choice, Dialog, StatusBadge, type CheckTone, type StatusTone } from '@/components/ui'
 import { extractAccuracy } from '@/lib/location'
 import { personName } from '@/lib/names'
 import { logAuthor } from '@/lib/task-authors'
+import type { LocationMark } from '@/lib/task-location-flags'
 import type { TranslationKey } from '@/lib/translations'
 
 // Where whoever does a task checked in, as a card of the building blocks.
@@ -27,6 +28,12 @@ interface TaskLocationHistorySectionProps {
     setLocationToDelete: (v: { index?: number, date?: string } | null) => void
     /** Past its deadline, for whoever does it: a location stays. */
     locked?: boolean
+    /**
+     * What the checks say of each, in one mark, by who sent it and when
+     * (LATER_CHANGES_PLAN.md §7.83). Null, as the server sends it to everyone
+     * while the marks are hidden: none is drawn.
+     */
+    marks?: Record<string, LocationMark> | null
 }
 
 const NO_NAMES: Record<string, string> = {}
@@ -49,7 +56,14 @@ const VERIFIED: Record<string, { tone: StatusTone; label: TranslationKey }> = {
     UNVERIFIED: { tone: 'waiting', label: 'verified_unclear_title' },
 }
 
-function TaskLocationHistorySectionBody({ task, setTask, authorsAr = NO_NAMES, userId, setLocationToDelete, locked = false }: TaskLocationHistorySectionProps) {
+/** A location's one mark: a note on it, from any of the checks, none, or nothing to go by. */
+const MARKED: Record<LocationMark, { tone: CheckTone; label: TranslationKey }> = {
+    FLAGGED: { tone: 'problem', label: 'tloc_mark_flagged' },
+    FINE: { tone: 'good', label: 'tloc_mark_fine' },
+    NO_DATA: { tone: 'neutral', label: 'tloc_mark_no_data' },
+}
+
+function TaskLocationHistorySectionBody({ task, setTask, authorsAr = NO_NAMES, userId, setLocationToDelete, locked = false, marks = null }: TaskLocationHistorySectionProps) {
     const { t, locale } = useLanguage()
     const { can } = useCan()
     const { showToast } = useToast()
@@ -148,6 +162,8 @@ function TaskLocationHistorySectionBody({ task, setTask, authorsAr = NO_NAMES, u
                     // precise it was, which only a reading made by hand or a broken
                     // one leaves out (CLIENTS_PLAN.md §2.5).
                     const why: TranslationKey = extractAccuracy(loc.location) === null ? 'verified_no_accuracy_hint' : 'verified_unclear_hint'
+                    // From before they were kept, a location has nothing to go by. Not on one's own.
+                    const mark = marks && loc.authorId !== userId ? MARKED[marks[`${loc.authorId} ${loc.date}`] ?? 'NO_DATA'] : null
                     return (
                         <li key={`${loc.date}-${i}`}>
                             <div className="ui-row">
@@ -161,6 +177,7 @@ function TaskLocationHistorySectionBody({ task, setTask, authorsAr = NO_NAMES, u
                                     <span className="ui-item-detail"><span><bdi>{logAuthor(loc, authorsAr, locale)}</bdi> · <SafeDate date={loc.date} locale={locale} /></span></span>
                                     {/* Why, for whoever settles it: a title is only read on hover, never on a phone. */}
                                     {canVerify && loc.verificationStatus === 'UNVERIFIED' && <span className="ui-item-detail">{t(why)}</span>}
+                                    {mark && <span className="ui-item-note"><CheckMark tone={mark.tone}>{t(mark.label)}</CheckMark></span>}
                                 </span>
                                 <span className="ui-row-end">
                                     {verified && (

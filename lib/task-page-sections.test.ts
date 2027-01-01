@@ -94,10 +94,10 @@ describe("a task's costs", () => {
     })
 })
 
-async function places(t: object, { locked = false, can = true, userId = "u2", authorsAr = undefined as Record<string, string> | undefined } = {}) {
+async function places(t: object, { locked = false, can = true, userId = "u2", authorsAr = undefined as Record<string, string> | undefined, marks = undefined as Record<string, "FLAGGED" | "FINE" | "NO_DATA"> | null | undefined } = {}) {
     viewer.can = can
     const { default: TaskLocationHistorySection } = await import("@/components/TaskLocationHistorySection")
-    return renderToStaticMarkup(h(TaskLocationHistorySection, { task: t, setTask: () => {}, authorsAr, userId, locked, setLocationToDelete: () => {} }))
+    return renderToStaticMarkup(h(TaskLocationHistorySection, { task: t, setTask: () => {}, authorsAr, userId, locked, marks, setLocationToDelete: () => {} }))
 }
 const checkIn = (fields: object = {}) => ({
     type: "LOCATION_ADDED", author: "Mona Adel", authorId: "u2", date: "2026-10-29T09:00:00Z",
@@ -133,6 +133,15 @@ describe("a task's location history", () => {
         expect(await places(task({ comments: [checkIn({ verificationStatus: "CORRECT" })] }))).toContain("ui-badge ui-badge-good")
         expect(await places(task({ comments: [checkIn({ verificationStatus: "WRONG" })] }))).toContain("ui-badge ui-badge-problem")
         expect(await places(task({ comments: [checkIn({ verificationStatus: "UNVERIFIED" })] }))).toContain("ui-badge ui-badge-waiting")
+    })
+
+    it("has one mark of the trial's checks beside each, only once the server sends them (LATER_CHANGES_PLAN.md §7.83)", async () => {
+        const t = task({ comments: [checkIn(), checkIn({ date: "2026-10-30T09:00:00Z" }), checkIn({ date: "2026-10-31T09:00:00Z", authorId: "boss" })] })
+        for (const marks of [undefined, null]) expect(await places(t, { userId: "boss", marks })).not.toContain("ui-check-mark")
+        const html = await places(t, { userId: "boss", marks: { "u2 2026-10-29T09:00:00Z": "FLAGGED" } })
+        // The second is from before they were kept; the reader's own has none.
+        expect([...html.matchAll(/class="ui-check-mark" data-tone="(\w+)"/g)].map(m => m[1])).toEqual(["problem", "neutral"])
+        expect(html).toContain("tloc_mark_flagged")
     })
 
     it("lets a reviewer mark it right or wrong once it's handed in", async () => {

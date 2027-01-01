@@ -1529,6 +1529,22 @@ These are built once, in the building-blocks PR, and every page uses them
     as a link-styled button;
   - between the tabs and the filter bar, wrapping onto more lines on a
     phone, never scrolling sideways.
+- **A check's mark:** what one check found, for a list whose every row has
+  several checks side by side, such as the Super Admin's trial of task
+  locations (`LATER_CHANGES_PLAN.md` §7.83), where a badge for each would be a
+  wall of pills:
+  - a 20px circle in its meaning's badge colours (§2.3) with a 12px bold icon,
+    a tick for fine, an exclamation mark for something to look at and a dash for
+    nothing to go by, and its words beside it in `--text-sm`. The words say it
+    alone; the circle is hidden from screen readers;
+  - in a table it stands over its words, so its column stays narrow. On a phone
+    card the checks are three to a line, each under its name;
+  - its words say what was found, never what it might mean of a person.
+- **Task locations' trial page** (§7.83): status counts for what each check
+  marks, a filter bar, the list, and a card of its two switches with no title,
+  which is there with nothing to list too. A location's detail is a dialog 560px
+  wide: its facts, then a part for each check under a rule, its name at the
+  start and its mark at the end.
 - **Filter pills:** the few kinds a short list is narrowed to, where they'd be
   its filter bar's only choice, such as From the Tax Authority's letters,
   alerts and notifications. On the list's heading, at the end side, and under
@@ -4449,7 +4465,8 @@ These are built once, in the building-blocks PR, and every page uses them
     holidays `CalendarBlank`, Terminal brands `Fingerprint`, Client
     messages `ChatsCircle`, Super Admins `ShieldCheck`, Role changes
     `ArrowsLeftRight`, Access reviews `ListChecks`, Who can
-    `MagnifyingGlass`, Check-ins `MapPin`, Audit logs `ClipboardText`,
+    `MagnifyingGlass`, Check-ins `MapPin`, Task locations
+    `Crosshair`, Audit logs `ClipboardText`,
     System health `Heartbeat`, System settings `GearSix`.
 - **A module's icon, chosen by its company** (`UI_PLAN.md` §4.4): a
   company may choose its own for each of the nine modules, in Company
@@ -5650,3 +5667,4 @@ changed:
 - **2026-12-31:** The phone's whole screen in one colour, in the app and on the home screen (§5.1, `UI_PLAN.md` §4.7), the side bar's drawer under the finger from the first third of the screen, round on the page's side, and the side bar floating on a computer (§4.2, §4.3, §5.1, §8, `UI_PLAN.md` §4.8), as the approved mockup draws them.
 - **2026-12-31:** The archive of Tasks and Obligations, its yellow button, and completed counting only what's rated everywhere (§5.2, §5.4, §5.5, `UI_PLAN.md` §4.9), as the approved mockup draws them.
 - **2026-12-31:** Home's links open what they say, and each number of Attendance today opens a dialog with its names (§5.5, `LATER_CHANGES_PLAN.md` §7.74), as the approved mockup draws it. A filter a link alone puts on, Waiting for your decision, the month work was due in or the archive with the list, is in the bar only while it's on (§5.4).
+- **2027-01-01:** A check's mark, and the Super Admin's trial page of task locations, with the one mark it can show on a task's page (§5.5, `LATER_CHANGES_PLAN.md` §7.83), as the approved mockup draws them.

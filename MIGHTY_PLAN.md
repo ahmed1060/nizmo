@@ -5,8 +5,8 @@ word, with a status for each point. New plans go in it too. It was put together
 on 31 December 2026, from `main` at `4b57c297`, and the 14 files it came from
 were then deleted.
 
-It holds 1805 points: 1399 done, and 154 pieces of work still open (§2).
-Of the ones done, 70 are verified and 1329 aren't yet.
+It holds 1807 points: 1402 done, and 153 pieces of work still open (§2).
+Of the ones done, 70 are verified and 1332 aren't yet.
 
 ## 1. How to read it
 
@@ -62,7 +62,7 @@ View raw, or in an editor.
 
 | Plan | Points | Done | In progress | Not started | Dropped | Info | Done and verified |
 |---|---|---|---|---|---|---|---|
-| `LATER_CHANGES_PLAN.md` | 479 | 383 | 6 | 43 | 37 | 10 | 37 |
+| `LATER_CHANGES_PLAN.md` | 481 | 386 | 6 | 42 | 37 | 10 | 37 |
 | `THIRD_CHANGES_PLAN.md` | 38 | 22 | 2 | 7 | 3 | 4 | 0 |
 | `TAX_SERVER_PLAN.md` | 38 | 27 | 2 | 7 | 1 | 1 | 0 |
 | `TAX_SERVER_BUILD_PLAN.md` | 31 | 20 | 2 | 8 | 0 | 1 | 0 |
@@ -77,7 +77,7 @@ View raw, or in an editor.
 | `UI_PLAN.md` | 420 | 389 | 1 | 0 | 10 | 20 | 7 |
 | `mobile/RELEASE_PLAN.md` | 52 | 4 | 5 | 41 | 0 | 2 | 0 |
 | Everything else (§5.15) | 35 | 27 | 2 | 2 | 2 | 2 | 1 |
-| **All** | 1805 | 1399 | 31 | 170 | 121 | 84 | 70 |
+| **All** | 1807 | 1402 | 31 | 169 | 121 | 84 | 70 |
 
 ## 2. What's open now
 
@@ -117,12 +117,11 @@ is listed once. The first groups are in the owner's order.
 - **Not started** · THIRD_CHANGES_PLAN.md §1.6 · try-other-sign-in: Try on a preview: another sign-in, or signing out, leaves an installed copy working
 - **Not started** · THIRD_CHANGES_PLAN.md §1.6 · notification-icon: A notification's own icon on Android and computers becomes the company's. "Found, not in this work"; nobody asked for it yet
 
-### Fake locations (a trial that only watches came first; the rest waits for what it shows) (17)
+### Fake locations (a trial that only watches came first; the rest waits for what it shows) (16)
 
-- **In progress** · LATER_CHANGES_PLAN.md §7.83: Signs of a fake location on tasks: a trial that only watches. The app's part is #678; the page and the browser's part wait
-- **Not started** · LATER_CHANGES_PLAN.md §7.83 · watch-page: The Super Admin's page of new locations, their signs and where each came from. Its mockup waits for the owner; the switch for Google's and Apple's check is on it
-- **Not started** · LATER_CHANGES_PLAN.md §7.83 · web-signs: A browser's three signs: repeated coordinates, impossible accuracy, an open VPN. Needs the request's address kept, and an outside service for the VPN
-- **Not started** · LATER_CHANGES_PLAN.md §7.83 · task-page-mark: A mark beside each location on the task's page, hidden until the signs are trusted. Who sees it once shown isn't settled; its look is in the mockup
+- **In progress** · LATER_CHANGES_PLAN.md §7.83: Signs of a fake location on tasks: a trial that only watches. Built, by #678 and #679; what it shows after a month or two decides the rest
+- **Not started** · LATER_CHANGES_PLAN.md §7.83 · vpn-service: The service that says whether a network address is a VPN's. Written to be plugged in (NETWORK_LOOKUP) and none picked, so nothing is sent out and the sign reads as no data; the owner picks one, and the privacy page names it first
+- **Not started** · LATER_CHANGES_PLAN.md §7.83 · show-the-mark: Turning on the mark on the task's page, which is built and hidden. The owner's switch, after the trial; whether someone sees their own location's mark isn't settled
 - **Not started** · LATER_CHANGES_PLAN.md §7.83 · unregistered-iphone: Apple's check for an iPhone not registered for attendance. Needs a key of its own in the app, so a new build; until then it's not verified
 - **Not started** · LATER_CHANGES_PLAN.md §7.35 · web-fix: A way for the web to trust a location sent from the browser. Open question; the fix the owner wants most, as the app isn't released yet
 - **In progress** · LATER_CHANGES_PLAN.md §7.35 · review-with-owner: Review the whole section with the owner before building. Begun on 1 January 2027; the trial in §7.83 came of it
@@ -980,12 +979,14 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | §7.81 · rollback-renewed | Not started | No | Rolling back leave approved before the credit was renewed | refused as before (CREDIT_RENEWED); Reconsider to 0 days gives each year its days back meanwhile |
 | §7.82 | Done | No | Everyone's leave credit by year, and carrying what's left into the new year by hand | #673; app/(dashboard)/dashboard/employees/day-off-years, lib/services/day-off-carry.service.ts, migration 20270426000000_day_off_carried. never by itself; waits for the owner's own yes to its database change |
 | §7.82 · tell-the-employee | Not started | No | Tell the employee when days are carried into their credit | nobody asked for it yet; their Day off credit tab says it meanwhile |
-| §7.83 | In progress | No | Signs of a fake location on tasks: a trial that only watches | #678 is the app's part. the page and the browser's signs are to come |
+| §7.83 | In progress | No | Signs of a fake location on tasks: a trial that only watches | #678, the app's part; #679, the page and the browser's signs. on trial |
 | §7.83 · app-signs | Done | No | A location from the app keeps the phone's word that it's simulated, and Google's or Apple's check of the app | #678; lib/mobile/task-location.ts, lib/services/task-location-sign.service.ts, migration 20270427000000_task_location_signs. not tried on a phone |
 | §7.83 · where-from | Done | No | Each new location keeps whether it came from the app or a browser | #678; TaskLocationSign.platform |
-| §7.83 · watch-page | Not started | No | The Super Admin's page of new locations, their signs and where each came from | its mockup waits for the owner; the settings have no control on any screen until then |
-| §7.83 · web-signs | Not started | No | A browser's three signs: repeated coordinates, impossible accuracy, an open VPN | the table's columns for them are empty. needs the request's address kept, and an outside service for the VPN |
-| §7.83 · task-page-mark | Not started | No | A mark beside each location on the task's page, hidden until the signs are trusted | SystemSettings.showTaskLocationSigns is off and nothing reads it yet. who sees it once shown isn't settled |
+| §7.83 · watch-page | Done | No | The Super Admin's page of new locations, their signs and where each came from | #679; app/(dashboard)/dashboard/task-locations, lib/services/task-location-watch.service.ts. the mockup approved on 1 January 2027; not seen in a browser |
+| §7.83 · web-signs | Done | No | Repeated coordinates, impossible accuracy, and the network address kept with each new location | #679; TaskLocationSignService.keep, lib/task-location-flags.ts. for the app's locations too |
+| §7.83 · vpn-service | Not started | No | The service that says whether a network address is a VPN's | NETWORK_LOOKUP in lib/network-lookup.ts is null, so nothing is sent out. the owner picks the service |
+| §7.83 · task-page-mark | Done | No | A mark beside each location on the task's page, built and hidden | #679; TaskLocationWatchService.marksOn sends nobody any while SystemSettings.showTaskLocationSigns is off |
+| §7.83 · show-the-mark | Not started | No | Turning the mark on, once the signs are trusted | the owner's switch, on the trial's page. whether someone sees their own location's mark isn't settled |
 | §7.83 · unregistered-iphone | Not started | No | Apple's check for an iPhone not registered for attendance | it's NO_ATTESTED_KEY or MISSING today. needs a key of its own in the app, so a new build |
 | Not here | Info | - | The client portal's later ideas are kept in the client portal plan | 6370 points to CLIENT_PORTAL_PLAN.md section 13. its five ideas get their rows there |
 | Change log | Info | - | Change log of the later changes, 21 November to 28 December | 6374-8185, read in full; entries on numbered sections are covered by those sections' rows. last entry is #646 (28 Dec). #647 to #652 aren't in it |
@@ -9071,9 +9072,9 @@ at a time. The owner approved the mockup on 31 December 2026.
 Its migration, `20270426000000_day_off_carried`, only adds a column, zero for
 every year already closed, and waits for the owner's own yes.
 
-### LATER_CHANGES_PLAN.md §7.83 Signs of a fake location on tasks: a trial that only watches (#678, the app's part)
+### LATER_CHANGES_PLAN.md §7.83 Signs of a fake location on tasks: a trial that only watches (#678, #679)
 
-> **Status: In progress** · **Verified: No** · open inside it: watch-page, web-signs, task-page-mark, unregistered-iphone
+> **Status: In progress** · **Verified: No** · open inside it: vpn-service, show-the-mark, unregistered-iphone
 
 Decided with the owner on a call on 1 January 2027, as the first step of §7.35.
 For a month or two, each new location sent from a task keeps the signs that it
@@ -9111,12 +9112,46 @@ verdict changes, attendance counts as it did, and nobody else is told.
   a position came from, and signals that help tell it's genuine. It doesn't list
   the checks.
 - **Hidden:** `showTaskLocationSigns` is off. While it is, the server sends the
-  signs to nobody but the Super Admin. Nothing reads them out yet.
+  signs to nobody but the Super Admin.
 - **No new build:** both apps' plugin already has what this needs.
 
 Its migration, `20270427000000_task_location_signs`, only adds: the empty table,
 with empty columns for the browser's signs to come, and the two settings. It
 waits for the owner's own yes.
+
+**The page and the browser's signs (#679),** as the mockup the owner approved on
+1 January 2027 draws them. It needs no change to the database beyond the table.
+
+- **Three signs of any new location,** the app's too, since each holds for both:
+  - **Repeated:** the same coordinates and accuracy, digit for digit, as an
+    earlier location of the same employee on another day where the company is. A
+    real reading never comes out the same twice. Two on one day are a double
+    press. Only among locations kept since the trial began.
+  - **Accuracy under a metre:** a phone gives 2 to 5 at its best. Of the 76 live
+    locations read on 1 January, one said 0.01 m and the next finest 2.54 m.
+  - **A VPN:** the address is kept, and only an outside service can say whose it
+    is. None is picked, so `NETWORK_LOOKUP` is null, no address leaves and the
+    sign reads as no data. A service is a function given the address alone; it
+    has 5 seconds, and one that fails reads as couldn't be checked.
+- **Found after the sender has their answer.** The location is saved first, then
+  its row; the rest runs once the answer is sent, each check on its own, and none
+  that fails or hangs reaches the sender.
+- **Kept as it was sent,** with its place's name, its verdict and its distance: a
+  location its sender takes off the task stays on the page. One whose task is
+  deleted goes with it.
+- **The page, «اختبار مواقع المهام»,** under Operations, the Super Admin's alone:
+  each location with a mark for each check, so that each can be judged on its
+  own. Narrowed by what a check marks, the browser or the app, the days, and the
+  employee or task; the company is the top bar's. A mark is fine, flagged or no
+  data, in words beside its colour, and none of them calls anyone anything.
+- **Couldn't be checked isn't not verified:** where Google or Apple couldn't be
+  asked, or our server isn't set up to, the app's mark says so and isn't counted.
+- **Its two switches are at its foot:** Google's and Apple's check, and the mark
+  on the task's page, which asks first.
+- **One mark on the task's page,** for whoever reviews that task, as its
+  locations route asks: has a note when any check has marked it, no notes, or no
+  data for a location from before. While its switch is off the server sends it to
+  nobody, the Super Admin included. A reviewer's own locations never have one.
 
 ## LATER_CHANGES_PLAN.md: Not here
 
@@ -10973,6 +11008,9 @@ waits for the owner's own yes.
   (#678): a trial of the signs of a fake location on tasks, which only watches.
   The check with Google and Apple is on from the start, its switch kept for
   when their service is down; a mark on the task's page is planned and hidden.
+- **2027-01-01:** §7.83's page for the Super Admin, the browser's signs and the
+  hidden mark on the task's page built (#679), as the approved mockup draws
+  them. No service looks up a VPN yet.
 <!-- END LATER_CHANGES_PLAN.md -->
 
 <!-- BEGIN THIRD_CHANGES_PLAN.md -->
