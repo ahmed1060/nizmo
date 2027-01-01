@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2027-01-01",
+        prs: [681],
+        en: "Task location checks can say whether a location was sent over a VPN. proxycheck.io is asked about each new location's network address, and is sent nothing else: no name, no task and no position. It starts once PROXYCHECK_API_KEY is set in Vercel and the site is deployed again; until then the check says no data and no address leaves. Its free plan covers 1,000 checks a day, and one past that reads as couldn't be checked. Older locations stay as they are. The privacy page names the service. No migration and no new permission.",
+        ar: "أصبح بإمكان اختبار مواقع المهام أن يبيّن هل أُرسل الموقع عبر شبكة VPN. تُسأل خدمة proxycheck.io عن عنوان شبكة كل موقع جديد، ولا يُرسل إليها سواه: لا اسم ولا مهمة ولا موقع. ويبدأ ذلك بعد إضافة PROXYCHECK_API_KEY في Vercel وإعادة نشر الموقع، وحتى ذلك الحين يظهر الفحص «بلا بيانات» ولا يُرسل أي عنوان. وتغطي خطتها المجانية ١٬٠٠٠ فحص في اليوم، وما زاد عليها يظهر «تعذّر الفحص». وتبقى المواقع الأقدم كما هي. وتذكر صفحة الخصوصية اسم الخدمة. بلا ترحيل وبلا صلاحية جديدة.",
+    },
+    {
+        on: "2027-01-01",
         prs: [680],
         en: "GET /api/payroll/{year}/{month}/export answers with an .xlsx file in place of a CSV, and takes locale: ar for Arabic, and anything else is English. Excluded people are listed and left out of the total, as before, and the file now says so. Still payroll.view. No migration, no new permission.",
         ar: "أصبح GET /api/payroll/{year}/{month}/export يرسل ملف ‎.xlsx بدلًا من CSV، ويقبل locale: القيمة ar للعربية، وأي قيمة أخرى للإنجليزية. ويظهر المستبعدون في الكشف دون أن يُحسبوا في الإجمالي كما كان، وأصبح الملف يوضح ذلك. والصلاحية ما زالت payroll.view. بلا ترحيل ولا صلاحية جديدة.",
