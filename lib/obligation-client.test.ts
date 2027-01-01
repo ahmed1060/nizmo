@@ -235,7 +235,7 @@ describe("the list's client filter", () => {
         const source = read(LIST)
         expect(source).toContain("const clientFilter = usePlaceFilters({ clientId: filters.clientId })")
         expect(source.indexOf("<ExtraFilterSelects filters={extraFilters} onPick={pickFilter} />")).toBeGreaterThan(source.indexOf("{statusFilter}"))
-        expect(source).toContain("go({ employeeId: '', status: '', dateFrom: '', dateTo: '', completed: '', search: '', clientId: '', sortBy: '', sortOrder: '', ...stay, ...(whose.length ? { view: '' } : {}) })")
+        expect(source).toContain("go({ employeeId: '', status: '', dateFrom: '', dateTo: '', completed: '', due: '', search: '', clientId: '', sortBy: '', sortOrder: '', ...stay, [TO_DECIDE]: '', ...(whose.length ? { view: '' } : {}) })")
         expect(source).toContain("+ extraFilters.filter(f => f.value).length")
     })
 

@@ -332,6 +332,10 @@ describe.skipIf(!ADMIN_URL)("records on clients, in Postgres", () => {
             expect(next.data.map(row => [row.id, row.daysToExpiry])).toEqual([["alert-first", 7]])
             const expired = await Records.list(admin, { expiry: "expired", page: 1, limit: 20, search: "expired" })
             expect(expired.data.map(row => [row.id, row.daysToExpiry])).toEqual([["alert-expired", -1], ["alert-earlier", -2]])
+            // The month a company report counted: only those whose date fell in it (§7.73).
+            const fellIn = async (expiredIn: string) => (await Records.list(admin, { expiry: "expired", expiredIn, page: 1, limit: 20 })).data.map(row => row.id)
+            expect(await fellIn("2026-10-16..2026-10-31")).toEqual(["alert-expired"])
+            expect(await fellIn("2026-09-01..2026-09-30")).toEqual([])
             const allSoon = await Records.list(superAdmin, { expiry: "soon", page: 1, limit: 20 })
             expect(allSoon.data.map(row => [row.id, row.daysToExpiry])).toContainEqual(["alert-other", 0])
             const ids = async (expiry: "soon" | "alert-soon" | "archived", clientId?: string) => (await Records.list(admin, { expiry, clientId, page: 1, limit: 20 })).data.map(row => row.id)

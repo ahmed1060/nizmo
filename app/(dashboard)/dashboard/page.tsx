@@ -15,6 +15,7 @@ import { countsAsShown, TASKS_LEFT_UNRATED } from "@/lib/completed-work"
 import { usedDayOffCredit } from "@/lib/day-off-credit"
 import { carriedInto } from "@/lib/services/day-off-carry.service"
 import { DUE_WEEK, DUE_WEEK_OR_LATE } from "@/lib/due-week"
+import { WITH_ARCHIVE } from "@/lib/work-archive"
 import { obligationsListHref, tasksListHref } from "@/lib/work-lists"
 import { DayOffCreditDonut } from "@/components/DayOffCreditDonut"
 import { cookies, headers } from "next/headers"
@@ -34,6 +35,7 @@ import { sessionHasModule } from "@/lib/features/require"
 import type { Module } from "@/lib/features/bundles"
 import AccessDenied from "@/components/AccessDenied"
 import TopPerformers from "@/components/appraisal/TopPerformers"
+import TodayAttendance from "@/components/attendance/TodayAttendance"
 import CompanyReports from "@/components/reports/CompanyReports"
 import { isNamedPeriod, OPENING_PERIOD, withPeriod } from "@/lib/appraisal-period"
 import { AppraisalService } from "@/lib/services/appraisal.service"
@@ -45,7 +47,8 @@ import { DECISION_LABELS } from "@/lib/decisions"
 import { decidesAnything, waitingForDecision } from "@/lib/services/decisions.service"
 import { overdueFor, type OverdueList } from "@/lib/services/overdue.service"
 import { myWeek } from "@/lib/services/my-week.service"
-import { attendanceToday, type OwnState, type OwnToday, type TeamToday } from "@/lib/services/attendance-today.service"
+import type { TeamToday } from "@/lib/attendance-today"
+import { attendanceToday, type OwnState, type OwnToday } from "@/lib/services/attendance-today.service"
 import { filterTimeZone } from "@/lib/services/filter-zone"
 import { calendarDateStr } from "@/lib/time"
 import { RatingSegments } from "@/components/rating/RatingSegments"
@@ -169,8 +172,10 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
         const month = await RatingService.monthFor(userId, timeZone)
         if (month.count === 0) return null
         const monthName = new Date(Date.UTC(month.year, month.month - 1, 1)).toLocaleDateString(numLocale, { month: 'long', year: 'numeric', timeZone: 'UTC' })
+        // All of it is their own performance, on their page, where the company has it on.
+        const settings = viewer.companyId ? await AppraisalService.settings(viewer.companyId) : null
         return (
-            <Section title={t('rating_month_title')}>
+            <Section title={t('rating_month_title')} action={settings?.employeeAppraisal ? <SectionLink href={`/dashboard/employees/${userId}?mode=view`}>{t('view_all')}</SectionLink> : undefined}>
                 <Rows label={t('rating_month_title')}>
                     <Row title={monthName} end={<span>{t('rating_month_summary').replace('{points}', countOf(t, locale, month.points, 'points')).replace('{count}', num(month.count))}</span>} />
                     {month.recent.map((r, i) => (
@@ -275,7 +280,8 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
         const rows = id && shows.top ? await AppraisalService.top(seenAt(viewer, shows.top), id, period, new Date(), { teamOnly: shows.top === 'TEAM' }) : null
         if (!rows) return null
         // As the approved mockup draws it (§7.38): each one's place, a way to everyone's scores, and what ranks them.
-        return <TopPerformers period={period} allEmployees={can(viewer, 'employees.view')}>
+        // That way is only for whoever sees others' performance there: anyone else's list has none.
+        return <TopPerformers period={period} allEmployees={can(viewer, 'employees.view') && can(viewer, 'employees.view_appraisal')}>
             {rows.length > 0 ? <Rows label={t('appraisal_top')}>
                 {rows.map((row, i) => <Row key={row.id}
                     href={row.link ? withPeriod(`/dashboard/employees/${row.id}?mode=view`, period) : undefined}
@@ -333,15 +339,27 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
         )
     }
 
+    // Attendance's Punches on a day, or its Days in that day's month.
+    const attendanceOn = (date: string, tab: 'punches' | 'days' = 'punches') => {
+        const [year, month, dayOfMonth] = date.split('-').map(Number)
+        return new URLSearchParams({ tab, year: String(year), month: String(month), ...(tab === 'punches' ? { day: String(dayOfMonth) } : {}) })
+    }
+
     // One's own punch today (the owner, 24 December): when they came, when
-    // they left once they have, and how the day reads. All of it opens their
-    // own days, picked out for whoever's list has other people's too.
-    const punchCard = (own: OwnToday) => {
+    // they left once they have, and how the day reads. All of it opens the
+    // punches it's read from, theirs picked out for whoever's list has other
+    // people's too: Days has no today until it's over. A night shift's are the
+    // evening before's; once they've left in the morning, no one day's punches
+    // has both, and Days has the shift, whole.
+    const punchCard = (own: OwnToday, timeZone: string) => {
         // The wall clock's time where it was made, whatever the server's zone.
         const clock = (at: string) => new Date(`${at}Z`).toLocaleTimeString(numLocale, { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'UTC' })
         const [tone, word] = OWN_STATES[own.state]
-        const whose = can(viewer, 'attendance.view_team') ? `&daysOf=${userId}` : ''
-        return <LineCard title={t('home_punch')} icon={ClockIcon} href={`/dashboard/attendance?tab=days${whose}`} items={[
+        const date = own.arrived?.slice(0, 10) ?? calendarDateStr(new Date(), timeZone)
+        const overnight = !!own.arrived && !!own.left && own.left.slice(0, 10) !== date
+        const theirs = attendanceOn(date, overnight ? 'days' : 'punches')
+        if (can(viewer, 'attendance.view_team')) theirs.set(overnight ? 'daysOf' : 'punchesOf', userId)
+        return <LineCard title={t('home_punch')} icon={ClockIcon} href={`/dashboard/attendance?${theirs}`} items={[
             ...(own.arrived || own.left ? [
                 { key: 'arrived', content: <>{t('home_punch_arrived')}: <strong>{own.arrived ? clock(own.arrived) : '—'}</strong></> },
                 { key: 'left', content: <>{t('home_punch_left')}: <strong>{own.left ? clock(own.left) : '—'}</strong></> },
@@ -350,22 +368,19 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
         ]} />
     }
 
-    // How many have come today, of those someone sees (§7.74).
+    // How many have come today, of those someone sees (§7.74), each number
+    // opening the names behind it.
     const attendanceLine = (team: TeamToday, timeZone: string) => {
-        const [year, month, date] = calendarDateStr(new Date(), timeZone).split('-').map(Number)
-        const punches = new URLSearchParams({ tab: 'punches', year: String(year), month: String(month), day: String(date) })
+        if (team.came + team.onLeave + team.onMission + team.notYet === 0) return <LineCard title={t('home_attendance_today')} items={[{ key: 'none', content: t('home_attendance_nobody') }]} />
+        const punches = attendanceOn(calendarDateStr(new Date(), timeZone))
         if (superAdmin && recordCompanyId) punches.set('companyId', recordCompanyId)
         // A team's count, for whoever sees everyone's, opens the team's (review on PR 615).
         if (shows.attendance === 'TEAM' && !scopesToTeam(viewer, 'attendance.view_team')) punches.set('punchesOf', 'team')
-        const count = (key: string, tone: StatusTone, word: TranslationKey, n: number, href?: string) => ({ key, content: <StatusBadge tone={n > 0 ? tone : 'neutral'}>{t(word)} {num(n)}</StatusBadge>, href })
-        const nobody = team.came + team.onLeave + team.onMission + team.notYet === 0
-        return <LineCard title={t('home_attendance_today')} items={nobody ? [{ key: 'none', content: t('home_attendance_nobody') }] : [
-            count('came', 'good', 'home_attendance_came', team.came, `/dashboard/attendance?${punches}`),
-            count('leave', 'neutral', 'audit_value_LEAVE', team.onLeave),
-            ...(team.onMission > 0 ? [count('mission', 'neutral', 'audit_value_MISSION', team.onMission)] : []),
-            count('waiting', 'waiting', 'home_attendance_not_yet', team.notYet),
-        ]} />
+        return <TodayAttendance team={team} punchesHref={`/dashboard/attendance?${punches}`} companyId={superAdmin ? recordCompanyId ?? null : null} />
     }
+
+    // One's own history, on one of its tabs: what the credit came from, or the pay behind the month's.
+    const ownHistory = (tab: 'day-off' | 'salary') => `/dashboard/employees/${userId}/history?tab=${tab}`
 
     // One's day off credit, with their latest request under it: the only other
     // way to see where it stands is opening the Requests page.
@@ -381,8 +396,8 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
         const usedCredits = usedDayOffCredit(currentUser?.baseDayOffCredit, currentUser?.dayOffCredit, carried)
         const dayOffTone = (status: string) => status === 'APPROVED' ? 'good' : status === 'REJECTED' ? 'problem' : 'neutral'
         return (
-            <Section title={t('credit_overview')} action={<SectionLink href="/dashboard/requests?tab=mine&kind=dayOff">{t('view_all')}</SectionLink>}>
-                <DayOffCreditDonut remaining={remainingCredit} used={usedCredits} t={t} locale={locale} href="/dashboard/requests?tab=mine&kind=dayOff" compact />
+            <Section title={t('credit_overview')} action={<SectionLink href={ownHistory('day-off')}>{t('view_all')}</SectionLink>}>
+                <DayOffCreditDonut remaining={remainingCredit} used={usedCredits} t={t} locale={locale} href={ownHistory('day-off')} compact />
                 {latest && <Rows label={t('my_day_off_request')}>
                     <Row
                         href={`/dashboard/requests?tab=mine&kind=dayOff&highlight=${latest.id}`}
@@ -396,9 +411,10 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
         )
     }
 
-    // The month's bonuses and deductions, on one line: everyone's, or one's own.
-    const payLine = (title: string, sums: { bonusDays?: unknown; fixedBonus?: unknown; deductions?: unknown; fixedDeduction?: unknown } | null | undefined) => (
-        <LineCard title={title} items={[
+    // The month's bonuses and deductions, on one line: everyone's, or one's own,
+    // opening the month's payroll, for whoever sees it, or their own salary history.
+    const payLine = (title: string, sums: { bonusDays?: unknown; fixedBonus?: unknown; deductions?: unknown; fixedDeduction?: unknown } | null | undefined, href?: string) => (
+        <LineCard title={title} href={href} items={[
             { key: 'bonuses', content: <>{t('home_bonuses')}: <strong>{payAdjustments(Number(sums?.bonusDays || 0), Number(sums?.fixedBonus || 0))}</strong></> },
             { key: 'deductions', content: <>{t('payroll_deductions')}: <strong>{payAdjustments(Number(sums?.deductions || 0), Number(sums?.fixedDeduction || 0))}</strong></> },
         ]} />
@@ -437,15 +453,15 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
                     <TotalTiles compact items={[
                         { label: t('system_errors_24h'), value: num(systemErrors24h), href: `/dashboard/audit-logs?action=SYSTEM_API_ERROR&startDate=${encodeURIComponent(oneDayAgo.toISOString())}` },
                         { label: t('expiring_subscriptions'), value: num(expiringSubscriptions), href: '/dashboard/companies' },
-                        { label: t('banned_companies'), value: num(bannedCompanies), href: '/dashboard/companies' },
+                        { label: t('banned_companies'), value: num(bannedCompanies), href: '/dashboard/companies?show=banned' },
                     ]} />
                 </Section>
 
                 <TotalTiles items={[
-                    { label: t('total_companies'), value: num(totalCompanies), href: '/dashboard/companies' },
+                    { label: t('total_companies'), value: num(totalCompanies), href: '/dashboard/companies?show=all' },
                     { label: t('total_users'), value: num(totalUsers), href: '/dashboard/all-users' },
-                    { label: t('total_tasks'), value: num(totalTasks) },
-                    { label: t('clients'), value: num(totalClients) },
+                    { label: t('total_tasks'), value: num(totalTasks), href: `/dashboard/tasks?archive=${WITH_ARCHIVE}` },
+                    { label: t('clients'), value: num(totalClients), href: '/dashboard/clients' },
                 ]} />
 
                 <Section title={t('global_task_status')}>
@@ -495,7 +511,7 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
             work && shows.ratings ? ratingsMonth(timeZone) : null,
             today ? attendanceToday({ ...viewer, id: userId }, recordCompanyId, timeZone, new Date(), { own: !!shows.punch, team: shows.attendance }) : { own: null, team: null },
         ])
-        return [ownWeek, ratings, attendance.own && punchCard(attendance.own), attendance.team && attendanceLine(attendance.team, timeZone)]
+        return [ownWeek, ratings, attendance.own && punchCard(attendance.own, timeZone), attendance.team && attendanceLine(attendance.team, timeZone)]
     }
 
     // Every day said of tasks, obligations and attendance is the company's, so
@@ -568,8 +584,8 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
                 {myRatings}
             </Columns>}
 
-            {teamPay && payLine(t('home_pay_month'), teamSums?._sum)}
-            {ownPay && payLine(t('home_my_pay_month'), ownSums)}
+            {teamPay && payLine(t('home_pay_month'), teamSums?._sum, can(viewer, 'payroll.view') ? `/dashboard/payroll?year=${currentYear}&month=${currentMonth}` : undefined)}
+            {ownPay && payLine(t('home_my_pay_month'), ownSums, ownHistory('salary'))}
         </Page>
     )
 }

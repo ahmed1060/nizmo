@@ -6,6 +6,8 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { CircleHalfIcon, ClipboardTextIcon, CoinsIcon, MapPinIcon, PlusIcon, SortAscendingIcon, UserCheckIcon, UserIcon, UsersThreeIcon } from '@phosphor-icons/react/ssr'
 import { useLanguage } from '@/context/LanguageContext'
+import { isFilterPeriod } from '@/lib/appraisal-period'
+import { TO_DECIDE } from '@/lib/work-lists'
 import { useModules } from '@/lib/useModules'
 import { useCan } from '@/lib/useCan'
 import { countOf } from '@/lib/plural'
@@ -21,13 +23,13 @@ import { usePlaceFilters } from '@/components/locations/usePlaceFilters'
 import { useNameFilter } from '@/components/lists/useNameFilter'
 import ExtraFilterSelects from '@/components/filters/ExtraFilterSelects'
 import { PeriodSelect } from '@/components/filters/PeriodSelect'
-import { pickExtra, teamFilter } from '@/components/filters/extra-filters'
+import { pickExtra, teamFilter, toDecideFilter, withArchiveFilter } from '@/components/filters/extra-filters'
 import { withChanges } from '@/components/filters/address'
 import { useListAddress, useSearchField } from '@/components/filters/useListAddress'
 import { useEmployeeOptions } from '@/components/filters/useEmployeeOptions'
 import { useLive } from '@/components/LiveUpdates'
 import { LIST_SORTS, listSortOf, sortsIn, type ListSort } from '@/lib/list-sort'
-import { archiveAt } from '@/lib/work-archive'
+import { archiveAt, WITH_ARCHIVE } from '@/lib/work-archive'
 import { ArchiveButton, ArchiveSubtitle, EmptyView, useStatusOptions } from '@/components/work/Archive'
 import { useArrivals } from '@/components/useArrivals'
 import type { NestedTaskListGroup } from '@/lib/nested-task-list'
@@ -106,6 +108,8 @@ export default function TasksClient({ tasks, total, inOtherView = 0, page, total
         dateFrom: picked.get('dateFrom') || '',
         dateTo: picked.get('dateTo') || '',
         completed: picked.get('completed') || '',
+        // The month a company report's late work was due in (§7.73).
+        due: isFilterPeriod(picked.get('due')) ? picked.get('due') as string : '',
         search: picked.get('search') || '',
         clientId: picked.get('clientId') || '',
         locationId: picked.get('locationId') || '',
@@ -123,7 +127,11 @@ export default function TasksClient({ tasks, total, inOtherView = 0, page, total
     const titleFilter = useNameFilter('TASK_TITLE', 'titleNameId', filters.titleNameId)
     // Their team's alone, opened from a number on Home that counted those (§7.74).
     const whose = teamFilter(reach === 'COMPANY' && picked.get('view') === 'team' ? 'team' : null, t('tasks_tabs_label'), t('all_employees'), t('tasks_tab_team'))
-    const extraFilters = [...whose, ...placeFilters, ...titleFilter]
+    // What waits for their own decision alone, opened from the number on Home that counted it (§7.74).
+    const toDecide = toDecideFilter(!ownTasksOnly && !!picked.get(TO_DECIDE), t('list_to_decide_label'), t('list_to_decide_all'), t('list_to_decide'))
+    // The archive with the list, opened from the Super Admin's count of every task (§7.74).
+    const both = withArchiveFilter(!filters.status && !archive && picked.get('archive') === WITH_ARCHIVE, t('work_archive'), t('list_archive_left_out'), t('list_archive_too'))
+    const extraFilters = [...whose, ...toDecide, ...both, ...placeFilters, ...titleFilter]
     const employeeOptions = useEmployeeOptions(!ownTasksOnly)
     const { query, setQuery, clear } = useSearchField(filters.search, go)
 
@@ -131,11 +139,11 @@ export default function TasksClient({ tasks, total, inOtherView = 0, page, total
         const values = Object.fromEntries(extraFilters.map(f => [f.key, f.value]))
         go(pickExtra(extraFilters, values, key, value))
     }
-    const filtersOn = ownTasksOnly ? (filters.status ? 1 : 0) : (filters.employeeId ? 1 : 0) + (filters.status ? 1 : 0) + (filters.dateFrom || filters.dateTo ? 1 : 0) + (filters.completed ? 1 : 0) + extraFilters.filter(f => f.value).length
+    const filtersOn = ownTasksOnly ? (filters.status ? 1 : 0) + (filters.due ? 1 : 0) : (filters.employeeId ? 1 : 0) + (filters.status ? 1 : 0) + (filters.dateFrom || filters.dateTo ? 1 : 0) + (filters.completed ? 1 : 0) + (filters.due ? 1 : 0) + extraFilters.filter(f => f.value).length
     // The tab stays: it's whose tasks, not a filter.
     const resetFilters = () => {
         clear()
-        go({ employeeId: '', status: '', dateFrom: '', dateTo: '', completed: '', search: '', clientId: '', locationId: '', titleNameId: '', sortBy: '', sortOrder: '', ...stay, ...(whose.length ? { view: '' } : {}) })
+        go({ employeeId: '', status: '', dateFrom: '', dateTo: '', completed: '', due: '', search: '', clientId: '', locationId: '', titleNameId: '', sortBy: '', sortOrder: '', ...stay, [TO_DECIDE]: '', ...(whose.length ? { view: '' } : {}) })
     }
 
     // Ordered by the server, across the whole list, not the page shown (LATER_CHANGES_PLAN.md §7.33, 33c-3).
@@ -245,6 +253,9 @@ export default function TasksClient({ tasks, total, inOtherView = 0, page, total
         )}</Field>
     )
 
+    // Here only while a link put it on, to say so and be cleared.
+    const dueFilter = filters.due && <PeriodSelect about={t('due_when')} value={filters.due} onChange={due => go({ due })} />
+
     return (
         <Page>
             <PageHeader
@@ -271,7 +282,7 @@ export default function TasksClient({ tasks, total, inOtherView = 0, page, total
                 activeCount={filtersOn}
                 onReset={filtersOn > 0 || query ? resetFilters : undefined}
             >
-                {ownTasksOnly ? (filters.status ? statusFilter : null) : (
+                {ownTasksOnly ? (filters.status || filters.due ? <>{filters.status && statusFilter}{dueFilter}</> : null) : (
                     <>
                         {employeeOptions && (
                             <Field label={t('assignee_label')} hideLabel>{p => (
@@ -282,6 +293,7 @@ export default function TasksClient({ tasks, total, inOtherView = 0, page, total
                         <ExtraFilterSelects filters={extraFilters} onPick={pickFilter} />
                         <DateRangePicker hideLabel dateFrom={filters.dateFrom} dateTo={filters.dateTo} onChange={(dateFrom, dateTo) => go({ dateFrom, dateTo })} />
                         {archive && <PeriodSelect about={t('completed_when')} value={filters.completed} onChange={completed => go({ completed, ...stay })} />}
+                        {dueFilter}
                         <Field label={t('sort_by')} hideLabel>{p => (
                             <Select {...p} icon={SortAscendingIcon} value={sortKey} onChange={e => { const [by, order] = e.target.value.split('_'); go({ sortBy: by, sortOrder: order }) }}
                                 options={sortsIn(archive).map(k => ({ value: k, label: t(LIST_SORTS[k]) }))} />

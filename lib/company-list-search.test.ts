@@ -17,7 +17,7 @@ vi.mock("@/lib/prisma", () => ({
                 // Its trial ends in 4 days: needs attention. The others have months.
                 row("c1", "Delta Sites", new Date("2026-10-23T12:00:00Z"), "FOURTEEN_DAYS"),
                 row("c2", "Nile Works", new Date("2026-11-01T12:00:00Z")),
-                row("c3", "delta Foods", new Date("2026-11-01T12:00:00Z")),
+                { ...row("c3", "delta Foods", new Date("2026-11-01T12:00:00Z")), isBanned: true },
             ],
         },
     },
@@ -36,6 +36,13 @@ describe("the companies list's search", () => {
         const found = await CompanyService.listWithSubscription({ search: "nile", filter: "needs-attention", now })
         expect(found.data).toEqual([])
         expect({ all: found.totalCompanies, attention: found.needsAttentionCount }).toEqual({ all: 3, attention: 1 })
+    })
+
+    it("has the banned ones alone, as their number on the Super Admin's Home counts them", async () => {
+        const { CompanyService } = await import("@/lib/services/company.service")
+        const found = await CompanyService.listWithSubscription({ filter: "banned", now })
+        expect(found.data.map(c => c.id)).toEqual(["c3"])
+        expect({ banned: found.bannedCount, all: found.totalCompanies }).toEqual({ banned: 1, all: 3 })
     })
 
     it("asks nothing of a blank search", async () => {

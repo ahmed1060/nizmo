@@ -21,7 +21,7 @@ vi.mock("@/lib/prisma", () => ({
     }),
 }))
 
-const { attendanceToday, ownDay, ownOf, teamOf } = await import("./services/attendance-today.service")
+const { attendanceNames, attendanceToday, ownDay, ownOf, teamOf } = await import("./services/attendance-today.service")
 
 const today = "2026-12-24", now = new Date("2026-12-24T09:30:00Z")
 const day = (over: Partial<LiveDay> = {}): LiveDay => ({ userId: "u1", date: today, status: "INCOMPLETE", firstIn: `${today}T09:00:00`, lastOut: null, punches: 1, lateMinutes: 0, endMinutes: 1020, ...over })
@@ -120,6 +120,45 @@ describe("today, read by the engine", () => {
         expect((await attendanceToday(company, null, "Africa/Cairo", now, { own: true, team: null })).team).toBeNull()
         state.asked = []
         expect(await attendanceToday(company, null, "Africa/Cairo", now, { own: false, team: null })).toEqual({ own: null, team: null })
+        expect(state.asked).toEqual([])
+    })
+
+    it("has the names behind each number, of the people it counted and nobody else", async () => {
+        const named = (id: string, firstName: string) => ({ ...person(id), firstName, lastName: "Ali", firstNameAr: null, lastNameAr: null })
+        state.rows = {
+            attendancePunch: [punch("u2", "2026-12-01T09:00:00"), punch("u2", `${today}T09:10:00`), punch("u3", `${today}T08:52:00`)],
+            user: [named("u2", "Mona"), named("u3", "Tarek")],
+        }
+        const company = holding({ "attendance.view_team": "COMPANY" })
+        const names = (await attendanceNames(company, "c1", "Africa/Cairo", "COMPANY", now))!
+        expect(names.date).toBe(today)
+        // Whoever came first is first, with when, and nothing else of theirs.
+        expect(names.people.came).toEqual([
+            { ...named("u3", "Tarek"), at: `${today}T08:52:00` }, { ...named("u2", "Mona"), at: `${today}T09:10:00` },
+        ])
+        expect([names.people.onLeave, names.people.onMission, names.people.notYet]).toEqual([[], [], []])
+        expect(state.asked.find(a => a.of === "user")!.where).toEqual({ companyId: "c1", status: { notIn: ["DELETED", "ARCHIVED", "SUSPENDED"] } })
+        // Another company asked for is still their own.
+        state.asked = []
+        await attendanceNames(company, "c2", "Africa/Cairo", "COMPANY", now)
+        expect(state.asked[0].where).toMatchObject({ companyId: "c1" })
+    })
+
+    it("names their team alone, where that's all they see or all their Home counts", async () => {
+        state.rows = { user: [person("u2")] }
+        const team = [{ teamLeaderId: "u1" }, { id: "u1" }]
+        for (const [held, show] of [["TEAM", "COMPANY"], ["COMPANY", "TEAM"]] as const) {
+            state.asked = []
+            await attendanceNames(holding({ "attendance.view_team": held }), "c1", "Africa/Cairo", show, now)
+            expect(state.asked[0]).toMatchObject({ of: "user", where: { companyId: "c1", OR: team } })
+        }
+    })
+
+    it("names nobody to someone who sees only their own, whose Home hasn't the numbers, or without Attendance, and reads nothing", async () => {
+        const company = holding({ "attendance.view_team": "COMPANY" })
+        expect(await attendanceNames(holding({}), "c1", "Africa/Cairo", "COMPANY", now)).toBeNull()
+        expect(await attendanceNames(company, "c1", "Africa/Cairo", null, now)).toBeNull()
+        expect(await attendanceNames({ ...company, featureAccess: serializeAccess({ unrestricted: false, bundles: new Set(["HR"]) }) }, "c1", "Africa/Cairo", "COMPANY", now)).toBeNull()
         expect(state.asked).toEqual([])
     })
 

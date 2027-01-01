@@ -20,6 +20,13 @@ export const FINISHED = "FINISHED"
 export const LISTED_STATUSES = ["PENDING", "IN_PROGRESS", "PENDING_CONFIRMATION", "APPROVED", "AWAITING_RATING"]
 export const ARCHIVED_STATUSES = ["COMPLETED", "REJECTED"]
 
+/**
+ * The Tasks list with its archive in it, in the address's `archive`: what the
+ * Super Admin's Total tasks counts (LATER_CHANGES_PLAN.md §7.74). A status
+ * picked has both anyway.
+ */
+export const WITH_ARCHIVE = "all"
+
 /** Whether an address shows the archive: asked for, or on what only it has, as a number's link to completed work is. */
 export function showsArchive({ archive, status, completed }: { archive?: string | null; status?: string | null; completed?: string | null }): boolean {
     if (isFilterPeriod(completed)) return true

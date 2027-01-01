@@ -1,13 +1,16 @@
 import type { Prisma } from '@prisma/client'
 import { shownStatus } from "@/lib/rating"
-import { OVERDUE, overdueWork } from "@/lib/deadline-extension"
+import { countingWithin, OVERDUE, overdueWork } from "@/lib/deadline-extension"
 import { dueWeekTasks, isDueWeek } from "@/lib/due-week"
+import { tasksToDecide } from "@/lib/to-decide"
+import { TO_DECIDE } from "@/lib/work-lists"
+import { seenAt } from "@/lib/permissions/home"
 import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth"
 import { accountRefusal } from "@/lib/account-refusal"
 import AccessDenied from "@/components/AccessDenied"
 import { prisma } from "@/lib/prisma"
-import { showsArchive, tasksIn, tasksWithStatus } from "@/lib/work-archive"
+import { showsArchive, tasksIn, tasksWithStatus, WITH_ARCHIVE } from "@/lib/work-archive"
 import TasksClient from "./TasksClient"
 import { and, assignedToReportsWhere, assignedToTeamWhere } from '@/lib/team-scope'
 import { grantFor } from '@/lib/permissions/can'
@@ -148,6 +151,16 @@ export default async function TasksPage(props: { searchParams: Promise<{ company
     const updatedAt = await dayRangeIn(dateFrom, dateTo, whereClause.companyId)
     if (updatedAt) whereClause.updatedAt = updatedAt
 
+    // Due in a period by the date that counts, as the month's report counts what's still late (§7.73).
+    const due = await periodIn((searchParams as any).due, whereClause.companyId)
+    if (due) and(whereClause, countingWithin(due.gte, due.lt))
+    // What waits for their own decision, as Home counts it (§7.74): their team's alone where the list is. Not
+    // for someone who sees only their own, whose list has nothing they may decide.
+    if ((searchParams as any)[TO_DECIDE] && scope !== null) {
+        const self = session.user as any
+        and(whereClause, tasksToDecide(searchParams.view === 'team' ? seenAt(self, 'TEAM') : self, self))
+    }
+
     // Everything the filters above find, in the list and the archive alike.
     const found: Prisma.TaskWhereInput = { ...whereClause }
     // The list, or its archive (UI_PLAN.md §4.9), unless what's picked says which itself.
@@ -161,7 +174,8 @@ export default async function TasksPage(props: { searchParams: Promise<{ company
     // make Postgres reject the whole query instead of the harmless
     // zero-match a plain String column gave a garbage filter value.
     else if (searchParams.status) and(whereClause, tasksWithStatus(searchParams.status) ?? { id: { in: [] } })
-    else if (!completed) and(whereClause, tasksIn(archive))
+    // Both, as a number that counted both opened it, with a filter that says so.
+    else if (!completed && searchParams.archive !== WITH_ARCHIVE) and(whereClause, tasksIn(archive))
     // Completed in a period (LATER_CHANGES_PLAN.md §7.73).
     if (completed) and(whereClause, tasksCompletedIn(completed))
 

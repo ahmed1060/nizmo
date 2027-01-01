@@ -10,6 +10,8 @@ export type OverdueItem = { id: string; title: string; due: Date }
 /** How many are overdue, the longest overdue of them, and the list that holds them all. */
 export type OverdueList = { count: number; oldest: OverdueItem[]; href: string }
 
+/** What a link to a list may ask of it: a status, or the period its work was completed or due in. */
+type ListFilters = { status?: string; completed?: string; due?: string }
 type Viewer = Actor & { id: string; role?: string | null; companyId?: string | null; featureAccess?: unknown }
 
 /**
@@ -74,7 +76,7 @@ export function workSeen(viewer: Viewer, companyId?: string | null, mine = false
         const where: Prisma.TaskWhereInput = { companyId: company }
         if (scope === null) and(where, own)
         else if (scope === "TEAM") and(where, assignedToTeamWhere(viewer.id))
-        return { where, href: (filters: { status?: string; completed?: string }) => tasksListHref({ ...filters, teamOnly: scope === "TEAM", mine: mine ? viewer : null }) }
+        return { where, href: (filters: ListFilters) => tasksListHref({ ...filters, teamOnly: scope === "TEAM", mine: mine ? viewer : null }) }
     }
     const obligations = () => {
         const scope = mine ? null : grantFor(viewer, "obligations.view")
@@ -82,7 +84,7 @@ export function workSeen(viewer: Viewer, companyId?: string | null, mine = false
         if (scope === null) and(where, own)
         // The team's tab, which is their team's and not their own (§7.16).
         else if (scope === "TEAM") and(where, assignedToReportsWhere(viewer.id))
-        return { where, href: ({ status, completed }: { status?: string; completed?: string }) => obligationsListHref(viewer, status, { mine, completed }) }
+        return { where, href: ({ status, ...filters }: ListFilters) => obligationsListHref(viewer, status, { mine, ...filters }) }
     }
     return {
         tasks: sessionHasModule({ user: viewer }, "TASKS") ? tasks() : null,

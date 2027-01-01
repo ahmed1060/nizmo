@@ -969,6 +969,18 @@
   padding: var(--space-1);
   overflow-y: auto;
 }
+/* Attendance today's names (LATER_CHANGES_PLAN.md §7.74): the tabs stay in
+   place, and the names scroll under them in a room of one height, so the
+   dialog doesn't jump from a tab to the next. */
+.ui-dialog.ui-today-dialog {
+  width: min(100%, 520px);
+}
+.ui-today-people {
+  block-size: min(400px, 56vh);
+  margin: calc(-1 * var(--space-1));
+  padding: var(--space-1);
+  overflow-y: auto;
+}
 .ui-reports-pick {
   margin-block-end: var(--space-4);
 }
@@ -6132,6 +6144,15 @@ a.ui-row:focus-visible {
   align-items: center;
   border-radius: var(--radius-field);
   text-decoration: none;
+}
+/* One that opens a dialog, as Attendance today's names, is a button that looks as the links do. */
+button.ui-line-card-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
 }
 .ui-line-card-link:hover {
   text-decoration: underline;

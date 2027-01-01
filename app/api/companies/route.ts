@@ -80,7 +80,8 @@ export const GET = withStandardHandler(async (req, session) => {
     // Both narrowed to their known values rather than passed through: these
     // reach a sort comparator and a filter predicate, and an unexpected string
     // should fall back to the default view, not decide behaviour.
-    const filter = searchParams.get('filter') === 'needs-attention' ? 'needs-attention' : 'all'
+    const askedFilter = searchParams.get('filter')
+    const filter = askedFilter === 'needs-attention' || askedFilter === 'banned' ? askedFilter : 'all'
     const sort = searchParams.get('sort') === 'date' ? 'date' : 'name'
     // Part of a name: only ever compared, never queried with.
     const search = (searchParams.get('search') ?? '').slice(0, 100)

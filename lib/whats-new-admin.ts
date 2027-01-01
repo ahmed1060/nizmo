@@ -14,6 +14,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
+        on: "2027-01-01",
+        prs: [674],
+        en: "Your Home's Banned companies and Total companies open those companies, and its tasks and clients now open their lists, the tasks with the archive's. Task reviews, approvals and ratings open Tasks and Obligations with toDecide=1, counted and listed by the same rule (lib/to-decide.ts). The month report's late work and expired records open that month alone (due, expiredIn). Attendance today's names come from GET /api/attendance/today, within the reader's reach on Home and attendance.view_team. No migration, no new permission.",
+        ar: "في صفحتك الرئيسية، يفتح رقما الشركات المحظورة وإجمالي الشركات تلك الشركات، وأصبحت المهام والعملاء يفتحان قائمتيهما، والمهام مع الأرشيف. وتفتح مراجعات المهام والاعتمادات والتقييمات قائمتي المهام والالتزامات مع toDecide، بالقاعدة نفسها في العدّ والعرض (lib/to-decide.ts). ويفتح المتأخر والسجلات المنتهية في تقرير الشهر ما يخص ذلك الشهر وحده (due وexpiredIn). وتأتي أسماء «الحضور اليوم» من GET /api/attendance/today، في حدود ما يراه القارئ في الصفحة الرئيسية وattendance.view_team. بلا ترحيل ولا صلاحية جديدة.",
+    },
+    {
         on: "2026-12-31",
         prs: [669],
         en: "A company's own people can read its audit log, once you tick See the audit logs on their role: nobody has it now, and no new role starts with it. It's the one permission besides the dashboard's sections that can change on the locked Admin role. They see their own company's entries for the last 90 days, by name and with no IDs, and your acts there as the Nizmo team's. What's about pay, or anything else their role doesn't open, says that its details are hidden; what's a client's asks for See all clients too. System errors, packages and payments never show, and rolling back stays yours. The rules are in lib/company-audit.ts. No migration.",
