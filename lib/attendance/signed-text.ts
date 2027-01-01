@@ -4,7 +4,7 @@
  * differently. No imports: it runs in the browser as well as on the server.
  */
 
-export type SignedPurpose = "REGISTER" | "CHECK_IN" | "FACE"
+export type SignedPurpose = "REGISTER" | "CHECK_IN" | "FACE" | "TASK_LOCATION"
 
 /**
  * What a phone signs: the purpose, the one-time number the server gave it,
@@ -91,4 +91,17 @@ export type FaceResult = {
  */
 export function attestedText(purpose: SignedPurpose, nonce: string): string {
     return `nizmo-attest|${purpose}|${nonce}`
+}
+
+/**
+ * What the proof sent with a task's location covers beside its one-time
+ * number (LATER_CHANGES_PLAN.md §7.83): which task, the coordinates and their
+ * accuracy as sent, and what the phone said of them. Given to attestedText in
+ * the number's place, so a proof made for one location is no proof of another.
+ */
+export function taskLocationChallenge(input: {
+    nonce: string; taskId: string; latitude: number; longitude: number; accuracy: number; mocked: boolean | null
+}): string {
+    const mark = input.mocked === null ? "" : input.mocked ? 1 : 0
+    return [input.nonce, input.taskId, input.latitude, input.longitude, input.accuracy, mark].join("|")
 }

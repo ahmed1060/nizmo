@@ -23,7 +23,7 @@ const WORKING_TABLES = [
     // Its jobs, and what it tells people.
     "jobHeartbeat", "lockedModuleAttempt", "notification", "documentReminderEmail", "ratingLater", "companyReportCopy",
     // Terminals and phones talking to it.
-    "attendanceAgentPendingToken", "attendanceChallenge", "terminalFirstContact", "checkInRefusal", "faceFrame",
+    "attendanceAgentPendingToken", "attendanceChallenge", "terminalFirstContact", "checkInRefusal", "faceFrame", "taskLocationSign",
     // Worked out from punches and names, and worked out again as they change.
     "attendanceDay", "attendanceDiscrepancy", "nameSpelling",
     // Files waiting to be removed from storage.

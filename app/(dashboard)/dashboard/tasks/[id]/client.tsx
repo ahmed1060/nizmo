@@ -53,6 +53,7 @@ import { RATING_ANCHOR } from '@/lib/notice-target'
 import { nameOr, shownFileName } from '@/lib/file-kind'
 import { FinishRenewalDialog, type RenewalChoiceSent } from '@/components/records/RenewalDocument'
 import { fileToSend, pickMaxBytes, pickMaxText, smallerFile } from '@/lib/smaller-file'
+import { taskLocationSigns, type AppSigns } from '@/lib/mobile/task-location'
 
 /** Done with: decided, and nothing more is handed in. */
 const DECIDED = ['APPROVED', 'AWAITING_RATING', 'COMPLETED', 'REJECTED']
@@ -171,6 +172,8 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
     const uploadedReceipts = useRef(new Map<File, string>())
     const uploadedFiles = useRef(new Map<File, string>())
     const [location, setLocation] = useState('')
+    // What the app said of that location, should its save fail and a later one send it (LATER_CHANGES_PLAN.md §7.83).
+    const appSigns = useRef<AppSigns | null>(null)
     const [locationStatus, setLocationStatus] = useState('')
     const [uploading, setUploading] = useState(false)
     const [loadingType, setLoadingType] = useState<'DRAFT' | 'SUBMIT' | null>(null)
@@ -379,6 +382,7 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
                     note,
                     costs,
                     location,
+                    ...(location && appSigns.current ? { appSigns: appSigns.current } : {}),
                     isDraft,
                     ...(renewal ? { renewal } : {}),
                 }),
@@ -552,6 +556,8 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
         let settled = false
         let watchId: number | null = null
         let timer: ReturnType<typeof setTimeout> | null = null
+        // Inside the app, what the phone says of it (LATER_CHANGES_PLAN.md §7.83); null in a browser.
+        const phone = taskLocationSigns(task.id)
 
         const stop = () => {
             if (watchId !== null) navigator.geolocation.clearWatch(watchId)
@@ -567,11 +573,12 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
                 setCapturingLocation(false)
                 return
             }
-            await saveLocation(best)
+            await saveLocation(best, phone)
         }
 
         watchId = navigator.geolocation.watchPosition(
             (pos) => {
+                phone?.begin()
                 if (!best || pos.coords.accuracy < best.coords.accuracy) best = pos
                 if (pos.coords.accuracy <= GOOD_ENOUGH_METERS) void finish()
             },
@@ -599,9 +606,11 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
         timer = setTimeout(() => { void finish() }, WINDOW_MS)
     }
 
-    const saveLocation = async (pos: GeolocationPosition) => {
+    const saveLocation = async (pos: GeolocationPosition, phone: ReturnType<typeof taskLocationSigns>) => {
 
         const { latitude, longitude, accuracy } = pos.coords
+        // Alongside the address below, so the two don't add up.
+        const said = phone?.signs({ latitude, longitude, accuracy })
         let locationName = ''
 
         // Reverse Geocoding via HERE API
@@ -625,6 +634,7 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
         const locationString = JSON.stringify({ latitude, longitude, accuracy, address: locationName })
         setLocation(locationString)
         setLocationStatus(t('location_captured_saving'))
+        appSigns.current = await said ?? null
 
         try {
             const res = await fetch(`/api/tasks/${task.id}/submit`, {
@@ -634,7 +644,8 @@ export default function TaskDetailClient({ task: initialTask, now, userRole, use
                     costEntries: [],
                     location: locationString,
                     locationName: locationName,
-                    isDraft: true
+                    isDraft: true,
+                    ...(appSigns.current ? { appSigns: appSigns.current } : {}),
                 }),
                 headers: { 'Content-Type': 'application/json' }
             })

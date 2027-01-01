@@ -20,7 +20,7 @@ export default function PrivacyPolicy() {
     return (
         <>
             <h1 className="ui-page-title">Privacy policy</h1>
-            <p className="ui-page-subtitle">Last updated 31 December 2026</p>
+            <p className="ui-page-subtitle">Last updated 1 January 2027</p>
 
             <p className="ui-legal-lede">
                 Nizmo is workplace software sold to employers. Most of the personal data in it is put
@@ -129,6 +129,11 @@ export default function PrivacyPolicy() {
                 administrator sets, and marks the check-in as matching or not matching. That mark is
                 visible to your managers and can be reviewed by a person.
             </p>
+            <p>
+                To keep the positions recorded on tasks accurate, we record whether a position came from
+                a browser or the Nizmo app, along with signals from the phone and the app that help us
+                make sure it is genuine and not faked.
+            </p>
             <div className="ui-legal-note">
                 <p>
                     To turn coordinates into a readable address we send them to{' '}
@@ -223,6 +228,12 @@ export default function PrivacyPolicy() {
 
                 <dt translate="no">HERE</dt>
                 <dd>Turning a set of coordinates into a street address.</dd>
+
+                <dt>Google Play Integrity and Apple App Attest</dt>
+                <dd>
+                    Confirming that a check-in came from our genuine app, without sending them your
+                    position, your name or your email.
+                </dd>
 
                 <dt>Gmail</dt>
                 <dd>

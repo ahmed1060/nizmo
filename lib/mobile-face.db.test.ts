@@ -51,6 +51,7 @@ function standInPhone(): CheckInDevice {
         publicKey: async () => publicKey,
         createKey: async () => publicKey,
         sign: async text => sign("sha256", Buffer.from(text), { key: pair.privateKey, dsaEncoding: "der" }).toString("base64"),
+        mayLocate: async () => true,
         location: async () => ({ latitude: 30.0445, longitude: 31.2357, accuracyMeters: 10, mocked: false }),
         attestation: async () => null,
     }

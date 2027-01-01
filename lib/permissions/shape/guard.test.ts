@@ -70,6 +70,7 @@ const TASK_ROUTES: Record<string, "returns a task" | "no task in the response"> 
     "app/api/tasks/[id]/delete/route.ts": "no task in the response",
     "app/api/tasks/[id]/items/route.ts": "no task in the response",
     "app/api/tasks/[id]/locations/route.ts": "no task in the response",
+    "app/api/tasks/[id]/location-proof/route.ts": "no task in the response",
     "app/api/tasks/[id]/transfer/route.ts": "no task in the response",
     "app/api/tasks/[id]/nested/route.ts": "no task in the response",
     // Extending its deadline (LATER_CHANGES_PLAN.md §7.34, 34a-2): its id and the new date.
