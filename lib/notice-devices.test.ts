@@ -8,7 +8,7 @@ import { createECDH, randomBytes } from "node:crypto"
  */
 
 type Row = Record<string, any>
-const db = vi.hoisted(() => ({ devices: [] as Row[], choices: [] as Row[], companies: {} as Record<string, { deviceNoticesOn: boolean }>, next: 1 }))
+const db = vi.hoisted(() => ({ devices: [] as Row[], choices: [] as Row[], companies: {} as Record<string, { deviceNoticesOn: boolean; payslipsVisible?: boolean }>, next: 1 }))
 const matches = (row: Row, where: Row = {}) => Object.entries(where).every(([k, v]) =>
     v && typeof v === "object" && "not" in v ? row[k] !== v.not : v && typeof v === "object" && "in" in v ? v.in.includes(row[k]) : row[k] === v)
 
