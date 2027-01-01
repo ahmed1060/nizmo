@@ -387,6 +387,7 @@ export const SENTENCES_AR: Record<string, string> = {
     "Validation Error": "بعض الحقول غير صحيحة.",
     "Version not found": "النسخة غير موجودة.",
     "When payroll closes changed while this was worked out. Try again.": "تغيّر موعد إغلاق كشف الرواتب أثناء حساب هذا. يُرجى المحاولة مرة أخرى.",
+    "Whether the month's payroll was paid changed while this was worked out. Try again.": "تغيّر تسجيل صرف رواتب الشهر أثناء حساب التسوية. يُرجى المحاولة مرة أخرى.",
     "Year is out of range": "السنة خارج النطاق.",
     "You already have a pending name change request": "لديك طلب تغيير اسم قيد الانتظار بالفعل.",
     "You can't unlock your own sign-in": "لا يمكن فك قفل تسجيل دخولك أنت.",

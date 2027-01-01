@@ -82,6 +82,8 @@ export function noticeTarget(n: NoticeForTarget): string | null {
     if (type === "SALARY_ADVANCE_MANAGED") return n.userId ? `/dashboard/employees/${encodeURIComponent(n.userId)}` : null
     // Asked for, or decided (LATER_CHANGES_PLAN.md §7.5, step 3b, PR 452): before REQUEST, which SALARY_ADVANCE_REQUEST contains.
     if (type.startsWith("SALARY_ADVANCE")) return `/dashboard/requests?kind=salaryAdvance&highlight=${id}`
+    // Its approval or its payment rolled back (LATER_CHANGES_PLAN.md §7.85): the Payroll page, on its month.
+    if (type === "PAYROLL_ROLLED_BACK") return page(related)
     // Sent, added for them, or decided (LATER_CHANGES_PLAN.md §7.25): the Costs page's Expenses, or My costs' for whose it is.
     if (type.startsWith("EXPENSE")) return `/dashboard/costs?tab=expenses&highlight=${id}`
     // A company report gone out (LATER_CHANGES_PLAN.md §7.73): Home, with it open.

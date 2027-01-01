@@ -4,6 +4,7 @@ import { toMinor } from "@/lib/payroll"
 import type { Mover } from "./cash-advance.service"
 import { updateReimbursedTaskShares } from "./task-cost-payment-state"
 import { EXPENSE_SOURCE, type ExpensesRepaid } from "@/lib/expense-payslip"
+import { tellPaidBack } from "./expense-paid-notice"
 
 /**
  * Expenses paid back on the next payslip (LATER_CHANGES_PLAN.md §7.25,
@@ -116,10 +117,7 @@ export class ExpensePayslipService {
             for (const id of ids) told.push({ userId: payslip.userId, id })
         }
         await updateReimbursedTaskShares(tx, reimbursements, approvedBy)
-        if (told.length > 0) {
-            const { NotificationService } = await import("./notification.service")
-            for (const { userId, id } of told) await NotificationService.notifyMany([userId], "EXPENSE_RESULT", { key: "notice_expense_paid" }, id, tx)
-        }
+        await tellPaidBack(tx, told)
         return paid
     }
 }

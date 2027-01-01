@@ -7,6 +7,7 @@ import { nameInArabic } from "@/lib/names"
 import { loggedAs } from "@/lib/client-session"
 import type { Locale } from "@/lib/translations"
 import { ExpenseSettlementService } from "./expense-settlement.service"
+import { LOCK_WAIT } from "./attendance-lock"
 
 /**
  * Getting the money out, and getting the documents to the people they are about.
@@ -41,10 +42,13 @@ export class PayrollDeliveryService {
         const when = paidAt ?? new Date()
 
         return prisma.$transaction(async (tx) => {
-            const updated = await tx.payrollRun.update({
-                where: { id: run.id },
+            // Still approved: its approval may have been rolled back since it was read (LATER_CHANGES_PLAN.md §7.85).
+            const { count } = await tx.payrollRun.updateMany({
+                where: { id: run.id, status: "APPROVED" },
                 data: { status: "PAID", paidAt: when, paidById: session?.user?.id ?? null },
             })
+            if (count === 0) throw new Error("NOT_APPROVED")
+            const updated = await tx.payrollRun.findUniqueOrThrow({ where: { id: run.id } })
 
             // The settlements this run carried move with it. A settlement left
             // APPROVED after its run is PAID is a person who has been paid
@@ -124,23 +128,30 @@ export class PayrollDeliveryService {
         const sent: string[] = []
         const skipped: { name: string; nameAr: string | null }[] = []
         const failed: { name: string; nameAr: string | null; error: string }[] = []
+        let rolledBack = false
 
         for (const payslip of batch) {
             const name = `${payslip.user.firstName} ${payslip.user.lastName}`.trim()
             try {
-                const outcome: SendOutcome = await sendPlainEmail(
-                    payslip.user.email,
-                    `Payslip — ${monthLabel}`,
-                    this.payslipBody(name, run.company.name, monthLabel, Number(payslip.netAmount).toFixed(2)),
-                )
-
-                if (outcome === "SENT") {
+                // The month held as approved while this one goes and is stamped: rolling its approval
+                // back waits, and then finds it sent. Rolled back first, the rest stay unsent
+                // (LATER_CHANGES_PLAN.md §7.85).
+                const outcome = await prisma.$transaction(async (tx): Promise<SendOutcome | "ROLLED_BACK"> => {
+                    const [held] = await tx.$queryRaw<{ status: string }[]>`SELECT status::text AS status FROM "PayrollRun" WHERE id = ${run.id} FOR SHARE`
+                    if (!held || held.status === "DRAFT" || !(await tx.payslip.findUnique({ where: { id: payslip.id }, select: { id: true } }))) return "ROLLED_BACK"
+                    const outcome: SendOutcome = await sendPlainEmail(
+                        payslip.user.email,
+                        `Payslip — ${monthLabel}`,
+                        this.payslipBody(name, run.company.name, monthLabel, Number(payslip.netAmount).toFixed(2)),
+                    )
                     // Stamped here, one at a time, immediately. Stamping after
                     // the loop is what turns a timeout into a second send.
-                    await prisma.payslip.update({
-                        where: { id: payslip.id },
-                        data: { emailedAt: new Date() },
-                    })
+                    if (outcome === "SENT") await tx.payslip.update({ where: { id: payslip.id }, data: { emailedAt: new Date() } })
+                    return outcome
+                }, LOCK_WAIT)
+
+                if (outcome === "ROLLED_BACK") { rolledBack = true; break }
+                if (outcome === "SENT") {
                     sent.push(payslip.id)
                 } else {
                     skipped.push({ name, nameAr: nameInArabic(payslip.user) })
@@ -162,6 +173,7 @@ export class PayrollDeliveryService {
             })
         }
 
+        if (rolledBack) throw new Error("RUN_IS_DRAFT")
         return { sent: sent.length, skipped, failed, attempted: batch.length, remaining, total }
     }
 

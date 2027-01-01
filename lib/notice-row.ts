@@ -1,6 +1,6 @@
 import { en } from "@/lib/translations/en"
 import type { TranslationKey } from "@/lib/translations"
-import { renderNotice, type NoticeText } from "@/lib/notice"
+import { noticeDate, renderNotice, type NoticeText } from "@/lib/notice"
 import type { Prisma } from "@prisma/client"
 
 /**
@@ -15,7 +15,7 @@ import type { Prisma } from "@prisma/client"
 
 export function englishNotice(text: NoticeText): string {
     // The server's own date format, as these messages have always used.
-    return renderNotice(text, key => (en as Record<TranslationKey, string>)[key] ?? key, iso => new Date(iso).toLocaleDateString())
+    return renderNotice(text, key => (en as Record<TranslationKey, string>)[key] ?? key, (iso, month) => month ? noticeDate("en")(iso, true) : new Date(iso).toLocaleDateString())
 }
 
 export function noticeRow(text: NoticeText): { message: string; messageKey: string; messageParams: Prisma.InputJsonValue } {

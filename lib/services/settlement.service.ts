@@ -150,12 +150,12 @@ export class SettlementService {
      * paid them nothing" and "this company is not running payroll yet" are
      * different facts, and only the second one should fall back to a guess.
      */
-    private static async paidForMonth(userId: string, year: number, month: number): Promise<
+    private static async paidForMonth(userId: string, year: number, month: number, db: Prisma.TransactionClient = prisma): Promise<
         | { source: "PAYSLIP"; minor: number; carriedMinor?: number }
         | { source: "RUN_NOT_PAID" }
         | { source: "NO_RUN" }
     > {
-        const payslip = await prisma.payslip.findFirst({
+        const payslip = await db.payslip.findFirst({
             where: { userId, payrollRun: { year, month } },
             select: {
                 netAmount: true,
@@ -573,6 +573,17 @@ export class SettlementService {
                     const windows = leavingWindows(await EmploymentService.history(input.userId, tx), preview.endsAt, preview.timeZone)
                     if (JSON.stringify(windows) !== JSON.stringify(preview.paidWindows)) throw new Error("SETTLEMENT_DAYS_CHANGED")
                     if (input.daysWorkedShown != null && input.daysWorkedShown !== preview.daysWorked) throw new Error("SETTLEMENT_DAYS_CHANGED")
+                }
+
+                // What the month's payslip paid them read again under the months' locks, which rolling back Mark as
+                // paid takes (§7.85): put back while this was worked out, it's worked out again, never taking off
+                // money the month no longer says was paid (Codex on PR 683).
+                if (preview.paidSource !== "OWNER") {
+                    const paid = await this.paidForMonth(input.userId, preview.year, preview.month, tx)
+                    const changed = paid.source === "PAYSLIP"
+                        ? preview.paidSource !== "PAYSLIP" || paid.minor !== preview.paidMinor || (paid.carriedMinor ?? 0) !== preview.carriedMinor
+                        : preview.paidSource === "PAYSLIP"
+                    if (changed) throw new Error("SETTLEMENT_PAID_CHANGED")
                 }
 
                 // The month's bonuses and deductions read again under the months' locks, which adding one takes
