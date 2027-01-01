@@ -179,12 +179,3 @@ describe("the one mark on a task's page", () => {
         expect(page).toContain("locationMarks={locationMarks}")
     })
 })
-
-describe("the lookup of a network", () => {
-    it("has no service yet, so no address leaves", async () => {
-        const { NETWORK_LOOKUP, networkOf } = await import("./network-lookup")
-        expect(NETWORK_LOOKUP).toBeNull()
-        expect(await networkOf("203.0.113.7")).toBeNull()
-        expect(stripComments(readFileSync("lib/network-lookup.ts", "utf8"))).not.toMatch(/fetch\(|https?:/)
-    })
-})

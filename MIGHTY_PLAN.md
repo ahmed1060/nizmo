@@ -5,8 +5,8 @@ word, with a status for each point. New plans go in it too. It was put together
 on 31 December 2026, from `main` at `4b57c297`, and the 14 files it came from
 were then deleted.
 
-It holds 1807 points: 1402 done, and 153 pieces of work still open (§2).
-Of the ones done, 70 are verified and 1332 aren't yet.
+It holds 1807 points: 1403 done, and 152 pieces of work still open (§2).
+Of the ones done, 70 are verified and 1333 aren't yet.
 
 ## 1. How to read it
 
@@ -62,7 +62,7 @@ View raw, or in an editor.
 
 | Plan | Points | Done | In progress | Not started | Dropped | Info | Done and verified |
 |---|---|---|---|---|---|---|---|
-| `LATER_CHANGES_PLAN.md` | 481 | 386 | 6 | 42 | 37 | 10 | 37 |
+| `LATER_CHANGES_PLAN.md` | 481 | 387 | 6 | 41 | 37 | 10 | 37 |
 | `THIRD_CHANGES_PLAN.md` | 38 | 22 | 2 | 7 | 3 | 4 | 0 |
 | `TAX_SERVER_PLAN.md` | 38 | 27 | 2 | 7 | 1 | 1 | 0 |
 | `TAX_SERVER_BUILD_PLAN.md` | 31 | 20 | 2 | 8 | 0 | 1 | 0 |
@@ -77,7 +77,7 @@ View raw, or in an editor.
 | `UI_PLAN.md` | 420 | 389 | 1 | 0 | 10 | 20 | 7 |
 | `mobile/RELEASE_PLAN.md` | 52 | 4 | 5 | 41 | 0 | 2 | 0 |
 | Everything else (§5.15) | 35 | 27 | 2 | 2 | 2 | 2 | 1 |
-| **All** | 1807 | 1402 | 31 | 169 | 121 | 84 | 70 |
+| **All** | 1807 | 1403 | 31 | 168 | 121 | 84 | 70 |
 
 ## 2. What's open now
 
@@ -117,10 +117,9 @@ is listed once. The first groups are in the owner's order.
 - **Not started** · THIRD_CHANGES_PLAN.md §1.6 · try-other-sign-in: Try on a preview: another sign-in, or signing out, leaves an installed copy working
 - **Not started** · THIRD_CHANGES_PLAN.md §1.6 · notification-icon: A notification's own icon on Android and computers becomes the company's. "Found, not in this work"; nobody asked for it yet
 
-### Fake locations (a trial that only watches came first; the rest waits for what it shows) (16)
+### Fake locations (a trial that only watches came first; the rest waits for what it shows) (15)
 
-- **In progress** · LATER_CHANGES_PLAN.md §7.83: Signs of a fake location on tasks: a trial that only watches. Built, by #678 and #679; what it shows after a month or two decides the rest
-- **Not started** · LATER_CHANGES_PLAN.md §7.83 · vpn-service: The service that says whether a network address is a VPN's. Written to be plugged in (NETWORK_LOOKUP) and none picked, so nothing is sent out and the sign reads as no data; the owner picks one, and the privacy page names it first
+- **In progress** · LATER_CHANGES_PLAN.md §7.83: Signs of a fake location on tasks: a trial that only watches. Built, by #678, #679 and #681; what it shows after a month or two decides the rest
 - **Not started** · LATER_CHANGES_PLAN.md §7.83 · show-the-mark: Turning on the mark on the task's page, which is built and hidden. The owner's switch, after the trial; whether someone sees their own location's mark isn't settled
 - **Not started** · LATER_CHANGES_PLAN.md §7.83 · unregistered-iphone: Apple's check for an iPhone not registered for attendance. Needs a key of its own in the app, so a new build; until then it's not verified
 - **Not started** · LATER_CHANGES_PLAN.md §7.35 · web-fix: A way for the web to trust a location sent from the browser. Open question; the fix the owner wants most, as the app isn't released yet
@@ -979,12 +978,12 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | §7.81 · rollback-renewed | Not started | No | Rolling back leave approved before the credit was renewed | refused as before (CREDIT_RENEWED); Reconsider to 0 days gives each year its days back meanwhile |
 | §7.82 | Done | No | Everyone's leave credit by year, and carrying what's left into the new year by hand | #673; app/(dashboard)/dashboard/employees/day-off-years, lib/services/day-off-carry.service.ts, migration 20270426000000_day_off_carried. never by itself; waits for the owner's own yes to its database change |
 | §7.82 · tell-the-employee | Not started | No | Tell the employee when days are carried into their credit | nobody asked for it yet; their Day off credit tab says it meanwhile |
-| §7.83 | In progress | No | Signs of a fake location on tasks: a trial that only watches | #678, the app's part; #679, the page and the browser's signs. on trial |
+| §7.83 | In progress | No | Signs of a fake location on tasks: a trial that only watches | #678, the app's part; #679, the page and the browser's signs; #681, the VPN's service. on trial |
 | §7.83 · app-signs | Done | No | A location from the app keeps the phone's word that it's simulated, and Google's or Apple's check of the app | #678; lib/mobile/task-location.ts, lib/services/task-location-sign.service.ts, migration 20270427000000_task_location_signs. not tried on a phone |
 | §7.83 · where-from | Done | No | Each new location keeps whether it came from the app or a browser | #678; TaskLocationSign.platform |
 | §7.83 · watch-page | Done | No | The Super Admin's page of new locations, their signs and where each came from | #679; app/(dashboard)/dashboard/task-locations, lib/services/task-location-watch.service.ts. the mockup approved on 1 January 2027; not seen in a browser |
 | §7.83 · web-signs | Done | No | Repeated coordinates, impossible accuracy, and the network address kept with each new location | #679; TaskLocationSignService.keep, lib/task-location-flags.ts. for the app's locations too |
-| §7.83 · vpn-service | Not started | No | The service that says whether a network address is a VPN's | NETWORK_LOOKUP in lib/network-lookup.ts is null, so nothing is sent out. the owner picks the service |
+| §7.83 · vpn-service | Done | No | The service that says whether a network address is a VPN's | #681; proxycheck.io in lib/network-lookup.ts, the owner's choice. asks nobody until PROXYCHECK_API_KEY is set in Vercel; not tried against the real service |
 | §7.83 · task-page-mark | Done | No | A mark beside each location on the task's page, built and hidden | #679; TaskLocationWatchService.marksOn sends nobody any while SystemSettings.showTaskLocationSigns is off |
 | §7.83 · show-the-mark | Not started | No | Turning the mark on, once the signs are trusted | the owner's switch, on the trial's page. whether someone sees their own location's mark isn't settled |
 | §7.83 · unregistered-iphone | Not started | No | Apple's check for an iPhone not registered for attendance | it's NO_ATTESTED_KEY or MISSING today. needs a key of its own in the app, so a new build |
@@ -9072,9 +9071,9 @@ at a time. The owner approved the mockup on 31 December 2026.
 Its migration, `20270426000000_day_off_carried`, only adds a column, zero for
 every year already closed, and waits for the owner's own yes.
 
-### LATER_CHANGES_PLAN.md §7.83 Signs of a fake location on tasks: a trial that only watches (#678, #679)
+### LATER_CHANGES_PLAN.md §7.83 Signs of a fake location on tasks: a trial that only watches (#678, #679, #681)
 
-> **Status: In progress** · **Verified: No** · open inside it: vpn-service, show-the-mark, unregistered-iphone
+> **Status: In progress** · **Verified: No** · open inside it: show-the-mark, unregistered-iphone
 
 Decided with the owner on a call on 1 January 2027, as the first step of §7.35.
 For a month or two, each new location sent from a task keeps the signs that it
@@ -9130,9 +9129,14 @@ waits for the owner's own yes.
   - **Accuracy under a metre:** a phone gives 2 to 5 at its best. Of the 76 live
     locations read on 1 January, one said 0.01 m and the next finest 2.54 m.
   - **A VPN:** the address is kept, and only an outside service can say whose it
-    is. None is picked, so `NETWORK_LOOKUP` is null, no address leaves and the
-    sign reads as no data. A service is a function given the address alone; it
-    has 5 seconds, and one that fails reads as couldn't be checked.
+    is: proxycheck.io (#681), the owner's choice on 1 January 2027, on its free
+    plan of 1,000 checks a day. It's sent the address and nothing else, and told
+    to keep no record of it in the account. Only what it calls a VPN is marked: a
+    proxy or a hosting company alone isn't. It has 5 seconds, and no answer, one
+    past the day's limit included, reads as couldn't be checked. Its key is
+    `PROXYCHECK_API_KEY`, in Vercel alone; without it no address leaves and the
+    sign reads as no data. The key and the address are kept out of the log and
+    the error tracker. The privacy page names the service.
 - **Found after the sender has their answer.** The location is saved first, then
   its row; the rest runs once the answer is sent, each check on its own, and none
   that fails or hangs reaches the sender.
@@ -11011,6 +11015,8 @@ waits for the owner's own yes.
 - **2027-01-01:** §7.83's page for the Super Admin, the browser's signs and the
   hidden mark on the task's page built (#679), as the approved mockup draws
   them. No service looks up a VPN yet.
+- **2027-01-01:** proxycheck.io says whether a location's network address is a
+  VPN's (#681), once its key is set; the privacy page names it.
 <!-- END LATER_CHANGES_PLAN.md -->
 
 <!-- BEGIN THIRD_CHANGES_PLAN.md -->

@@ -41,10 +41,10 @@ vi.mock("@/lib/services/task.service", () => ({
         },
     },
 }))
-// The service the owner picks, when there's one: none by default, as in the app.
+// proxycheck.io, when a test gives it an answer: nobody is asked by default, as in the app with no key.
 vi.mock("@/lib/network-lookup", async original => {
     const real = await original<typeof import("./network-lookup")>()
-    return { ...real, networkOf: (ip: string | null) => real.networkOf(ip, (state.lookup ?? real.NETWORK_LOOKUP) as never, 20) }
+    return { ...real, networkOf: (ip: string | null) => real.networkOf(ip, (state.lookup ?? null) as never, 20) }
 })
 vi.mock("@/lib/prisma", () => {
     const prisma: any = {

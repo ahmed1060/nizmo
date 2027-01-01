@@ -11,7 +11,7 @@ export const metadata: Metadata = {
  * every claim here is checkable against the code: the field list mirrors
  * prisma/schema.prisma, the retention windows are the --min-age values in
  * .github/workflows/*.yml, and the third parties are the ones the app
- * actually calls out to (Supabase, Vercel, HERE, Google, Gmail).
+ * actually calls out to (Supabase, Vercel, HERE, Google, Gmail, proxycheck.io).
  *
  * Keep it that way. A policy that drifts from the system it describes is
  * worse than none, because it is a written promise nobody is keeping.
@@ -133,7 +133,9 @@ export default function PrivacyPolicy() {
                 To keep the positions recorded on tasks accurate, we record whether a position came from
                 a browser or the Nizmo app and the network (IP) address it was sent from, along with
                 signals from the phone and the app that help us make sure it is genuine and not faked. We
-                keep these, and the position, even if it is later taken off the task.
+                keep these, and the position, even if it is later taken off the task. We send the network
+                address, and nothing else about you, to <span translate="no">proxycheck.io</span>, an
+                outside service that tells us what kind of network it is.
             </p>
             <div className="ui-legal-note">
                 <p>
@@ -229,6 +231,9 @@ export default function PrivacyPolicy() {
 
                 <dt translate="no">HERE</dt>
                 <dd>Turning a set of coordinates into a street address.</dd>
+
+                <dt translate="no">proxycheck.io</dt>
+                <dd>Telling us what kind of network a position was sent from, by its address alone.</dd>
 
                 <dt>Google Play Integrity and Apple App Attest</dt>
                 <dd>
