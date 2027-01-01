@@ -14,6 +14,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
+        on: "2027-01-02",
+        prs: [685],
+        en: "Approving a month's payroll now notifies each employee that their payslip is ready, only in companies that show payslips to employees. After a rollback, approving again notifies only those whose payslip changed, by a hash of each payslip kept on the month, with no figure in it. Payroll is a new kind in Notification settings. One migration adds an empty column to the payroll month; no new permission, and nothing is sent for months already approved.",
+        ar: "أصبح اعتماد رواتب الشهر يرسل إلى كل موظف تنبيهًا بجاهزية قسيمته، في الشركات التي تُظهر القسائم للموظفين فقط. وبعد التراجع، يصل التنبيه عند الاعتماد مرة أخرى إلى من تغيّرت قسيمته فقط، اعتمادًا على بصمة لكل قسيمة تُحفظ على الشهر دون أي مبلغ. وأُضيف نوع «الرواتب» إلى إعدادات التنبيهات. ترحيل واحد يضيف عمودًا فارغًا إلى شهر الرواتب، بلا صلاحية جديدة، ولا يُرسل شيء عن الشهور المعتمدة من قبل.",
+    },
+    {
         on: "2027-01-01",
         prs: [683],
         en: "Approving a month's payroll, and marking it paid, can now be rolled back from their entries in the audit log, by a Super Admin only. A month marked paid goes back to Approved; the latest approved month goes back to a draft, with the debts, salary advances, expenses, final settlements and attendance days its approval touched. An approval is closed once a later month is approved, a payslip is emailed, or something it took from has changed. Only whoever approved it, or marked it paid, is notified. Payslips aren't shown to employees while their month is a draft. No migration, no new permission.",
