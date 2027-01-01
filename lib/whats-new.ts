@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2027-01-01",
+        en: "A month's payroll now downloads as an Excel file, in the language the page is in. Its total adds up earnings, deductions, net and what's carried as debt, each under its own column. A second sheet lists each person's deductions one by one, with a subtotal.",
+        ar: "أصبح كشف رواتب الشهر يُنزَّل كملف Excel بلغة الصفحة. ويجمع سطر الإجمالي المستحقات والخصومات والصافي والمرحّل كدين، كلٌّ تحت عموده. وتعرض ورقة ثانية خصومات كل موظف بالتفصيل، ثم إجماليها الفرعي.",
+    },
+    {
+        on: "2027-01-01",
         en: "On the Dashboard, each number in Attendance today now opens the names behind it: who came and when, who is on leave or a mission, and who hasn't been recorded yet. Your punch today opens that day's punches, your day off credit and your bonuses and deductions open your history, and what waits for your decision opens only what you decide.",
         ar: "في لوحة التحكم، أصبح كل رقم في «الحضور اليوم» يفتح الأسماء التي وراءه: من حضر ومتى، ومن في إجازة أو مأمورية، ومن لم يسجّل بعد. وتفتح «بصمتك اليوم» بصمات ذلك اليوم، ويفتح رصيد إجازاتك ومكافآتك وخصوماتك سجلك، ويفتح ما ينتظر قرارك ما تقرره أنت فقط.",
     },
