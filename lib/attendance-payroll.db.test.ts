@@ -17,7 +17,7 @@ import { addDays, weekdayOf } from "@/lib/attendance/calendar"
  *
  * September 2026, approved on 5 October. Ehab earns 9,300.00 a month: 310.00 a
  * day. He is late twice for free, then an hour late once (half a day,
- * 155.00), absent once (310.00), and works two hours' overtime nobody approves.
+ * 155.00), absent once (310.00), and works two hours' overtime, rejected.
  */
 
 const ADMIN_URL = process.env.ROLES_TEST_DATABASE_URL
@@ -116,7 +116,7 @@ describe.skipIf(!ADMIN_URL)("attendance in payroll, in Postgres", () => {
         expect(ehab(out.register).totals.netMinor).toBe(930000 - 15500 - 31000)
     })
 
-    it("approves in one transaction: overtime nobody decided is rejected, the days rebuilt, priced, entered and locked", async () => {
+    it("decides nothing by itself: overtime nobody decided, and days nobody reviewed, stop it (LATER_CHANGES_PLAN.md §7.85)", async () => {
         expect((await db.query(`SELECT "overtimeStatus" FROM "AttendanceDay" WHERE "userId" = 'e1' AND date = '2026-09-07'`)).rows[0].overtimeStatus).toBe("PENDING")
         // The day's stored row is missing — a punch landed but its recompute
         // failed. Approval rebuilds before it refuses what waits (review on #16).
@@ -129,7 +129,21 @@ describe.skipIf(!ADMIN_URL)("attendance in payroll, in Postgres", () => {
         const approving = Payroll.approve("c1", 2026, 9, SESSION)
         await new Promise(r => setTimeout(r, 1500))
         await db.query("COMMIT")
-        const result = await approving
+        // Found on the day as rebuilt, and refused with nothing of it decided.
+        expect(await approving).toEqual({ refusal: expect.objectContaining({
+            code: "DAYS_TO_SETTLE",
+            waiting: expect.objectContaining({ requests: expect.objectContaining({ overtime: 1 }), unreviewed: [{ year: 2026, month: 9, lateEarly: 3, absent: 1 }] }),
+        }) })
+        expect((await db.query(`SELECT count(*)::int AS n FROM "OvertimeApproval"`)).rows[0].n).toBe(0)
+        expect((await db.query(`SELECT "overtimeStatus" FROM "AttendanceDay" WHERE "userId" = 'e1' AND date = '2026-09-07'`)).rows[0].overtimeStatus).toBe("PENDING")
+    })
+
+    it("approves in one transaction: the days rebuilt, priced, entered and locked", async () => {
+        const { AttendanceExceptionService: Exceptions } = await import("@/lib/services/attendance-exception.service")
+        const { AttendanceRequestService: Requests } = await import("@/lib/services/attendance-request.service")
+        await Requests.decideOvertime("c1", { userId: "e1", date: "2026-09-07", status: "REJECTED" }, "a1")
+        expect(await Exceptions.acceptAll("c1", { from: "2026-09-01", to: "2026-09-30" }, { kind: "COMPANY" }, "a1")).toEqual({ lateness: 3, earlyLeave: 0, absence: 1 })
+        const result = await Payroll.approve("c1", 2026, 9, SESSION)
         expect(result).toHaveProperty("runId")
         const runId = (result as { runId: string }).runId
 

@@ -427,8 +427,10 @@ describe("the notice of a decision", () => {
 
 describe("payroll's window", () => {
     it("counts the missions waiting, opening To review on missions", async () => {
-        const { UndecidedRequests } = await import("@/app/(dashboard)/dashboard/payroll/SettleFirst")
-        const html = renderToStaticMarkup(h(UndecidedRequests, { requests: { permissions: 0, missing: 0, overtime: 0, missions: 2 } }))
+        const { WaitingDecisions } = await import("@/app/(dashboard)/dashboard/payroll/SettleFirst")
+        const html = renderToStaticMarkup(h(WaitingDecisions, {
+            settle: { count: 0, byStatus: { INCOMPLETE: 0, TO_CONFIRM: 0 }, days: [], requests: { missions: 2 } }, suspended: [], year: 2026, month: 10,
+        }))
         expect(html).toContain("payroll_undecided_missions")
         expect(html).toContain("/dashboard/requests?tab=review&amp;kind=mission&amp;show=waiting")
         expect(en.payroll_undecided_missions).toBe("Missions")

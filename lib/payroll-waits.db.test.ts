@@ -10,11 +10,12 @@ import { STANDARD_OFFICE } from "@/lib/attendance/policy"
 import { addDays, weekdayOf } from "@/lib/attendance/calendar"
 
 /**
- * Payroll waits for days to settle, against a real Postgres built from the
- * migrations (ATTENDANCE_PLAN.md §6.9, §12.1, round 10, decisions 14 and 24,
- * PR 276): while a day of the month is incomplete or a departure to
- * confirm, its payroll can't be approved, and the register lists them, with
- * the month's requests not yet decided as a warning that doesn't stop it.
+ * Payroll waits for every decision of its month, against a real Postgres
+ * built from the migrations (LATER_CHANGES_PLAN.md §7.85; ATTENDANCE_PLAN.md §6.9,
+ * §12.1, round 10, decision 14, PR 276): while a day is incomplete or a
+ * departure to confirm, lateness or an absence isn't reviewed, or a request
+ * or an expense waits, its payroll can't be approved, and nothing of it is
+ * decided by approving. The register lists them.
  *
  * Attendance reaches payroll from October 2026; approved on 3 November.
  * Ehab works 09:00–17:00 every working day but the 4th, scanned in at 09:40
@@ -38,7 +39,7 @@ INSERT INTO "User"(id, email, password, "firstName", "lastName", role, "lastDayO
 const NOW = new Date("2026-11-03T06:00:00Z")
 const SESSION = { user: { id: "a1", role: "ADMIN" } }
 
-describe.skipIf(!ADMIN_URL)("payroll waits for days to settle, in Postgres", () => {
+describe.skipIf(!ADMIN_URL)("payroll waits for every decision of its month, in Postgres", () => {
     const dbName = `payroll_waits_test_${Date.now()}`
     let db: Client
 
@@ -114,7 +115,8 @@ describe.skipIf(!ADMIN_URL)("payroll waits for days to settle, in Postgres", () 
                 { userId: "e1", name: "Ehab One", nameAr: null, date: "2026-10-04", status: "INCOMPLETE", firstIn: "2026-10-04T09:40:00.000Z", lastOut: null },
                 { userId: "e1", name: "Ehab One", nameAr: null, date: "2026-10-05", status: "TO_CONFIRM", firstIn: "2026-10-05T09:00:00.000Z", lastOut: "2026-10-05T13:30:00.000Z" },
             ],
-            requests: { permissions: 1, missing: 1, overtime: 1, missions: 0 },
+            requests: { overtime: 1, leave: 0, permissions: 1, missions: 0, missing: 1, checkIns: 0, phones: 0, advances: 0 },
+            nizmoCheckIns: 0, unreviewed: [], expenses: 0, unmatched: 0,
         })
     })
 
@@ -140,7 +142,7 @@ describe.skipIf(!ADMIN_URL)("payroll waits for days to settle, in Postgres", () 
         const out = await Payroll.approve("c1", 2026, 10, SESSION)
         expect(out).toEqual({ refusal: expect.objectContaining({ code: "DAYS_TO_SETTLE", names: ["Ehab One"] }) })
         expect(await status()).toBeNull()
-        // Undecided overtime is rejected only by an approval that goes ahead.
+        // Overtime nobody decided is never rejected by approving.
         expect((await day("2026-10-08")).overtimeStatus).toBe("PENDING")
     })
 
@@ -210,7 +212,86 @@ describe.skipIf(!ADMIN_URL)("payroll waits for days to settle, in Postgres", () 
         }
     })
 
-    it("approves once they're settled, the requests not yet decided not stopping it", async () => {
+    /** What an approval refused for the month now waits on, past the days to settle. */
+    const waiting = async () => {
+        const out = await Payroll.approve("c1", 2026, 10, SESSION)
+        expect(out).toMatchObject({ refusal: { code: "DAYS_TO_SETTLE" } })
+        const { requests, unreviewed, expenses } = (out as { refusal: { waiting: { requests: Record<string, number>; unreviewed: unknown[]; expenses: number } } }).refusal.waiting
+        return { requests: Object.fromEntries(Object.entries(requests).filter(([, n]) => n > 0)), unreviewed, expenses }
+    }
+    const undecided = { overtime: 1, permissions: 1, missing: 1 }
+
+    it("is stopped by the requests alone, rejecting none of them", async () => {
+        expect(await waiting()).toEqual({ requests: undecided, unreviewed: [], expenses: 0 })
+        expect(await status()).toBeNull()
+        expect((await day("2026-10-08")).overtimeStatus).toBe("PENDING")
+        expect((await db.query(`SELECT count(*)::int AS n FROM "OvertimeApproval"`)).rows[0].n).toBe(0)
+    })
+
+    it("is stopped by leave over its days and a salary advance repaid from it, not by next month's", async () => {
+        await db.query(`INSERT INTO "DayOffRequest"(id, "userId", type, date, "endDate", "updatedAt") VALUES
+            ('l1', 'e1', 'REGULAR', '2026-10-29', '2026-11-02', now()), ('l2', 'e1', 'REGULAR', '2026-11-10', NULL, now())`)
+        await db.query(`INSERT INTO "SalaryAdvance"(id, "companyId", "userId", amount, months, "firstYear", "firstMonth", salary, "netPay", "otherDebts", "consentText", "consentLocale", "consentedAt", "updatedAt") VALUES
+            ('v1', 'c1', 'e1', 500, 2, 2026, 10, 9300, 9300, 0, 'Agreed', 'en', now(), now()), ('v2', 'c1', 'a1', 500, 2, 2026, 11, 15000, 15000, 0, 'Agreed', 'en', now(), now())`)
+        try {
+            expect((await waiting()).requests).toEqual({ ...undecided, leave: 1, advances: 1 })
+        } finally {
+            await db.query(`DELETE FROM "DayOffRequest"`)
+            await db.query(`DELETE FROM "SalaryAdvance"`)
+        }
+    })
+
+    it("is stopped by an expense waiting only where it's paid back on a payslip, and only one spent by the month's end", async () => {
+        const expense = (id: string, on: string) => db.query(`INSERT INTO "Expense"(id, "companyId", "userId", "addedById", amount, "spentOn", purpose, "updatedAt") VALUES ($1, 'c1', 'e1', 'e1', 50, $2, 'Taxi', now())`, [id, on])
+        const ways = (list: string) => db.query(`UPDATE "Company" SET "reimbursementMethods" = ${list}::"ExpensePayWay"[] WHERE id = 'c1'`)
+        // One spent in September too, which October would pay, and one of November's, never October's.
+        await expense("x1", "2026-10-20")
+        await expense("x2", "2026-09-20")
+        await expense("x3", "2026-11-01")
+        try {
+            // No ways chosen is every way.
+            expect((await waiting()).expenses).toBe(2)
+            await ways(`ARRAY['CASH','PAYSLIP']`)
+            expect((await waiting()).expenses).toBe(2)
+            await ways(`ARRAY['CUSTODY']`)
+            expect((await waiting()).expenses).toBe(0)
+        } finally {
+            await db.query(`DELETE FROM "Expense"`)
+            await ways(`ARRAY[]`)
+        }
+    })
+
+    it("is stopped by lateness and absence nobody reviewed, until all are deducted at once", async () => {
+        // Ehab an hour late on the 12th, and absent on the 13th.
+        const { rows: taken } = await db.query(`DELETE FROM "AttendancePunch" WHERE "userId" = 'e1' AND "punchAtLocal" >= '2026-10-12' AND "punchAtLocal" < '2026-10-14' RETURNING row_to_json("AttendancePunch") AS row`)
+        await Punches.addManual("c1", { userId: "e1", at: "2026-10-12T10:00", direction: "IN", note: "terminal down" }, "a1")
+        await Punches.addManual("c1", { userId: "e1", at: "2026-10-12T17:00", direction: "OUT", note: "terminal down" }, "a1")
+        expect(taken).toHaveLength(4)
+        const month = { from: "2026-10-01", to: "2026-10-31" }
+        expect(await waiting()).toEqual({ requests: undecided, unreviewed: [{ year: 2026, month: 10, lateEarly: 1, absent: 1 }], expenses: 0 })
+        // Never one's own, nor a day somebody asked leave for.
+        expect(await Exceptions.deductible("c1", month, { kind: "COMPANY" }, "e1")).toEqual({ lateness: 0, earlyLeave: 0, absence: 0, asked: false, own: true })
+        await db.query(`INSERT INTO "DayOffRequest"(id, "userId", type, date, "updatedAt") VALUES ('l3', 'e1', 'REGULAR', '2026-10-13', now())`)
+        expect(await Exceptions.deductible("c1", month, { kind: "COMPANY" }, "a1")).toEqual({ lateness: 1, earlyLeave: 0, absence: 0, asked: true, own: false })
+        expect(await Exceptions.acceptAll("c1", month, { kind: "COMPANY" }, "a1")).toEqual({ lateness: 1, earlyLeave: 0, absence: 0 })
+        await db.query(`DELETE FROM "DayOffRequest"`)
+        // Somebody else's team leader reaches none of them.
+        expect(await Exceptions.acceptAll("c1", month, { kind: "TEAM", leaderId: "a1" }, "a1")).toEqual({ lateness: 0, earlyLeave: 0, absence: 0 })
+        expect(await Exceptions.acceptAll("c1", month, { kind: "COMPANY" }, "a1")).toEqual({ lateness: 0, earlyLeave: 0, absence: 1 })
+        expect(await waiting()).toEqual({ requests: undecided, unreviewed: [], expenses: 0 })
+        // Each is a decision of its own, in the audit log, and can be undone alone.
+        const { rows } = await db.query(`SELECT d.id, d.subject, d.outcome, (SELECT count(*)::int FROM "AuditLog" a WHERE a."entityId" = d.id AND a.action = 'DECIDE_ATTENDANCE_DAY') AS logged FROM "AttendanceDayDecision" d WHERE d.date IN ('2026-10-12', '2026-10-13') ORDER BY d.date`)
+        expect(rows.map(r => [r.subject, r.outcome, r.logged])).toEqual([["LATENESS", "ACCEPTED", 1], ["ABSENCE", "ACCEPTED", 1]])
+        await Exceptions.withdraw(rows[1].id, "a1")
+        expect((await waiting()).unreviewed).toEqual([{ year: 2026, month: 10, lateEarly: 0, absent: 1 }])
+        await Exceptions.acceptAll("c1", month, { kind: "COMPANY" }, "a1")
+    })
+
+    it("approves once everything of it is decided", async () => {
+        const { AttendanceRequestService: Requests } = await import("@/lib/services/attendance-request.service")
+        await Requests.decidePermission("p1", { approve: false }, "a1")
+        await Requests.decideMissingPunch("m1", { approve: false }, "a1")
+        await Requests.decideOvertime("c1", { userId: "e1", date: "2026-10-08", status: "REJECTED" }, "a1")
         const out = await Payroll.approve("c1", 2026, 10, SESSION)
         expect(out).toEqual({ runId: expect.any(String) })
         expect(await status()).toBe("APPROVED")
@@ -219,9 +300,9 @@ describe.skipIf(!ADMIN_URL)("payroll waits for days to settle, in Postgres", () 
         expect((await Payroll.view("c1", 2026, 10)).toSettle).toBeNull()
     })
 
-    it("waits for nothing in a month attendance doesn't reach, where it charges nobody", async () => {
+    it("waits for nothing of attendance in a month it doesn't reach, where it charges nobody", async () => {
         expect((await day("2026-09-30")).status).toBe("INCOMPLETE")
-        expect((await Payroll.view("c1", 2026, 9)).toSettle).toBeNull()
+        expect((await Payroll.view("c1", 2026, 9)).toSettle).toMatchObject({ count: 0, days: [], unreviewed: [], unmatched: 0 })
         expect(await Payroll.approve("c1", 2026, 9, SESSION)).toEqual({ runId: expect.any(String) })
     })
 

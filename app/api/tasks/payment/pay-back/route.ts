@@ -20,7 +20,7 @@ const request = z.discriminatedUnion("action", [
             z.object({ way: z.literal("CUSTODY"), fromCustody: z.number().positive().optional(), seenByRecipient: z.record(z.string(), z.number()) }),
             z.object({
                 way: z.literal("PAYSLIP"),
-                seenByRecipient: z.record(z.string(), z.object({ year: z.number().int(), month: z.number().int().min(1).max(12) })),
+                seenByCost: z.record(z.string(), z.object({ year: z.number().int(), month: z.number().int().min(1).max(12) })),
             }),
         ]),
     }),

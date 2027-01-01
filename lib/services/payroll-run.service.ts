@@ -3,7 +3,9 @@ import { addDays } from "@/lib/attendance/calendar"
 import { Prisma } from "@prisma/client"
 import { LOCK_WAIT, lockMonths } from "./attendance-lock"
 import { tellOvertimeWaits, type OvertimeWaiting } from "./attendance-deciders"
-import { attendanceReaches, attendanceMoney, rejectPendingOvertime, reconcileEntries, stampDays, monthKey, daysToSettle, waitingOf } from "./attendance-payroll"
+import { attendanceReaches, attendanceMoney, reconcileEntries, stampDays, monthKey, waitingOf } from "./attendance-payroll"
+import { payrollWaits } from "./payroll-waits"
+import { waitingInAll } from "@/lib/payroll-waits"
 import { buildRegister, variance, nextIssueBatch, issueProgress, ISSUE_BATCH_SIZE, ATTENDANCE_SOURCE, type PersonMonth, type AdjustmentInput } from "@/lib/register"
 import { DEBT_RECOVERY_SOURCE, type RecoverableDebt } from "@/lib/debt-recovery"
 import { SALARY_ADVANCE_SOURCE, type AdvanceBalance, type AdvanceInstallment } from "@/lib/salary-advance-repay"
@@ -332,11 +334,10 @@ export class PayrollRunService {
             // Note: `amount` and "still owed" stopped being the same number when
             // recovery arrived — see the mapping below.
         ])
-        // What approving waits on, and warns of (ATTENDANCE_PLAN.md §6.9,
-        // decisions 14 and 24, PR 276): for a draft, once attendance reaches
-        // its payroll. Past approval, nothing waits.
-        const toSettle = (run?.status ?? "DRAFT") === "DRAFT" && attendance.reachesPayroll
-            ? await daysToSettle(prisma, companyId, period, register.entries.filter(e => !e.excluded).map(e => e.userId))
+        // What approving waits on, and warns of (LATER_CHANGES_PLAN.md §7.85;
+        // ATTENDANCE_PLAN.md §6.9, PR 276). Past approval, nothing waits.
+        const toSettle = (run?.status ?? "DRAFT") === "DRAFT"
+            ? await payrollWaits(prisma, companyId, { year, month, period, reaches: attendance.reachesPayroll }, register.entries.filter(e => !e.excluded).map(e => e.userId))
             : null
         // Whose debts take more than the company's limit (LATER_CHANGES_PLAN.md §7.12, point 3): a draft's
         // alone, as past approval the figures are fixed and the limit may have changed since.
@@ -685,22 +686,21 @@ export class PayrollRunService {
             PayrollPeriodService.paydayOf(prisma, companyId, year, month),
         ])
 
-        // Days still incomplete or a departure to confirm, for the people on
-        // the register, once attendance reaches the month's payroll
-        // (ATTENDANCE_PLAN.md §6.9, decision 14, PR 276): from the days as
-        // stored here, and again inside the transaction below.
+        // What still waits for a decision, for the people on the register
+        // (LATER_CHANGES_PLAN.md §7.85; ATTENDANCE_PLAN.md §6.9, decision 14, PR
+        // 276): as stored here, and again inside the transaction below.
         const onRegister = register.entries.filter(e => !e.excluded).map(e => e.userId)
-        const stored = attendance.reachesPayroll && (existing?.status ?? "DRAFT") === "DRAFT"
-            ? await daysToSettle(prisma, companyId, seen, onRegister)
+        const stored = (existing?.status ?? "DRAFT") === "DRAFT"
+            ? await payrollWaits(prisma, companyId, { year, month, period: seen, reaches: attendance.reachesPayroll }, onRegister)
             : null
-        const settle = stored ? waitingOf(stored) : { count: 0, names: [] }
+        const waiting = stored ? waitingOf(stored) : { names: [] }
 
         const verdict = checkApproval({
             status: (existing?.status ?? "DRAFT") as "DRAFT" | "APPROVED" | "PAID",
             refused,
             pendingDecisions: register.pendingDecisions,
             includedCount: register.includedCount,
-            daysToSettle: settle,
+            waiting,
             // Not before its period has ended, and never with a payday before the close (§7.10, PR 430).
             period: { to: seen.to, today: calendarDateStr(new Date(), zone) },
             paydayAfterClose: payday.date > seen.to,
@@ -711,8 +711,8 @@ export class PayrollRunService {
         const { AttendanceEngineService } = await import("./attendance-engine.service")
 
         // One transaction, in this order (ATTENDANCE_PLAN.md §12.1): take the
-        // month's lock; settle the overtime nobody decided; rebuild the month's
-        // attendance a last time; compute the payslips from it and write them;
+        // month's lock; rebuild the month's attendance a last time; refuse if
+        // anything of it still waits for a decision; compute the payslips from it and write them;
         // write attendance's entries; stamp the days; approve. Either all of it
         // happened or none of it did, and a punch, a request or a recompute for
         // the month waits for the lock and is then refused — it can never land
@@ -747,33 +747,24 @@ export class PayrollRunService {
                 const payday = await PayrollPeriodService.paydayOf(tx, companyId, year, month)
                 if (payday.date <= period.to) return { refusal: { code: "PAYDAY_BEFORE_CLOSE" as const, message: PAYDAY_BEFORE_CLOSE } }
 
-                const approverId: string = session?.user?.id ?? "system"
                 const reaches = attendanceReaches(attendancePayrollFrom, year, month)
-                let overtimeRejected = 0
+                // Overtime found waiting only now is told: the month is refused for its own, and the days beside it still wait.
+                const waits: OvertimeWaiting[] = []
                 if (reaches) {
-                    // Rebuilt first, so overtime on days whose stored row was stale
-                    // or missing is found and refused too; then rebuilt again so the
-                    // money reflects those refusals (review on #16).
+                    // Rebuilt first, so what waits on days whose stored row was
+                    // stale or missing is found too (review on #16).
                     // The calendar months its period touches, each rebuilt; days
                     // another approval froze stay as they were paid.
                     const touched = [...new Set([period.from.slice(0, 7), period.to.slice(0, 7)])]
-                    // Overtime found waiting only now is told once it's known what this leaves waiting.
-                    const waits: OvertimeWaiting[] = []
                     for (const m of touched) await AttendanceEngineService.recomputeMonthIn(tx, companyId, m, timeZone, today, undefined, waits)
-                    // Checked again on the month as just rebuilt, before anything of
-                    // the approval is written (PR 276): a day whose stored row was
-                    // out of date waits too. Refused, the recompute is kept, as any
-                    // recompute's would be, and nothing else is written.
-                    const still = await daysToSettle(tx, companyId, period, onRegister)
-                    if (still.count > 0) {
-                        await tellOvertimeWaits(tx, companyId, waits)
-                        return { refusal: settleRefusal(waitingOf(still)) }
-                    }
-                    overtimeRejected = await rejectPendingOvertime(tx, companyId, period, approverId)
-                    // The period's is refused with it; the days beside it, another month's, still wait.
-                    await tellOvertimeWaits(tx, companyId, waits.filter(d => d.date < period.from || d.date > period.to))
-                    if (overtimeRejected > 0) for (const m of touched) await AttendanceEngineService.recomputeMonthIn(tx, companyId, m, timeZone, today)
                 }
+                // Checked again on the month as just rebuilt, before anything of
+                // the approval is written (PR 276): a day whose stored row was
+                // out of date waits too. Refused, the recompute is kept, as any
+                // recompute's would be, and nothing else is written.
+                const still = await payrollWaits(tx, companyId, { year, month, period, reaches }, onRegister)
+                await tellOvertimeWaits(tx, companyId, waits)
+                if (waitingInAll(still) > 0) return { refusal: settleRefusal(waitingOf(still)) }
                 // The salary advances being paid back, held before the month is
                 // worked out (§7.5, step 4), so another month approved meanwhile
                 // can't take the same installment.
@@ -789,13 +780,11 @@ export class PayrollRunService {
                 const { register: final, payrollDay } = await this.compute(companyId, year, month, tx, reaches, deductions, personSettings, undefined, expensesDue)
                 // The register being approved, read again here, can hold somebody the
                 // one read before didn't, such as someone put back on the payroll
-                // meanwhile: their days are checked too (review on PR 276). Found
-                // waiting, everything above is undone, the overtime rejected among it.
-                if (reaches) {
-                    const unchecked = final.entries.filter(e => !e.excluded && !onRegister.includes(e.userId)).map(e => e.userId)
-                    const late = unchecked.length ? await daysToSettle(tx, companyId, period, unchecked) : null
-                    if (late && late.count > 0) throw new SettleRefused(settleRefusal(waitingOf(late)))
-                }
+                // meanwhile: what waits of theirs is checked too (review on PR
+                // 276). Found waiting, everything above is undone.
+                const unchecked = final.entries.filter(e => !e.excluded && !onRegister.includes(e.userId)).map(e => e.userId)
+                const late = unchecked.length ? await payrollWaits(tx, companyId, { year, month, period, reaches }, unchecked) : null
+                if (late && waitingInAll(late) > 0) throw new SettleRefused(settleRefusal(waitingOf(late)))
                 // Nor can it hold suspended days nobody decided: somebody suspended,
                 // or put back on the payroll, since the look above (§7.71).
                 if (final.pendingDecisions.length > 0) throw new SettleRefused(undecidedRefusal(final.pendingDecisions))
@@ -914,7 +903,7 @@ export class PayrollRunService {
                         companyId, month, year,
                         payslips: run.payslips.length,
                         payable: toMajor(final.payableMinor),
-                        attendance: reaches ? { entries: entries?.written ?? 0, overtimeRejected, daysLocked } : null,
+                        attendance: reaches ? { entries: entries?.written ?? 0, daysLocked } : null,
                         settlementsCarried: carriedSettlements.count,
                         salaryAdvances,
                         expensesPaid,

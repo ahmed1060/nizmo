@@ -21,12 +21,12 @@ import type { TranslationKey } from '@/lib/translations'
 import { payslipLineLabel } from '@/lib/payslip-line-label'
 import { nameIn } from '@/lib/names'
 import { countOf } from '@/lib/plural'
-import { DaysToSettle, UndecidedRequests, type ToSettle } from './SettleFirst'
+import { waitingInAll } from '@/lib/payroll-waits'
+import { ApproveWarnings, WaitingDecisions, type ToSettle } from './SettleFirst'
 import { ChangePaydayDialog } from './ChangePaydayDialog'
 import { SuspendedDaysDialog, type SuspendedDays } from './SuspendedDaysDialog'
 import { DebtsOverLimit, type DebtsOverView } from './DebtsOverLimit'
 
-const NO_REQUESTS: ToSettle['requests'] = { permissions: 0, missing: 0, overtime: 0, missions: 0 }
 
 /**
  * The register: one month, everybody in it, and what changed.
@@ -103,7 +103,7 @@ type View = {
     debts: Debt[]
     /** What attendance costs this month: on the payslips once it reaches payroll, else the dry run (ATTENDANCE_PLAN.md §12, §20). */
     attendance?: { reachesPayroll: boolean; from: string | null; byPerson: Record<string, AttendanceMoney>; discrepanciesOpen: number }
-    /** What approving a draft waits on, and warns of, once attendance reaches its payroll (ATTENDANCE_PLAN.md §6.9, PR 276). */
+    /** What approving a draft waits on, and warns of (LATER_CHANGES_PLAN.md §7.85). */
     toSettle?: ToSettle | null
     /** Whose debts take more than the company's limit, on a draft (LATER_CHANGES_PLAN.md §7.12); absent from a server still on the code before it. */
     debtsOver?: DebtsOverView | null
@@ -135,10 +135,10 @@ export default function PayrollRegisterPage() {
     const { year, month } = periodFromAddress(params, now)
     const setPeriod = (y: number, m: number) => router.replace(addressWithPeriod(pathname, params.toString(), y, m), { scroll: false })
     const [open, setOpen] = useState<string | null>(null)
-    // What a refusal for days to settle said waits: shown when the register
+    // What a refusal said waits: shown when the register
     // read again can't, an approval undone having taken its recompute with
     // it (review on PR 276). Forgotten when the window opens again.
-    const [refused, setRefused] = useState<Omit<ToSettle, 'requests'> | null>(null)
+    const [refused, setRefused] = useState<ToSettle | null>(null)
     // Saving, approving, sending and marking paid: one at a time, and the
     // button that started it says so.
     const action = useBusyAction()
@@ -210,10 +210,12 @@ export default function PayrollRegisterPage() {
     // one, and Try again (DESIGN.md §5.5).
     const { data, error, isValidating, mutate: load } = useSWR(registerKey, fetcher)
     const view: View | null = registerKey && !error ? (data?.data ?? null) : null
-    // Days of the month still incomplete or a departure to confirm: Approve
-    // says so in place of asking, until they're settled (DESIGN.md §5.5, PR 276).
-    const settle = view?.toSettle?.count ? view.toSettle : refused ? { ...refused, requests: view?.toSettle?.requests ?? NO_REQUESTS } : view?.toSettle ?? null
-    const waits = (settle?.count ?? 0) > 0
+    // Anything of the month that waits for a decision, suspended days among
+    // them: Approve says so in place of asking, until each is decided
+    // (DESIGN.md §5.5; LATER_CHANGES_PLAN.md §7.85).
+    const settle = view?.toSettle && waitingInAll(view.toSettle) > 0 ? view.toSettle : refused ?? view?.toSettle ?? null
+    const suspended = view?.register.pendingDecisions ?? []
+    const waits = (settle ? waitingInAll(settle) : 0) > 0 || suspended.length > 0
     // Attendance changed after a payroll was approved (§12.3): whenever any is
     // open, whatever the switch says now.
     // A page at a time: every open one is money owed, so none is cut off.
@@ -310,8 +312,8 @@ export default function PayrollRegisterPage() {
                 load()
                 return 'ok'
             }
-            // A day came to wait after the register was read, or its stored
-            // row was out of date: the window stays open and, the register
+            // Something came to wait after the register was read, or a day's
+            // stored row was out of date: the window stays open and, the register
             // read again, shows what waits (PR 276).
             if (body?.details?.code === 'DAYS_TO_SETTLE') {
                 setRefused(body.details.waiting ?? null)
@@ -319,8 +321,11 @@ export default function PayrollRegisterPage() {
                 return 'settle'
             }
             // Suspended days nobody decided, found after the register was read:
-            // read again, it has the card that decides them (§7.71).
-            if (body?.details?.code === 'SUSPENSION_UNDECIDED') void load()
+            // read again, the window lists them (§7.71).
+            if (body?.details?.code === 'SUSPENSION_UNDECIDED') {
+                await load()
+                return 'settle'
+            }
             // The refusal names the people it is about, and saying which ones
             // is the difference between a message somebody can act on and one
             // that sends them through a list of fifty.
@@ -868,10 +873,10 @@ export default function PayrollRegisterPage() {
             {/* Approving and marking paid can't be undone, so each asks first,
                 and stays open while it works: the code a high-risk action asks
                 for comes up over it. */}
-            {/* While days of the month wait to be settled, it says so in place of
-                asking, each day opening where it's settled, and Close in place of
-                Approve; the month's requests not yet decided follow as a warning
-                either way (ATTENDANCE_PLAN.md §6.9, decisions 14 and 24, PR 276). */}
+            {/* While anything of the month waits for a decision, it says so in
+                place of asking, each kind opening where it's decided, and Close in
+                place of Approve (LATER_CHANGES_PLAN.md §7.85; ATTENDANCE_PLAN.md §6.9,
+                PR 276). Scans with no employee are a warning, which stops nothing. */}
             <Dialog
                 open={confirming?.kind === 'approve'}
                 onClose={closeConfirm}
@@ -883,8 +888,13 @@ export default function PayrollRegisterPage() {
                     </Button>
                 </>}
             >
-                {waits ? <DaysToSettle settle={settle!} year={year} month={month} /> : <p>{t('payroll_approve_msg')}</p>}
-                {settle && <UndecidedRequests requests={settle.requests} />}
+                {waits ? (
+                    <WaitingDecisions settle={settle} suspended={suspended} year={year} month={month}
+                        onDecide={canDecide ? p => { setConfirming(null); setDeciding({ userId: p.userId, name: named(p), days: p.undecidedDays, was: null }) } : undefined} />
+                ) : <>
+                    <p>{t('payroll_approve_msg')}</p>
+                    <ApproveWarnings settle={settle} />
+                </>}
             </Dialog>
             <Dialog
                 open={confirming?.kind === 'paid'}

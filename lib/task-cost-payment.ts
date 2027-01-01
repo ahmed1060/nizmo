@@ -27,6 +27,7 @@ export type TaskCostPaymentPreview = {
     digest: string | null
     total: number
     unresolvedCount: number
-    rows: { costId: string; title: string; description: string | null; amount: number; userId: string; recipient: string }[]
-    offers: { userId: string; running: number | null; payslip: PayrollMonthOf | null; methods: PayBackWay[] }[]
+    /** `payslip` is the payroll month this one would be added to: that of the day it was added to its task. */
+    rows: { costId: string; title: string; description: string | null; amount: number; userId: string; recipient: string; payslip: PayrollMonthOf | null }[]
+    offers: { userId: string; running: number | null; methods: PayBackWay[] }[]
 }

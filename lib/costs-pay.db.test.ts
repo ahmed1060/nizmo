@@ -259,15 +259,17 @@ describe.skipIf(!ADMIN_URL)("one employee's costs, in Postgres", () => {
         await task("payslip-items", { e1: 45 }, {})
         await db.query(`INSERT INTO "TaskCost" (id, "taskId", "authorId", description, amount) VALUES
             ('payroll1', 'payslip-items', 'e1', 'Transport', 45)`)
-        const month = await ExpenseService.payslipMonthOf(prisma, "c1", { status: "ACTIVE", ownerPeriods: [] })
+        // That of the day it was added to its task (LATER_CHANGES_PLAN.md §7.85).
+        const { rows: [{ day }] } = await db.query(`SELECT to_char("createdAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Africa/Cairo', 'YYYY-MM-DD') AS day FROM "TaskCost" WHERE id = 'payroll1'`)
+        const month = await ExpenseService.payslipMonthOf(prisma, "c1", { status: "ACTIVE", ownerPeriods: [] }, day)
         expect(month).toBeTruthy()
         const scope = { costId: "payroll1" }
         const { digest } = await taskCostPaymentQuote(admin, {}, scope)
         await expect(recordTaskCostsPayment(payer, {}, scope, digest!, {
-            way: "PAYSLIP", seenByRecipient: { e1: { ...month!, year: month!.year - 1 } },
+            way: "PAYSLIP", seenByCost: { payroll1: { ...month!, year: month!.year - 1 } },
         })).rejects.toThrow("PAYMENT_LIST_CHANGED")
         await expect(recordTaskCostsPayment(payer, {}, scope, digest!, {
-            way: "PAYSLIP", seenByRecipient: { e1: month! },
+            way: "PAYSLIP", seenByCost: { payroll1: month! },
         })).resolves.toEqual({ count: 1, amount: 45 })
         expect(await row("payslip-items")).toMatchObject({ task: "PENDING_PAYMENT" })
         expect(await taskCostPaymentQuote(admin, {}, scope)).toMatchObject({ rows: [] })
@@ -350,7 +352,7 @@ describe.skipIf(!ADMIN_URL)("one employee's costs, in Postgres", () => {
         await db.query(`INSERT INTO "OwnerPeriod" (id, "userId", "startsAt") VALUES ('became-owner', 'e1', '2026-11-30T22:00:00Z')`)
         try {
             const preview = await previewTaskCostsPayment(admin, {}, scope, "en")
-            expect(preview).toMatchObject({ total: 35, offers: [{ userId: "e1", payslip: null }] })
+            expect(preview).toMatchObject({ total: 35, offers: [{ userId: "e1", methods: expect.not.arrayContaining(["PAYSLIP"]) }] })
             const results = await Promise.allSettled([
                 recordTaskCostsPayment(payer, {}, scope, preview.digest!, { way: "CASH" }),
                 recordTaskCostsPayment(payer, {}, scope, preview.digest!, { way: "CASH" }),

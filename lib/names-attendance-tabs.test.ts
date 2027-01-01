@@ -37,7 +37,7 @@ vi.mock("@/context/LanguageContext", () => ({
     useLanguage: () => ({ locale: ui.locale, t: (key: string) => (ui.locale === "ar" ? ar : en)[key as keyof typeof en] ?? key }),
 }))
 vi.mock("@/context/ToastContext", () => ({ useToast: () => ({ showToast: () => {} }) }))
-vi.mock("@/lib/useCan", () => ({ useCan: () => ({ can: (p: string) => ui.grants.has(p), companyWide: (p: string) => ui.grants.has(p), canFor: (p: string) => ui.grants.has(p) }) }))
+vi.mock("@/lib/useCan", () => ({ useCan: () => ({ can: (p: string) => ui.grants.has(p), companyWide: (p: string) => ui.grants.has(p), canFor: (p: string) => ui.grants.has(p), scope: (p: string) => (ui.grants.has(p) ? "COMPANY" : null) }) }))
 vi.mock("@/context/CompanyContext", () => ({ useCompany: () => ({ selectedCompanyId: null, setSelectedCompanyId: () => {} }) }))
 // The people as the server sends them, by their English: Bob, Hana, Sami.
 const PEOPLE = [
