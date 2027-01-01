@@ -9107,6 +9107,9 @@ verdict changes, attendance counts as it did, and nobody else is told.
   change in the app.
 - **The phone's App Attest counter stays with its check-ins:** a task's location
   reads it and never moves it on, so the two can't make a check-in fail.
+- **The privacy page says it in short, general words,** by the owner's edit: where
+  a position came from, and signals that help tell it's genuine. It doesn't list
+  the checks.
 - **Hidden:** `showTaskLocationSigns` is off. While it is, the server sends the
   signs to nobody but the Super Admin. Nothing reads them out yet.
 - **No new build:** both apps' plugin already has what this needs.

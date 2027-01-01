@@ -130,11 +130,9 @@ export default function PrivacyPolicy() {
                 visible to your managers and can be reviewed by a person.
             </p>
             <p>
-                To help spot positions that were faked, we record whether a check-in on a task was sent
-                from a browser or from the Nizmo app. From the app, we also record whether your phone
-                says the position was simulated by software, and whether Google or Apple confirmed that
-                it was sent by our genuine app. These checks are on trial: they don&rsquo;t change how
-                your check-in is marked, and only our own staff see them.
+                To keep the positions recorded on tasks accurate, we record whether a position came from
+                a browser or the Nizmo app, along with signals from the phone and the app that help us
+                make sure it is genuine and not faked.
             </p>
             <div className="ui-legal-note">
                 <p>
@@ -233,8 +231,8 @@ export default function PrivacyPolicy() {
 
                 <dt>Google Play Integrity and Apple App Attest</dt>
                 <dd>
-                    Confirming that a check-in came from our genuine app. The phone gives them a one-time
-                    code, never your position, your name or your email.
+                    Confirming that a check-in came from our genuine app, without sending them your
+                    position, your name or your email.
                 </dd>
 
                 <dt>Gmail</dt>
