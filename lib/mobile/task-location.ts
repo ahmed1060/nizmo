@@ -1,5 +1,5 @@
 import { attestedText, taskLocationChallenge } from "@/lib/attendance/signed-text"
-import { deviceFingerprint, type Post } from "./check-in-flow"
+import { deviceFingerprint } from "./fingerprint"
 import { appPlatform, checkInDevice, type CheckInDevice, type Platform } from "./native"
 
 /**
@@ -23,6 +23,9 @@ export type AppSigns = {
     keyFingerprint?: string
     token?: string
 }
+
+/** Sends JSON and gives back the response's data, or throws, as a check-in's does (check-in-flow.ts). */
+type Post = (url: string, body: unknown) => Promise<any>
 
 export type Reading = { latitude: number; longitude: number; accuracy: number }
 

@@ -217,6 +217,8 @@ const SCREENS: Record<string, Screen> = {
             // An assignee's: what changed seen, and their work sent in. The server checks they're on the task.
             "PUT /api/tasks/[x]/acknowledge": ANYONE,
             "PUT /api/tasks/[x]/submit": ANYONE,
+            // With a location sent from the app, its proof's number (§7.83): whoever may open the task.
+            "POST /api/tasks/[x]/location-proof": ANYONE,
             // Who to transfer it to: from its menu, or when someone it was given to is gone.
             "GET /api/assignees": { when: ["tasks.transfer", "tasks.create"], routeChecks: ASSIGNEES,
                 gates: ["assigneesUrl('tasks.create', selectedCompanyId)", "const canTransfer = can('tasks.transfer')", "const transferable = !isRestricted && !nested?.finished && canTransfer && ['IN_PROGRESS', 'PENDING'].includes(task.status)",
