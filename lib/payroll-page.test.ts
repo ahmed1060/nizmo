@@ -196,7 +196,7 @@ describe("the month Payroll is for", () => {
         const html = await page({ role: "SUPER_ADMIN", company: "c1", shows: view({ delivery: delivery() }) })
         expect(period(html)).not.toContain(">Company<")
         expect(state.keys).toContain("/api/payroll/2026/10?companyId=c1")
-        expect(html).toContain('href="/api/payroll/2026/10/export?companyId=c1"')
+        expect(html).toContain('href="/api/payroll/2026/10/export?locale=en&amp;companyId=c1"')
     })
 })
 
@@ -243,7 +243,9 @@ describe("Payroll's totals", () => {
     it("have the register's file beside their heading, once it's stored", async () => {
         expect(totals(await page({ shows: view() }))).not.toContain("/export")
         const part = totals(await page({ shows: view({ delivery: delivery() }) }))
-        expect(part).toContain('<a class="ui-btn ui-btn-quiet ui-btn-sm" href="/api/payroll/2026/10/export" download="">Download CSV</a>')
+        expect(part).toContain('<a class="ui-btn ui-btn-quiet ui-btn-sm" href="/api/payroll/2026/10/export?locale=en" download="">Download Excel</a>')
+        // In the page's language (LATER_CHANGES_PLAN.md §7.84).
+        expect(await page({ shows: view({ delivery: delivery() }), locale: "ar" })).toContain('href="/api/payroll/2026/10/export?locale=ar" download="">تنزيل ملف Excel</a>')
         // Not in the header, where it made three buttons beside Save draft and Approve.
         expect(header(await page({ shows: view({ delivery: delivery() }), grants: ["payroll.prepare", "payroll.approve"] }))).not.toContain("/export")
     })
