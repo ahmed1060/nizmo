@@ -4465,7 +4465,8 @@ These are built once, in the building-blocks PR, and every page uses them
     holidays `CalendarBlank`, Terminal brands `Fingerprint`, Client
     messages `ChatsCircle`, Super Admins `ShieldCheck`, Role changes
     `ArrowsLeftRight`, Access reviews `ListChecks`, Who can
-    `MagnifyingGlass`, Check-ins `MapPin`, Audit logs `ClipboardText`,
+    `MagnifyingGlass`, Check-ins `MapPin`, Task locations
+    `Crosshair`, Audit logs `ClipboardText`,
     System health `Heartbeat`, System settings `GearSix`.
 - **A module's icon, chosen by its company** (`UI_PLAN.md` §4.4): a
   company may choose its own for each of the nine modules, in Company

@@ -47,7 +47,9 @@ const CHECKS: Record<LocationCheck, TranslationKey> = {
 export default function TaskLocationsPage() {
     // Who is looking comes from the layout on the first paint, so a Super
     // Admin never sees "Access restricted" while the session loads.
-    return useViewer()?.role === 'SUPER_ADMIN' ? <TaskLocations /> : <AccessDenied superAdmins />
+    const viewer = useViewer()
+    if (viewer?.role !== 'SUPER_ADMIN') return <AccessDenied superAdmins />
+    return <TaskLocations />
 }
 
 function TaskLocations() {
