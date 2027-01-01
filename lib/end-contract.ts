@@ -110,6 +110,8 @@ const REFUSED: Record<string, EndContractRefusal> = {
     SETTLEMENT_ADJUSTMENTS_CHANGED: { key: 'end_contract_changed', reload: true },
     // Or whether their suspended days come out of pay (§7.71).
     SETTLEMENT_DAYS_CHANGED: { key: 'end_contract_changed', reload: true },
+    // Or what the month's payroll paid them (§7.85).
+    SETTLEMENT_PAID_CHANGED: { key: 'end_contract_changed', reload: true },
     SETTLEMENT_EXPENSES_WAITING: { key: 'end_contract_expenses_waiting', reload: true },
     LAST_ADMIN: { key: 'end_contract_last_admin' },
     ADMIN_IS_SUPER_ADMINS: { key: 'end_contract_admin' },

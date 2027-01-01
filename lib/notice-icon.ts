@@ -22,7 +22,7 @@ export function noticeIcon(type: string): PhosphorIcon {
     if (t.includes("DAY_OFF")) return CalendarBlankIcon
     if (t.includes("TASK")) return ITEM_ICONS.tasks
     if (t.includes("OBLIGATION")) return ITEM_ICONS.obligations
-    if (t.includes("BONUS") || t.includes("DEDUCTION")) return ITEM_ICONS.payroll
+    if (t.includes("BONUS") || t.includes("DEDUCTION") || t.startsWith("PAYROLL_")) return ITEM_ICONS.payroll
     // The badge Roles and access had in the side bar, until it left the app (LATER_CHANGES_PLAN.md §7.59).
     if (t.startsWith("ROLE_")) return IdentificationBadgeIcon
     if (t.includes("SUBSCRIPTION")) return ITEM_ICONS.packages

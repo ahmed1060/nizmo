@@ -1680,10 +1680,23 @@ These are built once, in the building-blocks PR, and every page uses them
 - **A file on an iPhone's or an iPad's home screen** opens the phone's own share
   sheet, wherever it's opened or downloaded: another app opens it or it's saved,
   and closing the sheet is back on the same page. iOS would open it over the
-  page with no way back. The toasts are the check-in app's, without "File
-  saved.", as the phone doesn't say what was done with it. One that came too late
-  for its press has a toast, "The file is ready. Press again to open it." («الملف
-  جاهز. يُرجى الضغط مرة أخرى لفتحه.»).
+  page with no way back. No toast says anything there.
+- **A file on its way there** has a window (`ui-coming`; the owner's mockup of
+  2026-01-02) once it takes more than 0.3 seconds: 330px wide with 28px corners,
+  in the middle of the dimmed page.
+  - **Its top,** 214px on `--brand-tint-strong`, has the file's own page, white in
+    dark mode too: an Excel or CSV file's rows of cells, or any other's lines.
+    Where the file's size is known, as much is written as has come; otherwise
+    it's written over and over.
+  - **Under it,** "Preparing the file" («جارٍ تجهيز الملف»), the file's name where
+    it's known, "2.4 MB of 3.8 MB" only where its size is, and Cancel. In time for
+    its press, the sheet opens by itself and the window goes.
+  - **Too late for its press,** the page straightens with a check at its corner:
+    "The file is ready" («الملف جاهز»), its type and size, Close, and Open the
+    file, the primary.
+  - **Not had,** the page is blank on `--status-problem-bg`: "The file couldn't be
+    prepared" («تعذّر تجهيز الملف»), to check the connection, Close, and Try again.
+  - Its two buttons share the row, 50px tall with 14px corners.
 - **A file that replaces one,** such as a template for the bulk upload of
   tasks, which the Super Admin keeps, is a section of its own under its
   heading:
@@ -4605,7 +4618,11 @@ These are built once, in the building-blocks PR, and every page uses them
     then fades evenly over the rest, as it's there to be noticed, not to
     answer a tap;
   - 250ms for the bell's count growing to 115% and settling back, on
-    `--ease-out`.
+    `--ease-out`;
+  - a file's page on an iPhone's home screen (§5.5) is the one thing that moves
+    by itself, as it says a file is on its way: each line is written in 0.4
+    seconds, and the page straightens and its mark comes in half a second,
+    a little past their place and back.
 - **Not animated:** what comes as someone types, such as a saved name's
   suggestions or the place search's results, and tabs. They change many
   times a minute, and a move would only slow them down.
@@ -5677,4 +5694,4 @@ changed:
 - **2026-12-31:** The archive of Tasks and Obligations, its yellow button, and completed counting only what's rated everywhere (§5.2, §5.4, §5.5, `UI_PLAN.md` §4.9), as the approved mockup draws them.
 - **2026-12-31:** Home's links open what they say, and each number of Attendance today opens a dialog with its names (§5.5, `LATER_CHANGES_PLAN.md` §7.74), as the approved mockup draws it. A filter a link alone puts on, Waiting for your decision, the month work was due in or the archive with the list, is in the bar only while it's on (§5.4).
 - **2027-01-01:** A check's mark, and the Super Admin's trial page of task locations, with the one mark it can show on a task's page (§5.5, `LATER_CHANGES_PLAN.md` §7.83), as the approved mockup draws them.
-- **2027-01-01:** On an iPhone's home screen, a file opens the phone's share sheet, which closes back to the page (§5.5, `LATER_CHANGES_PLAN.md` §7.77).
+- **2027-01-02:** On an iPhone's home screen, a file opens the phone's share sheet, which closes back to the page, and a window shows the file's page being written while it comes, as the approved mockup draws it (§5.5, `LATER_CHANGES_PLAN.md` §7.77).

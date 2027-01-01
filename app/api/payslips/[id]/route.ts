@@ -40,7 +40,8 @@ export const GET = withStandardHandler(async (req, session, _json, { params }) =
     const isManager = managesCompany(session.user, "payroll.view", company.id)
     const isOwner = session.user.id === payslip.userId
 
-    if (!isManager && !(isOwner && company.payslipsVisible)) {
+    // A draft's is nobody's own yet, one whose approval was rolled back included (§7.85).
+    if (!isManager && !(isOwner && company.payslipsVisible && payslip.payrollRun.status !== "DRAFT")) {
         // Deliberately the same answer for "not yours" and "your company has
         // payslips switched off". Distinguishing them tells an employee that a
         // payslip exists for them, which is the thing the switch is off to

@@ -21,12 +21,14 @@ export type NoticeParam =
     | number
     | { date: string }
     | { time: string }
+    /** A month, "2026-12", by its name and year. */
+    | { month: string }
     | { key: TranslationKey; params?: Record<string, NoticeParam> }
 
 export type NoticeText = { key: NoticeKey; params?: Record<string, NoticeParam> }
 
-/** A date in the reader's format. Dates are sent as ISO strings. */
-export type DateFormat = (iso: string) => string
+/** A date in the reader's format, or its month alone by name. Dates are sent as ISO strings. */
+export type DateFormat = (iso: string, month?: boolean) => string
 
 /**
  * A date as the bell and the phone's notice write it, in the reader's
@@ -35,7 +37,7 @@ export type DateFormat = (iso: string) => string
  */
 export function noticeDate(language: string): DateFormat {
     const locale = language === "ar" ? "ar-EG" : "en-GB"
-    return iso => new Date(iso).toLocaleDateString(locale, { timeZone: "UTC" })
+    return (iso, month) => new Date(iso).toLocaleDateString(locale, { timeZone: "UTC", ...(month && { month: "long", year: "numeric" }) })
 }
 
 export function renderNotice(
@@ -55,6 +57,7 @@ export function renderNotice(
         if (typeof value === "string") return value
         if ("date" in value) return formatDate(value.date)
         if ("time" in value) return formatTime(value.time)
+        if ("month" in value) return formatDate(`${value.month}-01`, true)
         return renderNotice(value, t, formatDate, formatTime, formatNumber)
     })
 }

@@ -9,12 +9,18 @@ import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
 import { apiErrorText } from '@/lib/api-error-text'
 import { monthLabel } from '@/lib/owners'
-import { countOf } from '@/lib/plural'
-import { ROLLBACK_REASON_MAX, type RollbackItem, type RollbackState } from '@/lib/rollback'
+import { countOf, type CountWord } from '@/lib/plural'
+import { ROLLBACK_REASON_MAX, type RollbackBack, type RollbackItem, type RollbackState } from '@/lib/rollback'
 import { codeDigits, isCode } from '@/lib/security-forms'
 import { fetcher, type SWRError } from '@/lib/swr-fetcher'
 import type { TranslationKey } from '@/lib/translations'
 import { useBusyAction } from '@/lib/useBusyAction'
+
+/** How each thing that goes back with a month's payroll is counted (§7.85). */
+const BACK_COUNT: Record<RollbackBack['what'], CountWord> = {
+    PAYSLIPS: 'payslips', INSTALLMENTS: 'installments', DEBTS: 'debts', DEBTS_LEFT: 'debts', EXPENSES: 'expenses', SETTLEMENTS: 'settlements',
+    DAYS: 'days', OVERTIME: 'days', SETTLEMENTS_PAID: 'settlements', EXPENSES_PAID: 'expenses',
+}
 
 type Entry = { id: string; action: string; rollback?: RollbackState | null }
 
@@ -114,6 +120,7 @@ export function RollbackDialog({ entry, onClose, onDone }: { entry: { id: string
     // What it is, then whose and when: each has only what it has.
     const what = [
         item.purpose, item.charges ? countOf(t, locale, item.charges, 'charges') : null, item.punches ? countOf(t, locale, item.punches, 'punches') : null,
+        item.payslips ? countOf(t, locale, item.payslips, 'payslips') : null, item.paidOn ? t('rollback_paid_on').replace('{date}', dayText(item.paidOn)) : null,
         item.amount ? money(item.amount) : null, item.days ? countOf(t, locale, item.days, 'days') : null,
     ].filter((part): part is string => !!part)
     const when = [
@@ -121,6 +128,9 @@ export function RollbackDialog({ entry, onClose, onDone }: { entry: { id: string
         item.date ? item.dateTo && item.dateTo !== item.date ? t('notice_client_statement_period').replace('{from}', dayText(item.date)).replace('{to}', dayText(item.dateTo)) : dayText(item.date) : null,
         item.time ? timeText(item.time) : null,
     ].filter((part): part is string => !!part)
+    // A month's payroll says what goes back with it, each on a line (§7.85).
+    const payroll = item.will === 'APPROVE_PAYROLL' || item.will === 'MARK_PAYROLL_PAID' ? item.will : null
+    const back = item.back ?? []
     const line = (parts: string[]) => parts.map((part, i) => <Fragment key={i}>{i > 0 && t('list_separator')}<bdi>{part}</bdi></Fragment>)
     return (
         <Dialog open onClose={close} title={t('rollback_title')}>
@@ -130,7 +140,13 @@ export function RollbackDialog({ entry, onClose, onDone }: { entry: { id: string
                     {what.length > 0 && <p>{line(what)}</p>}
                     <p className="ui-hint">{line([...(name ? [name] : []), ...when])}</p>
                 </div>
-                <p>{t(`rollback_will_${item.will}`).replaceAll('{name}', () => name)}</p>
+                <p>{t(`rollback_will_${item.will}`).replaceAll('{name}', () => name)}{back.length > 0 && payroll && ` ${t(`rollback_with_${payroll}`)}`}</p>
+                {back.length > 0 && <ul className="ui-dialog-list">{back.map(({ what: kind, n }) => (
+                    <li key={kind}><strong>{t(`rollback_back_${kind}`)}</strong><br />{t(`rollback_back_${kind}_text`).replace('{count}', () => countOf(t, locale, n, BACK_COUNT[kind]))}</li>
+                ))}</ul>}
+                {payroll && (payroll === 'MARK_PAYROLL_PAID' || item.told) && (
+                    <p>{[payroll === 'MARK_PAYROLL_PAID' && t('rollback_paid_out'), item.told && t(`rollback_told_${payroll}`)].filter(Boolean).join(' ')}</p>
+                )}
                 <Field label={t('rollback_reason')} hint={t('rollback_reason_hint')} error={wrong.reason}>{p => (
                     <TextArea {...p} name="rollback-reason" dir="auto" rows={2} maxLength={ROLLBACK_REASON_MAX} value={reason}
                         onChange={e => { setReason(e.target.value); setWrong(({ code: kept }) => ({ code: kept })) }} />
