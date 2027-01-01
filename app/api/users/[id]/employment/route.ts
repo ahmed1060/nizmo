@@ -255,6 +255,10 @@ export const POST = withStandardHandler(async (req, session, json, { params }) =
         if (message === "SETTLEMENT_DAYS_CHANGED") {
             return ApiResponse.refused(409, "The days they're paid for changed while this was worked out. Try again.", message)
         }
+        // Or what the month paid them: its payment was rolled back, or recorded (§7.85).
+        if (message === "SETTLEMENT_PAID_CHANGED") {
+            return ApiResponse.refused(409, "Whether the month's payroll was paid changed while this was worked out. Try again.", message)
+        }
         if (message === "SETTLEMENT_EXPENSES_CHANGED") {
             return ApiResponse.refused(409, "Their expense reimbursements changed while this was worked out. Try again.", message)
         }

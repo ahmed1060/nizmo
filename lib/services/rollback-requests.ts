@@ -198,7 +198,7 @@ export function advanceClosed(entry: Pick<Entry, "action" | "details">, row: Pic
 }
 
 /** Whoever of these people has a salary advance open, where their company lets each have one: asking for another is refused, so one rejected, or settled early, isn't open again beside it. */
-async function openAdvances(db: Db, over: Advance[]): Promise<{ userId: string }[]> {
+export async function openAdvances(db: Db, over: readonly { companyId: string; userId: string }[]): Promise<{ userId: string }[]> {
     if (over.length === 0) return []
     const one = await db.company.findMany({ where: { id: { in: [...new Set(over.map(r => r.companyId))] }, salaryAdvanceOneOpen: true }, select: { id: true } })
     if (one.length === 0) return []

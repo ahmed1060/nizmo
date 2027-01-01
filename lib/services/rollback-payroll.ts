@@ -13,6 +13,7 @@ import { AuditLogService } from "./audit-log.service"
 import { ExpensePayslipService } from "./expense-payslip.service"
 import { closed, itemsOf, standingLatest, type Db, type RolledBackBy, type RollbackKind } from "./rollback-kind"
 import { shareDueAgain } from "./rollback-payments"
+import { openAdvances } from "./rollback-requests"
 
 /**
  * Rolling back a month's payroll (LATER_CHANGES_PLAN.md §7.85): one marked
@@ -46,6 +47,8 @@ type Did = {
     recovered: { id: string; minor: number }[]
     carried: string[]
     advances: { id: string; number: number; to: number }[]
+    /** Whose salary advance it took the last of: open again, each beside any other they have since. */
+    repaid: string[]
     expenses: PaidExpense[]
     settlements: number
     days: number
@@ -90,9 +93,12 @@ async function approvalDid(db: Db, run: Run): Promise<{ why: RollbackClosed | nu
     }
     const rows = advances.length === 0 ? [] : await db.salaryAdvance.findMany({
         where: { id: { in: advances.map(a => a.id) } },
-        select: { id: true, status: true, months: true, installmentsPaid: true, settleBy: true, atEnd: true, movedYear: true, movedMonth: true },
+        select: { id: true, userId: true, status: true, months: true, installmentsPaid: true, repaidAt: true, settleBy: true, atEnd: true, movedYear: true, movedMonth: true },
     })
     const byId = new Map(rows.map(r => [r.id, r]))
+    const repaid = [...new Set(rows.filter(r => r.repaidAt !== null).map(r => r.userId))].sort()
+    // Asked for since, where the company lets each have one: theirs wouldn't be asked for beside it (Codex on PR 683).
+    const another = (await openAdvances(db, repaid.map(userId => ({ companyId: run.companyId, userId })))).length > 0
     for (const a of advances) {
         const r = byId.get(a.id)
         // As it left each: settled another way, or its next installment moved past this month, since, and taking
@@ -123,10 +129,10 @@ async function approvalDid(db: Db, run: Run): Promise<{ why: RollbackClosed | nu
         select: { id: true },
     })
     return {
-        why: moved ? "PAYROLL_MOVED" : ratedSince(expenses) ? "RATED" : null,
+        why: moved ? "PAYROLL_MOVED" : another ? "PAYROLL_ADVANCE" : ratedSince(expenses) ? "RATED" : null,
         did: {
             payslips: payslips.length, netMinor: payslips.reduce((sum, p) => sum + toMinor(p.netAmount.toString()), 0),
-            recovered: [...taken].map(([id, minor]) => ({ id, minor })), carried: carried.map(d => d.id), advances, expenses, settlements, days,
+            recovered: [...taken].map(([id, minor]) => ({ id, minor })), carried: carried.map(d => d.id), advances, repaid, expenses, settlements, days,
             overtime: overtime.map(o => o.id),
         },
     }
@@ -224,7 +230,7 @@ export const PAYROLLS: RollbackKind<Row> = {
             told.set(e.id, !!who?.user)
         }
         const byId = new Map(runs.map(r => [r.id, r]))
-        const none: Did = { payslips: 0, netMinor: 0, recovered: [], carried: [], advances: [], expenses: [], settlements: 0, days: 0, overtime: [] }
+        const none: Did = { payslips: 0, netMinor: 0, recovered: [], carried: [], advances: [], repaid: [], expenses: [], settlements: 0, days: 0, overtime: [] }
         const settlements = new Map<string, number>()
         for (const run of paid) settlements.set(run.id, await db.finalSettlement.count({ where: { payrollRunId: run.id, status: "PAID" } }))
 
@@ -262,14 +268,18 @@ export const PAYROLLS: RollbackKind<Row> = {
             }
         }
     },
-    // As approving takes them: the month's and the one after's, the salary advances and the debts, the expenses, then the run.
+    // As approving takes them: the month's and the one after's, the salary advances and the debts, the expenses, then the
+    // run. Whose advance opens again first, as asking for another holds them, and the tasks last, as rating one does.
     lock: async (tx, _entry, { run, did }) => {
         const after = nextMonth(run.year, run.month)
         await lockMonths(tx, run.companyId, [keyOf(run), monthKeyOf(after.year, after.month)])
+        if (did.repaid.length > 0) await tx.$queryRaw`SELECT id FROM "User" WHERE id = ANY(${did.repaid}) ORDER BY id FOR NO KEY UPDATE`
         await tx.$queryRaw`SELECT id FROM "SalaryAdvance" WHERE id = ANY(${did.advances.map(a => a.id)}) ORDER BY id FOR UPDATE`
         await tx.$queryRaw`SELECT id FROM "Debt" WHERE id = ANY(${[...did.recovered.map(d => d.id), ...did.carried]}) ORDER BY id FOR UPDATE`
         await ExpensePayslipService.lock(tx, run.companyId)
         await tx.$queryRaw`SELECT id FROM "PayrollRun" WHERE id = ${run.id} FOR UPDATE`
+        const tasks = tasksOf(did.expenses)
+        if (tasks.length > 0) await tx.$queryRaw`SELECT id FROM "Task" WHERE id = ANY(${tasks}) ORDER BY id FOR NO KEY UPDATE`
     },
     async undo(entry, { run, did }, rolledBack) {
         const { by: { tx } } = rolledBack
@@ -323,15 +333,15 @@ async function attendanceSince(db: Db, run: Run): Promise<RollbackClosed | null>
     return await AttendancePunchRetentionService.mayBeGone(db, run.companyId, periodOf(run).from.slice(0, 7), calendarDateStr(new Date(), run.company.timezone)) ? "PAYROLL_SCANS" : null
 }
 
-/** These are approved and due again, and each task's share with them. */
+/** The tasks these are costs of, in one order. */
+const tasksOf = (expenses: readonly PaidExpense[]) => [...new Set(expenses.flatMap(e => e.taskCost?.taskId ?? []))].sort()
+
+/** These are approved and due again, and each task's share with them: held since before it was read whether any was rated. */
 async function expensesDueAgain(tx: Prisma.TransactionClient, expenses: readonly PaidExpense[]) {
     if (expenses.length === 0) return
     const { count } = await tx.expense.updateMany({ where: { id: { in: expenses.map(e => e.id) }, status: "PAID" }, data: { status: "APPROVED", paidAt: null, paidById: null } })
     if (count !== expenses.length) throw new Error("ROLLBACK_CHANGED")
     const shares = new Map(expenses.flatMap(e => (e.taskCost ? [[`${e.taskCost.taskId}:${e.userId}`, { taskId: e.taskCost.taskId, userId: e.userId }] as const] : [])))
-    const tasks = [...new Set([...shares.values()].map(s => s.taskId))].sort()
-    if (tasks.length === 0) return
-    await tx.$queryRaw`SELECT id FROM "Task" WHERE id = ANY(${tasks}) ORDER BY id FOR NO KEY UPDATE`
     for (const { taskId, userId } of shares.values()) {
         // Read again for each: two people's shares of one task are on the one row.
         const task = await tx.task.findUnique({ where: { id: taskId }, select: TASK.select.task.select })

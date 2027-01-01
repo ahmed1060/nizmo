@@ -16,7 +16,7 @@ import { en } from "./translations/en"
 type Row = Record<string, any>
 const at = (iso: string) => new Date(iso)
 const approvedAt = at("2026-12-31T10:00:00.000Z"), paidAt = at("2027-01-01T09:00:00.000Z"), touched = at("2027-01-01T09:30:00.000Z")
-const state = { logs: [] as Row[], rows: {} as Record<string, Row[]>, written: [] as Row[], logged: [] as Row[], told: [] as Row[], recomputed: [] as unknown[], gone: false, settledIn: false, locks: [] as string[] }
+const state = { logs: [] as Row[], rows: {} as Record<string, Row[]>, written: [] as Row[], logged: [] as Row[], told: [] as Row[], recomputed: [] as unknown[], gone: false, settledIn: false, locks: [] as string[], meanwhile: {} as Record<string, () => void> }
 
 const OPS = ["in", "not", "gt", "gte", "lt", "lte"]
 const same = (a: any, b: any) => (a instanceof Date && b instanceof Date ? a.getTime() === b.getTime() : a === b)
@@ -43,13 +43,19 @@ const table = (name: string) => {
     }
 }
 const db: any = {
-    ...Object.fromEntries(["payrollRun", "payslip", "debt", "salaryAdvance", "expense", "finalSettlement", "attendanceDay", "attendancePayrollEntry", "attendanceDiscrepancy", "overtimeApproval", "user", "superAdmin", "task"].map(n => [n, table(n)])),
+    ...Object.fromEntries(["payrollRun", "payslip", "debt", "salaryAdvance", "expense", "finalSettlement", "attendanceDay", "attendancePayrollEntry", "attendanceDiscrepancy", "overtimeApproval", "user", "superAdmin", "task", "company"].map(n => [n, table(n)])),
     auditLog: {
         findUnique: async ({ where }: Row) => state.logs.find(l => where.id ? l.id === where.id : l.rollbackOfId === where.rollbackOfId) ?? null,
         findMany: async ({ where }: Row) => state.logs.filter(l => matches(l, where)).sort((a, b) => a.createdAt - b.createdAt),
         findFirst: async () => null,
     },
-    $queryRaw: async (sql: TemplateStringsArray) => { state.locks.push(/FROM "(\w+)"/.exec(sql.join("?"))?.[1] ?? "advisory"); return [] },
+    // `meanwhile`: what whoever held a row saved before it was let go of.
+    $queryRaw: async (sql: TemplateStringsArray) => {
+        const on = /FROM "(\w+)"/.exec(sql.join("?"))?.[1] ?? "advisory"
+        state.locks.push(on)
+        state.meanwhile[on]?.()
+        return []
+    },
     $transaction: async (run: any) => run(db),
 }
 vi.mock("@/lib/prisma", () => ({ prisma: db }))
@@ -93,7 +99,7 @@ const wrote = (on: string) => state.written.filter(w => w.on === on).map(({ on: 
 
 beforeEach(() => {
     Object.assign(state, {
-        written: [], logged: [], told: [], recomputed: [], gone: false, settledIn: false, locks: [],
+        written: [], logged: [], told: [], recomputed: [], gone: false, settledIn: false, locks: [], meanwhile: {},
         logs: [{ id: "l1", action: "APPROVE_PAYROLL", entityId: "r12", details: {}, createdAt: approvedAt, rollbackOfId: null }],
         rows: {
             payrollRun: [run()],
@@ -103,7 +109,8 @@ beforeEach(() => {
                 { id: "p2", payrollRunId: "r12", userId: "e2", excluded: false, emailedAt: null, netAmount: amount(500), lines: [line("EXPENSE", null, 75)] },
             ],
             debt: [{ id: "d1", status: "SETTLED", recoveredAmount: amount(300) }, { id: "d2", source: "PAYSLIP_CARRY", sourceId: "p1", status: "OUTSTANDING", recoveredAmount: amount(0) }],
-            salaryAdvance: [{ id: "s1", status: "APPROVED", months: 4, installmentsPaid: 2, settleBy: null, atEnd: null, movedYear: null, movedMonth: null }],
+            company: [{ id: "c1", salaryAdvanceOneOpen: true }],
+            salaryAdvance: [{ id: "s1", companyId: "c1", userId: "e1", repaidAt: null, status: "APPROVED", months: 4, installmentsPaid: 2, settleBy: null, atEnd: null, movedYear: null, movedMonth: null }],
             expense: [{ id: "x1", companyId: "c1", userId: "e2", payWay: "PAYSLIP", status: "PAID", payslipYear: 2026, payslipMonth: 12, amount: amount(75), taskCost: share }],
             task: [{ id: "t1", ...share.task }],
             finalSettlement: [{ id: "f1", companyId: "c1", payrollRunId: "r12", status: "APPROVED", createdAt: at("2026-12-20T10:00:00.000Z"), paidAmount: amount(0), lastWorkingDay: at("2026-12-15T12:00:00.000Z") }],
@@ -165,7 +172,7 @@ describe("an approval", () => {
             before: { payrollStatus: "APPROVED" }, after: { payrollStatus: "DRAFT" },
             details: { companyId: "c1", year: 2026, month: 12, rolledBack: "APPROVE_PAYROLL", reason: "By mistake" },
         }])
-        expect(state.locks.slice(0, 5)).toEqual(["months 2026-12 2027-01", "SalaryAdvance", "Debt", "expenses", "PayrollRun"])
+        expect(state.locks).toEqual(["months 2026-12 2027-01", "SalaryAdvance", "Debt", "expenses", "PayrollRun", "Task"])
     })
 
     it("tells whoever approved it, and nobody whose money it was", async () => {
@@ -249,6 +256,37 @@ describe("an approval", () => {
         state.rows.attendanceDiscrepancy[0].resolvedAt = null
         state.gone = true
         await closedAs("l1", "PAYROLL_SCANS")
+    })
+
+    it("is closed once someone whose salary advance it finished has another, where each may have one (Codex on PR 683)", async () => {
+        const finished = state.rows.salaryAdvance[0]
+        Object.assign(finished, { months: 2, repaidAt: approvedAt })
+        state.rows.payslip[0].lines[1].label = installmentLabel(2, 2)
+        expect(await standing("l1")).toEqual({ state: "open" })
+        const other = { id: "s2", companyId: "c1", userId: "e1", status: "PENDING", repaidAt: null }
+        state.rows.salaryAdvance.push(other)
+        await closedAs("l1", "PAYROLL_ADVANCE")
+        // Several each, somebody else's, or one not finished here, don't matter.
+        state.rows.company[0].salaryAdvanceOneOpen = false
+        expect(await standing("l1")).toEqual({ state: "open" })
+        state.rows.company[0].salaryAdvanceOneOpen = true
+        other.userId = "e2"
+        expect(await standing("l1")).toEqual({ state: "open" })
+        // Asked for as it's rolled back: held, and read again once it's let go of.
+        other.userId = "e1"
+        state.rows.salaryAdvance.pop()
+        state.meanwhile.User = () => { state.rows.salaryAdvance.push(other) }
+        expect(await rollBack("l1")).toBe("ROLLBACK_PAYROLL_ADVANCE")
+        expect(state.locks).toEqual(["months 2026-12 2027-01", "User", "SalaryAdvance", "Debt", "expenses", "PayrollRun", "Task"])
+        expect(state.written).toEqual([])
+    })
+
+    it("is refused where a task it paid is rated as it's rolled back (Codex on PR 683)", async () => {
+        state.meanwhile.Task = () => { share.task.ratings.push({ id: "g1" }) }
+        const refused = await rollBack("l1")
+        share.task.ratings.length = 0
+        expect(refused).toBe("ROLLBACK_RATED")
+        expect(state.written).toEqual([])
     })
 
     it("is closed once it's a draft, or was approved again since", async () => {

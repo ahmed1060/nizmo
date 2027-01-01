@@ -430,6 +430,7 @@ export const KNOWN_REFUSALS: Record<string, { status: 400 | 403 | 404 | 409; mes
     ROLLBACK_PAYROLL_SENT: { status: 409, message: "It can't be rolled back: the month's payslips were sent to employees." },
     ROLLBACK_PAYROLL_SETTLED: { status: 409, message: "It can't be rolled back: a final settlement was worked out from this month's payroll." },
     ROLLBACK_PAYROLL_MOVED: { status: 409, message: "It can't be rolled back: a debt, salary advance or expense in this month's payroll has changed since." },
+    ROLLBACK_PAYROLL_ADVANCE: { status: 409, message: "It can't be rolled back: this month took the last installment of a salary advance from someone who now has another open, and the company allows one at a time." },
     ROLLBACK_PAYROLL_DIFFERENCE: { status: 409, message: "It can't be rolled back: a difference in the month's attendance was settled after the approval." },
     ROLLBACK_PAYROLL_SCANS: { status: 409, message: "It can't be rolled back: the month's punches were deleted for their age, so its attendance can't be worked out again." },
     ROLLBACK_REASON_NEEDED: { status: 400, message: "Say why it's rolled back, in up to 300 characters." },

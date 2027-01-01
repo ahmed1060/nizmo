@@ -35,6 +35,7 @@ export const isRollbackAction = (action: string): action is RollbackAction => (R
  * custody passed on with it can't go back by itself. A month's payroll (§7.85):
  * it's marked paid, a later month is approved, its payslips were sent, a final
  * settlement counted it, a debt or a salary advance it took from has changed,
+ * someone whose advance it finished has another open where each may have one,
  * a difference in its attendance was settled by hand, or its scans are too old
  * to be worked out again.
  */
@@ -44,7 +45,7 @@ export const ROLLBACK_CLOSED = [
     "COSTS_PAID", "RATED", "GROUP_FINISHED", "MONTH_PAID",
     "SPENT", "LEFT", "CUSTODY_OFF",
     "OVERLAPS", "NO_CREDIT", "CREDIT_RENEWED", "INSTALLMENT_TAKEN", "ADVANCE_OPEN", "WORKED", "UNASSIGNABLE", "CUSTODY_PASSED",
-    "PAYROLL_PAID", "PAYROLL_LATER", "PAYROLL_SENT", "PAYROLL_SETTLED", "PAYROLL_MOVED", "PAYROLL_DIFFERENCE", "PAYROLL_SCANS",
+    "PAYROLL_PAID", "PAYROLL_LATER", "PAYROLL_SENT", "PAYROLL_SETTLED", "PAYROLL_MOVED", "PAYROLL_ADVANCE", "PAYROLL_DIFFERENCE", "PAYROLL_SCANS",
 ] as const
 export type RollbackClosed = typeof ROLLBACK_CLOSED[number]
 

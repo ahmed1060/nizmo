@@ -737,6 +737,7 @@ export const en = {
         rollback_closed_PAYROLL_SENT: "It can't be rolled back: the month's payslips were sent to employees.",
         rollback_closed_PAYROLL_SETTLED: "It can't be rolled back: a final settlement was worked out from this month's payroll.",
         rollback_closed_PAYROLL_MOVED: "It can't be rolled back: a debt, salary advance or expense in this month's payroll has changed since.",
+        rollback_closed_PAYROLL_ADVANCE: "It can't be rolled back: this month took the last installment of a salary advance from someone who now has another open, and the company allows one at a time.",
         rollback_closed_PAYROLL_DIFFERENCE: "It can't be rolled back: a difference in the month's attendance was settled after the approval.",
         rollback_closed_PAYROLL_SCANS: "It can't be rolled back: the month's punches were deleted for their age, so its attendance can't be worked out again.",
         rollback_will_APPROVE_EXPENSE: "The approval is removed and the expense goes back to waiting for approval. It can't be paid back until it's approved again, and it can be deleted meanwhile. {name} is notified.",

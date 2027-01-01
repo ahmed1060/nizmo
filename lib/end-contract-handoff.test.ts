@@ -29,6 +29,8 @@ const db = {
     candidates: [] as any[],
     // Their employment record, read again for the days the settlement pays (§7.71).
     events: [] as any[],
+    // Their payslip for the month, read again for what it paid (§7.85).
+    payslip: null as any,
 }
 
 const userModel = (inTx: boolean) => ({
@@ -71,6 +73,7 @@ vi.mock("@/lib/prisma", () => ({
                 cashAdvanceEntry: { aggregate: async () => ({ _sum: { amount: null } }), groupBy: async () => [] },
                 // Their payroll deductions, read again holding the company (§7.12, step 9c): none here.
                 payrollRun: { findUnique: async () => null },
+                payslip: { findFirst: async () => db.payslip },
                 payrollDeduction: { findMany: async () => [] },
                 salaryAdjustment: { findMany: async () => [] },
                 personDeduction: { findMany: async () => [] },
@@ -122,6 +125,7 @@ beforeEach(() => {
     db.transactions = 0
     db.candidates = []
     db.events = []
+    db.payslip = null
 })
 
 describe("the ending's own audit entry (LATER_CHANGES_PLAN.md §7.66, PR 5)", () => {
@@ -142,6 +146,29 @@ describe("the ending's own audit entry (LATER_CHANGES_PLAN.md §7.66, PR 5)", ()
         expect(ending()).toHaveLength(1)
         expect(ending()[0]).toMatchObject({ userId: null, superAdminId: "sa-1", links: [{ type: "EMPLOYMENT_EVENT", id: "ev-1" }] })
         expect(ending()[0].details.settlementId).toBeUndefined()
+    })
+})
+
+describe("a month's payment rolled back while a contract is being ended (LATER_CHANGES_PLAN.md §7.85)", () => {
+    const payslip = (status: string) => ({ netAmount: 900, carriedAmount: 0, excluded: false, lines: [], payrollRun: { status } })
+    const paid = { ...preview, paidSource: "PAYSLIP", paidMinor: 90_000, carriedMinor: 0 }
+
+    it("ends it with what it read as paid, still paid", async () => {
+        db.payslip = payslip("PAID")
+        await end(undefined, {}, paid)
+        expect(db.settled).toBe(true)
+    })
+
+    it("refuses it once the month isn't paid any more, so it never takes off money that wasn't", async () => {
+        db.payslip = payslip("APPROVED")
+        await expect(end(undefined, {}, paid)).rejects.toThrow("SETTLEMENT_PAID_CHANGED")
+        expect(db.settled).toBe(false)
+    })
+
+    it("and where it was marked paid meanwhile", async () => {
+        db.payslip = payslip("PAID")
+        await expect(end(undefined, {}, { ...preview, paidSource: "RUN_NOT_PAID" })).rejects.toThrow("SETTLEMENT_PAID_CHANGED")
+        expect(db.settled).toBe(false)
     })
 })
 

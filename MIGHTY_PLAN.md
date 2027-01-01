@@ -9273,15 +9273,18 @@ lists what goes back with the month, only what it has, with how many.
   approved again. A payday changed by hand, and a close of its own, stay.
 - **It's closed, with why:** marked paid (that goes back first), a later month
   approved, a payslip emailed, a final settlement worked out since from it, a
-  debt, salary advance or expense of it changed since, a task it paid rated
-  since, a difference in its attendance settled by hand, or its punches
-  deleted for their age. Payslips seen on employees' own pages don't close it.
+  debt, salary advance or expense of it changed since, a salary advance it
+  finished for someone who has another open now, where the company lets each
+  have one, a task it paid rated since, a difference in its attendance settled
+  by hand, or its punches deleted for their age. Payslips seen on employees' own pages don't close it.
 - **Only whoever approved the month, or marked it paid, is told.** An employee
   whose expense is due again isn't, and its "paid" notice isn't sent a second
   time when the month is approved again.
 - Each payslip is emailed with its month held as approved, so a rollback waits for
   it and finds it sent, and the rest stay unsent once it's a draft. A month is
   marked paid only while it's still approved.
+- Ending a contract reads what the month paid them again as it saves, so a
+  payment rolled back meanwhile is never taken off the final settlement.
 
 **3. Payslip notices (next).** Each employee is told their payslip is
 ready when its month is first approved, never the amount, and where the company
