@@ -9,7 +9,7 @@ import { Button, DataList, EmptyState, Field, FilterBar, ItemTitle, ListCard, Pa
 import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
 import { BUILT_IN_LABEL } from '@/lib/role-label'
-import { openWaiting, saveBlob } from '@/lib/mobile/files'
+import { saveMade } from '@/lib/mobile/files'
 import { countOf } from '@/lib/plural'
 import { fetcher } from '@/lib/swr-fetcher'
 import { useCan } from '@/lib/useCan'
@@ -53,23 +53,22 @@ export default function UsernamesPage() {
     // so it's loaded only when the file is asked for (F-20).
     const download = async () => {
         if (!people?.length) return
-        const of = `/api/users?locale=${locale}`
-        if (openWaiting(of)) return
         setExporting(true)
         try {
-            const { Workbook } = await import('exceljs')
-            const workbook = new Workbook()
-            const sheet = workbook.addWorksheet(t('usernames'), locale === 'ar' ? { views: [{ rightToLeft: true }] } : undefined)
-            sheet.columns = [
-                { header: t('name_label'), key: 'name', width: 30 },
-                { header: t('role_label'), key: 'role', width: 20 },
-                { header: t('username_label'), key: 'username', width: 25 },
-            ]
-            sheet.addRows(sheetRows(inOrder ?? people, roleWord, locale))
-            // exceljs writes files only in Node; in the browser it's built in memory and handed over.
-            const buffer = await workbook.xlsx.writeBuffer()
-            saveBlob(new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
-                fileName(t('usernames'), new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone), of)
+            await saveMade(async () => {
+                const { Workbook } = await import('exceljs')
+                const workbook = new Workbook()
+                const sheet = workbook.addWorksheet(t('usernames'), locale === 'ar' ? { views: [{ rightToLeft: true }] } : undefined)
+                sheet.columns = [
+                    { header: t('name_label'), key: 'name', width: 30 },
+                    { header: t('role_label'), key: 'role', width: 20 },
+                    { header: t('username_label'), key: 'username', width: 25 },
+                ]
+                sheet.addRows(sheetRows(inOrder ?? people, roleWord, locale))
+                // exceljs writes files only in Node; in the browser it's built in memory and handed over.
+                const buffer = await workbook.xlsx.writeBuffer()
+                return new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+            }, fileName(t('usernames'), new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone))
         } catch {
             showToast(t('usernames_export_failed'), 'error')
         } finally {

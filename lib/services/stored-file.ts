@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import { supabase } from "@/lib/storage"
+import { FILE_SIZE_HEADER } from "@/lib/stored-files"
 import { logoOnPlate } from "@/lib/tab-icon"
 
 const INLINE_FILE_TYPES = new Set(["application/pdf", "image/jpeg", "image/png", "image/gif", "image/webp"])
@@ -45,6 +46,7 @@ export async function sendStoredFile(path: string, filename?: string, { keep = f
             "Content-Type": inline ? data.type : "application/octet-stream",
             "Content-Disposition": name ? `${disposition}; filename*=UTF-8''${name}` : disposition,
             "Cache-Control": keep ? KEPT : "private, no-store",
+            [FILE_SIZE_HEADER]: String(data.size),
             "X-Content-Type-Options": "nosniff",
             // Chrome's PDF viewer refuses a sandboxed PDF, which runs nothing in the page's origin anyway.
             ...(data.type === "application/pdf" ? {} : { "Content-Security-Policy": "sandbox" }),

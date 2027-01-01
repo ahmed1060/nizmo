@@ -17,6 +17,7 @@
  */
 
 import { inNativeApp, onAppleHomeScreen } from "@/lib/mobile/native"
+import { FILE_SIZE_HEADER } from "@/lib/stored-files"
 
 export interface FilesPlugin {
     /** Shows a PDF; refused with NO_VIEWER where an Android phone has no app for one. */
@@ -33,11 +34,10 @@ export function filesPlugin(): FilesPlugin | null {
 }
 
 /**
- * A file to hand to the app: where Nizmo sends it from, or what the page made
- * itself, such as an Excel sheet. `of` says what that one was made from, such
- * as the address of its rows, company included, as its name doesn't.
+ * A file to hand to the phone: where Nizmo sends it from, what the page made
+ * itself, such as an Excel sheet, or what makes that.
  */
-export type AppFile = { from: string | Blob; name?: string; of?: string; save: boolean }
+export type AppFile = { from: string | Blob | (() => Promise<Blob>); name?: string; save: boolean }
 
 export type LinkLike = { href: string; target: string; dataset: DOMStringMap; getAttribute(name: string): string | null; hasAttribute(name: string): boolean }
 
@@ -98,21 +98,46 @@ function base64(blob: Blob): Promise<string> {
     })
 }
 
-type Get = (url: string) => Promise<Response>
+type Get = (url: string, init?: { signal?: AbortSignal }) => Promise<Response>
+
+/** What's known of a file while it comes: its name, and how much of it has come, where Nizmo said its size. */
+export type Arriving = { name?: string; got?: number; size?: number }
+
+/** A file's bytes as they come, saying so at each whole percent. */
+async function inParts(body: ReadableStream<Uint8Array>, type: string, size: number, say: (got: number) => void): Promise<Blob> {
+    const reader = body.getReader(), parts: BlobPart[] = []
+    let got = 0, said = 0
+    for (;;) {
+        const { done, value } = await reader.read()
+        if (done) return new Blob(parts, { type })
+        parts.push(value as BlobPart)
+        got += value.byteLength
+        const percent = Math.floor(got / size * 100)
+        if (percent > said) { said = percent; say(Math.min(got, size)) }
+    }
+}
 
 /**
  * The file itself, its type, and its name on the phone. Throws when it
  * couldn't be had: a refusal, no connection, or a page in place of a file,
  * as an ended session may send.
  */
-async function bring(file: AppFile, get: Get): Promise<{ blob: Blob; type: string; name: string }> {
+async function bring(file: AppFile, get: Get, { signal, arriving }: { signal?: AbortSignal; arriving?: (now: Arriving) => void } = {}): Promise<{ blob: Blob; type: string; name: string }> {
     let blob: Blob, sent: string | null = null
     if (typeof file.from === "string") {
-        const res = await get(file.from)
+        const res = await get(file.from, { signal })
         if (!res.ok) throw new Error(`The file wasn't sent (${res.status}).`)
-        blob = await res.blob()
         sent = sentName(res.headers.get("Content-Disposition"))
-    } else blob = file.from
+        const name = file.name ?? sent ?? undefined
+        const size = Number(res.headers.get(FILE_SIZE_HEADER))
+        if (arriving && size > 0 && res.body) {
+            arriving({ name, got: 0, size })
+            blob = await inParts(res.body, res.headers.get("Content-Type") ?? "", size, got => arriving({ name, got, size }))
+        } else {
+            arriving?.({ name })
+            blob = await res.blob()
+        }
+    } else blob = typeof file.from === "function" ? await file.from() : file.from
     const type = blob.type.split(";")[0].trim().toLowerCase()
     if (typeof file.from === "string" && (type === "text/html" || type === "application/json")) throw new Error("That isn't a file.")
 
@@ -153,8 +178,10 @@ export function homeShareSheet(): ShareSheet | null {
 }
 
 /** The file as the share sheet takes it. Throws when it couldn't be had, as handOver does. */
-export async function fileToShare(file: AppFile, get: Get = fetch): Promise<File> {
-    const { blob, type, name } = await bring(file, get)
+export async function fileToShare(file: AppFile, { get = fetch, ...more }: {
+    get?: Get; signal?: AbortSignal; arriving?: (now: Arriving) => void
+} = {}): Promise<File> {
+    const { blob, type, name } = await bring(file, get, more)
     return new File([blob], name, { type: type || "application/octet-stream" })
 }
 
@@ -162,7 +189,7 @@ export async function fileToShare(file: AppFile, get: Get = fetch): Promise<File
  * Opens the share sheet with the file, saying how it ended. "press-again"
  * when the press was too long ago: a browser opens it only within seconds of
  * one, which a slow connection can use up while the file comes. Nothing may
- * be awaited between that second press and this.
+ * be awaited between the next press and this.
  */
 export async function shareFile(sheet: ShareSheet, file: File): Promise<"shared" | "closed" | "press-again"> {
     try {
@@ -176,36 +203,6 @@ export async function shareFile(sheet: ShareSheet, file: File): Promise<"shared"
     }
 }
 
-/** How long a file that came too late for its press waits for the next one. */
-const WAITS_MS = 60_000
-
-let waiting: { key: string | undefined; file: File; until: number } | null = null
-
-/** What says it's the same file pressed again: where it comes from, or what the page made it from. */
-const keyOf = (file: AppFile) => (typeof file.from === "string" ? file.from : file.of)
-
-/** Keeps a file that came too late for its press ("press-again"), for the next press on it. */
-export function keepWaiting(file: AppFile, ready: File): void {
-    waiting = { key: keyOf(file), file: ready, until: Date.now() + WAITS_MS }
-}
-
-/** The file that waits, where it's this one, or null. It's given once: after that it's had again. */
-export function takeWaiting(file: AppFile): File | null {
-    const kept = waiting
-    waiting = null
-    return kept && kept.key !== undefined && kept.key === keyOf(file) && Date.now() < kept.until ? kept.file : null
-}
-
-/**
- * Opens the file the page made from this, if it came too late for its press
- * and waits. Asked first thing in the press, before the page makes it again,
- * which would be too late again.
- */
-export function openWaiting(of: string): boolean {
-    if (waiting?.key !== of || Date.now() >= waiting.until) return false
-    return giveToApp({ from: waiting.file, name: waiting.file.name, of, save: true })
-}
-
 /** What components/AppFiles.tsx listens for, beside presses on links. */
 export const APP_FILE_EVENT = "nizmo:app-file"
 
@@ -216,9 +213,16 @@ export function giveToApp(file: AppFile): boolean {
     return true
 }
 
-/** Saves what the page made, such as an Excel sheet, under this name. Its press asks openWaiting(of) first. */
-export function saveBlob(blob: Blob, name: string, of: string): void {
-    if (giveToApp({ from: blob, name, of, save: true })) return
+/**
+ * Saves a file the page makes itself, such as an Excel sheet, under this name.
+ * Throws when it couldn't be made, for the page to say so; on an iPhone's home
+ * screen the window that waits for it (home-files.ts) says it, and has it made
+ * again.
+ */
+export async function saveMade(make: () => Promise<Blob>, name: string): Promise<void> {
+    if (homeShareSheet()) { giveToApp({ from: make, name, save: true }); return }
+    const blob = await make()
+    if (giveToApp({ from: blob, name, save: true })) return
     const url = URL.createObjectURL(blob)
     const link = document.createElement("a")
     link.href = url

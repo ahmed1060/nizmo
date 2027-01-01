@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { readFileSync } from "node:fs"
-import { filesPlugin, fileToShare, giveToApp, handOver, homeShareSheet, phoneFileName, pressedFile, saveBlob, sentName, shareFile, type FilesPlugin, type LinkLike } from "./files"
+import { filesPlugin, fileToShare, giveToApp, handOver, homeShareSheet, phoneFileName, pressedFile, saveMade, sentName, shareFile, type FilesPlugin, type LinkLike } from "./files"
 
 /**
  * Files inside the app (LATER_CHANGES_PLAN.md §7.77): which pressed links are
@@ -165,11 +165,20 @@ describe("the site on an iPhone's home screen", () => {
         on({ userAgent: IPHONE, standalone: true, canShare: () => false }); none()
     })
 
-    it("takes what the page made itself too, such as the usernames", () => {
+    it("takes what the page makes itself too, such as the usernames, before it's made", async () => {
         const handed = on({ userAgent: IPHONE, standalone: true })
-        const sheet = new Blob(["file"])
-        saveBlob(sheet, "names.xlsx", "/api/names")
-        expect(handed).toEqual([{ from: sheet, name: "names.xlsx", of: "/api/names", save: true }])
+        const make = async () => new Blob(["file"])
+        await saveMade(make, "names.xlsx")
+        expect(handed).toEqual([{ from: make, name: "names.xlsx", save: true }])
+    })
+
+    it("in the app, it's made first, for the page to say if it couldn't be", async () => {
+        const made = new Blob(["file"])
+        const handed = on({ userAgent: IPHONE }, { window: { Capacitor: { isNativePlatform: () => true, Plugins: { NizmoFiles: {} } } } })
+        await saveMade(async () => made, "names.xlsx")
+        expect(handed).toEqual([{ from: made, name: "names.xlsx", save: true }])
+        await expect(saveMade(async () => { throw new Error("No memory.") }, "names.xlsx")).rejects.toThrow("No memory.")
+        expect(handed).toHaveLength(1)
     })
 
     const url = "https://nizmo.example.com/api/payroll/2026/12/export"
@@ -178,15 +187,15 @@ describe("the site on an iPhone's home screen", () => {
 
     it("gives the sheet the file under its own name and type", async () => {
         const xlsx = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-        const file = await fileToShare({ from: url, save: true }, sends(xlsx, 'attachment; filename="payroll_2026-12_approved_en.xlsx"'))
+        const file = await fileToShare({ from: url, save: true }, { get: sends(xlsx, 'attachment; filename="payroll_2026-12_approved_en.xlsx"') })
         expect([file.name, file.type, await file.text()]).toEqual(["payroll_2026-12_approved_en.xlsx", xlsx, "file"])
-        expect((await fileToShare({ from: url, name: "إيصال", save: false }, sends("application/pdf"))).name).toBe("إيصال.pdf")
+        expect((await fileToShare({ from: url, name: "إيصال", save: false }, { get: sends("application/pdf") })).name).toBe("إيصال.pdf")
     })
 
     it("gives it nothing that isn't the file: a refusal, or a page sent in its place", async () => {
-        await expect(fileToShare({ from: url, save: true }, sends("application/pdf", undefined, 403))).rejects.toThrow()
-        await expect(fileToShare({ from: url, save: true }, sends("text/html; charset=utf-8"))).rejects.toThrow()
-        await expect(fileToShare({ from: url, save: true }, sends("application/json"))).rejects.toThrow()
+        await expect(fileToShare({ from: url, save: true }, { get: sends("application/pdf", undefined, 403) })).rejects.toThrow()
+        await expect(fileToShare({ from: url, save: true }, { get: sends("text/html; charset=utf-8") })).rejects.toThrow()
+        await expect(fileToShare({ from: url, save: true }, { get: sends("application/json") })).rejects.toThrow()
     })
 
     it("says how the sheet ended: shared, closed, or opened too long after the press", async () => {
