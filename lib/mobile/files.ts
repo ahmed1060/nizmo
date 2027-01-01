@@ -32,8 +32,12 @@ export function filesPlugin(): FilesPlugin | null {
     return cap?.isNativePlatform?.() ? (cap.Plugins?.NizmoFiles as FilesPlugin | undefined) ?? null : null
 }
 
-/** A file to hand to the app: where Nizmo sends it from, or what the page made itself, such as an Excel sheet. */
-export type AppFile = { from: string | Blob; name?: string; save: boolean }
+/**
+ * A file to hand to the app: where Nizmo sends it from, or what the page made
+ * itself, such as an Excel sheet. `of` says what that one was made from, such
+ * as the address of its rows, company included, as its name doesn't.
+ */
+export type AppFile = { from: string | Blob; name?: string; of?: string; save: boolean }
 
 export type LinkLike = { href: string; target: string; dataset: DOMStringMap; getAttribute(name: string): string | null; hasAttribute(name: string): boolean }
 
@@ -172,6 +176,36 @@ export async function shareFile(sheet: ShareSheet, file: File): Promise<"shared"
     }
 }
 
+/** How long a file that came too late for its press waits for the next one. */
+const WAITS_MS = 60_000
+
+let waiting: { key: string | undefined; file: File; until: number } | null = null
+
+/** What says it's the same file pressed again: where it comes from, or what the page made it from. */
+const keyOf = (file: AppFile) => (typeof file.from === "string" ? file.from : file.of)
+
+/** Keeps a file that came too late for its press ("press-again"), for the next press on it. */
+export function keepWaiting(file: AppFile, ready: File): void {
+    waiting = { key: keyOf(file), file: ready, until: Date.now() + WAITS_MS }
+}
+
+/** The file that waits, where it's this one, or null. It's given once: after that it's had again. */
+export function takeWaiting(file: AppFile): File | null {
+    const kept = waiting
+    waiting = null
+    return kept && kept.key !== undefined && kept.key === keyOf(file) && Date.now() < kept.until ? kept.file : null
+}
+
+/**
+ * Opens the file the page made from this, if it came too late for its press
+ * and waits. Asked first thing in the press, before the page makes it again,
+ * which would be too late again.
+ */
+export function openWaiting(of: string): boolean {
+    if (waiting?.key !== of || Date.now() >= waiting.until) return false
+    return giveToApp({ from: waiting.file, name: waiting.file.name, of, save: true })
+}
+
 /** What components/AppFiles.tsx listens for, beside presses on links. */
 export const APP_FILE_EVENT = "nizmo:app-file"
 
@@ -182,9 +216,9 @@ export function giveToApp(file: AppFile): boolean {
     return true
 }
 
-/** Saves what the page made, such as an Excel sheet, under this name. */
-export function saveBlob(blob: Blob, name: string): void {
-    if (giveToApp({ from: blob, name, save: true })) return
+/** Saves what the page made, such as an Excel sheet, under this name. Its press asks openWaiting(of) first. */
+export function saveBlob(blob: Blob, name: string, of: string): void {
+    if (giveToApp({ from: blob, name, of, save: true })) return
     const url = URL.createObjectURL(blob)
     const link = document.createElement("a")
     link.href = url

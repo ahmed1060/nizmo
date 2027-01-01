@@ -23,16 +23,18 @@ describe("a press on a file, on an iPhone's home screen", () => {
     let shared: string[]
     let asked: string[]
     let share: () => Promise<void>
+    let listeners: Record<string, (e: unknown) => void>
 
     beforeEach(async () => {
         toasts.length = 0
         shared = []
         asked = []
         share = async () => { }
-        const listeners: Record<string, (e: unknown) => void> = {}
+        listeners = {}
         vi.stubGlobal("window", {
             location: { href: HERE }, matchMedia: () => ({ matches: true }), removeEventListener: () => { },
             addEventListener: (name: string, run: (e: unknown) => void) => { listeners[name] = run },
+            dispatchEvent: (e: CustomEvent) => { listeners[e.type](e) },
         })
         vi.stubGlobal("navigator", {
             userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_4 like Mac OS X)", maxTouchPoints: 5, standalone: true, canShare: () => true,
@@ -97,6 +99,36 @@ describe("a press on a file, on an iPhone's home screen", () => {
         press()
         await settle()
         expect(asked).toHaveLength(2)
+    })
+
+    it("so does a file the page makes itself, which isn't made again for it", async () => {
+        const { openWaiting, saveBlob } = await import("./mobile/files")
+        let made = 0
+        // As the usernames' and the expense statement's buttons do.
+        const pressButton = async (of: string) => {
+            if (openWaiting(of)) return
+            await settle()
+            made++
+            saveBlob(new Blob(["file"]), "names.xlsx", of)
+        }
+        share = async () => { throw refusal("NotAllowedError") }
+        await pressButton("/api/names?companyId=a")
+        await settle()
+        expect(toasts).toEqual(["app_file_ready"])
+        share = async () => { }
+        void pressButton("/api/names?companyId=a")
+        expect(shared).toEqual(["names.xlsx", "names.xlsx"])
+        expect(made).toBe(1)
+        await settle()
+        // Once only, and never for another company's, of the same name.
+        await pressButton("/api/names?companyId=a")
+        await settle()
+        expect(made).toBe(2)
+        share = async () => { throw refusal("NotAllowedError") }
+        await pressButton("/api/names?companyId=a")
+        await settle()
+        await pressButton("/api/names?companyId=b")
+        expect(made).toBe(4)
     })
 
     it("another file isn't given the one that waits", async () => {

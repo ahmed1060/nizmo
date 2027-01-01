@@ -3,13 +3,10 @@
 import { useEffect, useRef } from 'react'
 import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
-import { APP_FILE_EVENT, fileToShare, filesPlugin, handOver, homeShareSheet, pressedFile, shareFile, type AppFile, type FilesPlugin, type ShareSheet } from '@/lib/mobile/files'
+import { APP_FILE_EVENT, fileToShare, filesPlugin, handOver, homeShareSheet, keepWaiting, pressedFile, shareFile, takeWaiting, type AppFile, type FilesPlugin, type ShareSheet } from '@/lib/mobile/files'
 
 /** Said only when a file takes longer than this to come: most don't. */
 const SLOW_MS = 600
-
-/** How long a file that came too late for its press waits for the next one. */
-const READY_MS = 60_000
 
 /**
  * Where the phone has to open a file itself (LATER_CHANGES_PLAN.md §7.77): a
@@ -23,8 +20,6 @@ export default function AppFiles() {
     const { t } = useLanguage()
     const { showToast } = useToast()
     const busy = useRef(false)
-    // Came after its press had run out: the next press on the same link opens it at once.
-    const ready = useRef<{ from: string; file: File; until: number } | null>(null)
 
     useEffect(() => {
         const plugin = filesPlugin()
@@ -41,9 +36,8 @@ export default function AppFiles() {
             else if (end === 'no-viewer') showToast(t('app_file_no_viewer'), 'error')
         }
         const toSheet = async (phone: ShareSheet, file: AppFile, quiet: () => void) => {
-            const kept = ready.current
-            ready.current = null
-            const here = kept && kept.from === file.from && Date.now() < kept.until ? kept.file : null
+            // Came after its last press had run out: this one opens it at once.
+            const here = takeWaiting(file)
             const shared = here ?? await fileToShare(file)
             quiet()
             // The sheet covers the page, and some iPhones never say that it closed: the next press mustn't wait for that.
@@ -51,7 +45,7 @@ export default function AppFiles() {
             if (await shareFile(phone, shared) !== 'press-again') return
             // Refused straight from a press too: another one wouldn't help.
             if (here) throw new Error('The share sheet was refused.')
-            if (typeof file.from === 'string') ready.current = { from: file.from, file: shared, until: Date.now() + READY_MS }
+            keepWaiting(file, shared)
             showToast(t('app_file_ready'), 'info')
         }
 

@@ -11,7 +11,7 @@ import { useCompany } from '@/context/CompanyContext'
 import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
 import { EXPENSE_STATEMENT_LIMIT, type ExpenseStatement } from '@/lib/expense-statement'
-import { saveBlob } from '@/lib/mobile/files'
+import { openWaiting, saveBlob } from '@/lib/mobile/files'
 import { fetcher, type SWRError } from '@/lib/swr-fetcher'
 import { useCan, useViewer } from '@/lib/useCan'
 
@@ -44,7 +44,7 @@ export default function ExpenseStatementPage() {
     }
 
     const download = async () => {
-        if (!statement || exporting) return
+        if (!statement || !key || exporting || openWaiting(key)) return
         setExporting(true)
         try {
             const [{ Workbook }, { writeExpenseStatement }] = await Promise.all([import('exceljs'), import('@/lib/expense-statement-excel')])
@@ -52,7 +52,7 @@ export default function ExpenseStatementPage() {
             writeExpenseStatement(workbook, statement, t, locale)
             const buffer = await workbook.xlsx.writeBuffer()
             saveBlob(new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
-                `${t('expense_statement_title')} ${statement.period.from} – ${statement.period.to}.xlsx`)
+                `${t('expense_statement_title')} ${statement.period.from} – ${statement.period.to}.xlsx`, key)
         } catch {
             showToast(t('expense_statement_export_failed'), 'error')
         } finally {

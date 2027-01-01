@@ -168,8 +168,8 @@ describe("the site on an iPhone's home screen", () => {
     it("takes what the page made itself too, such as the usernames", () => {
         const handed = on({ userAgent: IPHONE, standalone: true })
         const sheet = new Blob(["file"])
-        saveBlob(sheet, "names.xlsx")
-        expect(handed).toEqual([{ from: sheet, name: "names.xlsx", save: true }])
+        saveBlob(sheet, "names.xlsx", "/api/names")
+        expect(handed).toEqual([{ from: sheet, name: "names.xlsx", of: "/api/names", save: true }])
     })
 
     const url = "https://nizmo.example.com/api/payroll/2026/12/export"
