@@ -1,4 +1,5 @@
 import { addDays } from "./attendance/calendar"
+import { requestsWaiting, unreviewedIn, waitingInAll, type SomeWaits } from "./payroll-waits"
 
 /**
  * What has to be true before a month can be frozen.
@@ -19,11 +20,12 @@ export interface ApprovalInput {
     /** Nobody to pay is not an error, but it is worth refusing by accident. */
     includedCount: number
     /**
-     * Days of the month, for people on the register, still incomplete or a
-     * departure to confirm, once attendance reaches the month's payroll
-     * (ATTENDANCE_PLAN.md §6.9, decision 14, PR 276): how many, and whose.
+     * What of the month, for people on the register, still waits for a
+     * decision (LATER_CHANGES_PLAN.md §7.85): days incomplete or a departure to
+     * confirm (ATTENDANCE_PLAN.md §6.9, decision 14, PR 276), lateness and
+     * absence nobody reviewed, requests, and expenses.
      */
-    daysToSettle: WaitingDays
+    waiting: Waiting
     /**
      * The month's attendance period's last day, and today, both in the
      * company's calendar (LATER_CHANGES_PLAN.md §7.10, PR 430): approving
@@ -35,12 +37,11 @@ export interface ApprovalInput {
 }
 
 /**
- * What waits, as a refusal hands it back: how many and whose, and, from the
- * server, how many of each kind and the first of them (review on PR 276), so
- * the window can show them even when the register read again can't.
+ * What waits, as a refusal hands it back: how much of each kind, whose days,
+ * and, from the server, the first of them (review on PR 276), so the window
+ * can show them even when the register read again can't.
  */
-export type WaitingDays = {
-    count: number
+export type Waiting = SomeWaits & {
     names: string[]
     taskCheckIns?: import("./services/attendance-payroll").TaskCheckInToSettle[]
     byStatus?: { INCOMPLETE: number; TO_CONFIRM: number }
@@ -50,7 +51,7 @@ export type WaitingDays = {
 export type ApprovalRefusal =
     | { code: "ALREADY_APPROVED"; message: string }
     | { code: "CANNOT_COMPUTE"; message: string; names: string[] }
-    | { code: "DAYS_TO_SETTLE"; message: string; names: string[]; waiting: WaitingDays }
+    | { code: "DAYS_TO_SETTLE"; message: string; names: string[]; waiting: Waiting }
     | { code: "SUSPENSION_UNDECIDED"; message: string; names: string[] }
     | { code: "NOBODY_TO_PAY"; message: string }
     | { code: "PERIOD_NOT_OVER"; message: string; from: string }
@@ -121,10 +122,10 @@ export function checkApproval(input: ApprovalInput): ApprovalVerdict {
         }
     }
 
-    // Refused: such a day is charged nothing until somebody
-    // settles it, so approving now would pay it as worked, by default rather
-    // than by anybody's decision.
-    if (input.daysToSettle.count > 0) return { ok: false, refusal: settleRefusal(input.daysToSettle) }
+    // Refused: approving decides nothing by itself (LATER_CHANGES_PLAN.md §7.85). A
+    // day nobody settled would be paid as worked, and a request nobody
+    // answered taken as refused, by default rather than by anybody's decision.
+    if (waitingInAll(input.waiting) > 0) return { ok: false, refusal: settleRefusal(input.waiting) }
 
     // Refused until each is decided (LATER_CHANGES_PLAN.md §7.71). It used to
     // take a tick that said the approver knew they were being paid; the owner
@@ -159,19 +160,22 @@ export function undecidedRefusal(pending: ApprovalInput["pendingDecisions"]): Ap
 }
 
 /**
- * Days of the month still to settle: a punch missing, or a departure to
- * confirm (ATTENDANCE_PLAN.md §6.9, §12.1, PR 276). Also what approval's
- * transaction answers when its own last recompute finds one.
+ * What of the month still waits for a decision (LATER_CHANGES_PLAN.md §7.85;
+ * ATTENDANCE_PLAN.md §6.9, §12.1, PR 276). Also what approval's transaction
+ * answers when its own last recompute finds some.
  */
-export function settleRefusal(waiting: WaitingDays): ApprovalRefusal {
-    const { count, names } = waiting
+export function settleRefusal(waiting: Waiting): ApprovalRefusal {
+    const of = (n: number, one: string, many: string) => (n > 0 ? [`${n} ${n === 1 ? one : many}`] : [])
+    const what = [
+        ...of(waiting.count ?? 0, "day to settle", "days to settle"),
+        ...of(unreviewedIn(waiting.unreviewed), "late arrival, early leave or absence not reviewed", "late arrivals, early leaves and absences not reviewed"),
+        ...of(requestsWaiting(waiting.requests) + (waiting.nizmoCheckIns ?? 0), "request not decided", "requests not decided"),
+        ...of(waiting.expenses ?? 0, "expense not approved", "expenses not approved"),
+    ]
     return {
         code: "DAYS_TO_SETTLE",
-        message: waiting.taskCheckIns?.length
-            ? `${count} ${count === 1 ? "day needs" : "days need"} attention before payroll can be approved. Review the task check-ins and settle any outstanding attendance exceptions.`
-            : `${count} ${count === 1 ? "day" : "days"} of this month still ${count === 1 ? "waits" : "wait"} on a scan or a decision: a punch missing, or a departure to confirm. ` +
-            `Each would be charged nothing, so settle them on attendance's Exceptions screen before approving.`,
-        names,
+        message: `This month still waits for decisions: ${what.join(", ")}. Nothing is approved or rejected by itself, so decide each, then approve.`,
+        names: waiting.names,
         waiting,
     }
 }

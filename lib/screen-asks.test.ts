@@ -729,6 +729,9 @@ const SCREENS: Record<string, Screen> = {
                 gates: ["? p.canFor('attendance.correct', punch.userId, leaderOf.get(punch.userId) ?? null)", "const mayWithdraw = (punch: Punch) => mayCorrect(punch) && punch.userId !== me", "const withdrawButton = (x: Punch) => (mayWithdraw(x) ?"] },
             "POST /api/attendance/decisions": { when: ["attendance.correct"], routeChecks: PUNCH_ACCESS,
                 gates: [CORRECTS_ROW, "const decisionButtons = (row: Row, subject: Subject) => corrects(row) ? (", "const settle = (r: Row) => (corrects(r) ? ("] },
+            // Everything nobody reviewed, deducted at once, for whoever corrects anyone.
+            "POST /api/attendance/decisions/all": { when: ["attendance.correct"], routeChecks: PUNCH_ACCESS,
+                gates: ["const deductible = p.scope('attendance.correct') ? data?.deductible : null", "action={mayDeductAll && <Button disabled={action.running} onClick={() => setDeductingAll(listUrl)}>"] },
             "DELETE /api/attendance/decisions/[x]": { when: ["attendance.correct"], routeChecks: PUNCH_ACCESS, gates: [CORRECTS_ROW, "const undo = (d: Decided) => (corrects(d) ? ("] },
             // An absent day turned into leave, or the leave asked for that covers it approved: both correcting them and approving their leave.
             "POST /api/attendance/absence-leave": { when: ["attendance.correct", "dayoff.approve"], routeChecks: PUNCH_ACCESS, gates: [CORRECTS_ROW, APPROVES_LEAVE, LEAVE_BUTTON] },

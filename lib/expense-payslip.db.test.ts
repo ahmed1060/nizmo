@@ -136,11 +136,21 @@ describe.skipIf(!ADMIN_URL)("expenses paid back on the next payslip, in Postgres
     })
 
     describe("Pay back", () => {
-        it("offers this payroll month's payslip, or the next one's once this one is approved", async () => {
+        it("offers the payslip of the month it was spent in, or the next one's once that one is approved", async () => {
             const id = await approved("e1", "180.00")
             expect((await Expenses.payBackFor(id, AMAL())).payslip).toEqual({ year: 2026, month: 11 })
             await approve(11)
             expect((await Expenses.payBackFor(id, AMAL())).payslip).toEqual({ year: 2026, month: 12 })
+        })
+
+        it("goes by the day it was spent, not the day it's approved or paid back (LATER_CHANGES_PLAN.md §7.85)", async () => {
+            const id = await approved("e1", "180.00")
+            await db.query(`UPDATE "Expense" SET "spentOn" = '2026-10-29' WHERE id = $1`, [id])
+            expect((await Expenses.payBackFor(id, AMAL())).payslip).toEqual({ year: 2026, month: 10 })
+            await approve(10)
+            expect((await Expenses.payBackFor(id, AMAL())).payslip).toEqual({ year: 2026, month: 11 })
+            await pay(id, "PAYSLIP")
+            expect(await stateOf(id)).toMatchObject({ way: "PAYSLIP", year: 2026, month: 11 })
         })
 
         it("offers no payslip where the company has no payroll, or whose it is has left, and refuses one", async () => {

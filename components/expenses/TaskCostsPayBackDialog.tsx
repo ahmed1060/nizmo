@@ -94,7 +94,7 @@ export default function TaskCostsPayBackDialog({ filters, scope, onClose, onReco
         const method = selected === 'CUSTODY'
             ? { way: selected, ...(first && { fromCustody: part }), seenByRecipient: Object.fromEntries(preview.offers.map(offer => [offer.userId, offer.running])) }
             : selected === 'PAYSLIP'
-            ? { way: selected, seenByRecipient: Object.fromEntries(preview.offers.map(offer => [offer.userId, offer.payslip])) }
+            ? { way: selected, seenByCost: Object.fromEntries(preview.rows.map(row => [row.costId, row.payslip])) }
             : { way: selected }
         const answered = onRecording()
         try {
@@ -137,15 +137,18 @@ export default function TaskCostsPayBackDialog({ filters, scope, onClose, onReco
                 {groups.size === 0 ? <p>{t('costs_pay_no_items')}</p> : <>
                     <Rows label={t('expenses_pay_back')}>
                         {[...groups.entries()].map(([id, group]) => {
-                            const offer = preview.offers.find(found => found.userId === id)
+                            // Each is for the payslip of the day it was added: named once where they share it, else with each.
+                            const months = selected === 'PAYSLIP' ? group.rows.map(row => row.payslip && payslipMonthName(row.payslip, locale)) : []
+                            const shared = new Set(months).size === 1 ? months[0] : null
                             return <Row key={id} title={<bdi>{group.recipient}</bdi>}
                                 detail={countOf(t, locale, group.rows.length, 'task_costs')}
                                 note={[
-                                    ...group.rows.map(row => <span key={row.costId}>
+                                    ...group.rows.map((row, at) => <span key={row.costId}>
                                         {t('costs_pay_cost_line').replace('{amount}', money(row.amount)).split('{cost}').flatMap((piece, i) =>
                                             i === 0 ? [piece] : [<bdi key={i}>{row.description ? `${row.title} (${row.description})` : row.title}</bdi>, piece])}
+                                        {!shared && months[at] && ` (${months[at]})`}
                                     </span>),
-                                    selected === 'PAYSLIP' && offer?.payslip ? payslipMonthName(offer.payslip, locale) : null,
+                                    shared,
                                 ]}
                                 end={<strong className="ui-num">{money(group.amount)}</strong>} />
                         })}

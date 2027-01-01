@@ -69,13 +69,15 @@ export async function autoReimburseNewTaskCosts(tx: Prisma.TransactionClient, id
         let month: PayrollMonthOf | null = null
         let balance: number | null = null
         let failure: string | null = null
+        // The day it was added, which is the day it's kept as spent.
+        const day = calendarDateStr(cost.createdAt, company.timezone)
         if (!payable || !person || person.status === "DELETED") {
             failure = "REIMBURSEMENT_RECIPIENT_UNAVAILABLE"
         } else if (way === "CUSTODY") {
             balance = await CashAdvanceService.runningForReimbursement(companyId, person.id, tx)
             if (balance === null) failure = "CASH_ADVANCES_OFF"
         } else {
-            month = await ExpenseService.payslipMonthOf(tx, companyId, person)
+            month = await ExpenseService.payslipMonthOf(tx, companyId, person, day)
             if (!month) failure = "EXPENSE_PAYSLIP_UNAVAILABLE"
         }
         if (failure || !payable) {
@@ -83,7 +85,6 @@ export async function autoReimburseNewTaskCosts(tx: Prisma.TransactionClient, id
             continue
         }
 
-        const day = calendarDateStr(cost.createdAt, company.timezone)
         const amount = payable.amount.toFixed(2)
         const ledger = await tx.expense.create({
             data: {

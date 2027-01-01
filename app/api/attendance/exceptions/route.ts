@@ -34,6 +34,9 @@ export const GET = withStandardHandler(async (req, session) => {
         unmatched: correctsCompany(session, access.companyId),
         leave,
     })
+    // What "Deduct all per policy" would take, for whoever corrects anyone (LATER_CHANGES_PLAN.md §7.85).
+    const corrects = decidesFor(session, "attendance.correct")
+    const deductible = corrects ? await AttendanceExceptionService.deductible(access.companyId, { from, to, userId }, corrects, session.user.id) : null
     // What a day cost is a share of that person's salary: theirs to see, and
     // others' only where salary.view reaches them — as on the days list
     // (review on #15). So is what a mission day pays (PR 287).
@@ -49,6 +52,7 @@ export const GET = withStandardHandler(async (req, session) => {
     const faceOverdue = decidesFace ? (await FaceVerificationService.overdueReverifications(access.companyId)).filter(o => o.userId !== me).length : null
     return ApiResponse.success({
         ...out,
+        deductible,
         counts: { ...out.counts, faceOverdue },
         decided: out.decided.map(d => (d.leave && !seesLeave(d) ? { ...d, leave: {} } : d)),
         late: redact(out.late), early: redact(out.early), absent: redact(out.absent), incomplete: redact(out.incomplete), overtime: redact(out.overtime),

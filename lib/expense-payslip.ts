@@ -18,13 +18,13 @@ export const EXPENSES_LINE_LABEL = "Expenses paid back"
 export type PayrollMonthOf = { year: number; month: number }
 
 /**
- * The month it's added to: the payroll month today falls in, or the one
- * after where that one is approved or paid, as a salary advance's first
- * installment is found.
+ * The month it's added to: the payroll month it was spent in, whenever it was
+ * added or approved, or, that one closed, the first still open: the one after
+ * the latest approved (or paid), null where none has been.
  */
-export function payslipMonthFor(thisMonth: PayrollMonthOf, thisMonthApproved: boolean): PayrollMonthOf {
-    if (!thisMonthApproved) return thisMonth
-    return thisMonth.month === 12 ? { year: thisMonth.year + 1, month: 1 } : { year: thisMonth.year, month: thisMonth.month + 1 }
+export function payslipMonthFor(spentIn: PayrollMonthOf, latestApproved: PayrollMonthOf | null): PayrollMonthOf {
+    if (!latestApproved || !takenIn(spentIn, latestApproved)) return spentIn
+    return latestApproved.month === 12 ? { year: latestApproved.year + 1, month: 1 } : { year: latestApproved.year, month: latestApproved.month + 1 }
 }
 
 /**

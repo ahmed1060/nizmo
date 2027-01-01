@@ -17,6 +17,16 @@ export const WHATS_NEW: WhatsNewItem[] = [
     },
     {
         on: "2027-01-01",
+        en: "A month's payroll is now approved only once everything in it is decided, and approving no longer rejects anything by itself. Its window lists what's left, such as overtime, leave, missing punches, unreviewed lateness and absence, and expenses paid on a payslip, and each opens where it's decided. In Attendance's Exceptions, Deduct all per policy takes every late arrival, early leave and absence nobody reviewed at once, and any of them can still be undone.",
+        ar: "أصبح اعتماد رواتب الشهر ممكنًا فقط بعد البتّ في كل ما يخصه، ولم يعد الاعتماد يرفض شيئًا تلقائيًا. وتعرض نافذته ما تبقّى، مثل العمل الإضافي والإجازات والبصمات الناقصة والتأخير والغياب دون مراجعة والمصروفات التي تُصرف مع الراتب، ويفتح كل منها مكان البتّ فيه. وفي الاستثناءات بصفحة الحضور، يخصم زر «خصم الكل حسب السياسة» كل تأخير وانصراف مبكر وغياب لم تتم مراجعته دفعة واحدة، ويمكن التراجع عن أي منها.",
+    },
+    {
+        on: "2027-01-01",
+        en: "An expense paid back on a payslip now goes to the month it was spent in, whenever it was added or approved. If that month's payroll is already approved, it goes to the next one still open.",
+        ar: "أصبح المصروف الذي يُصرف مع الراتب يُضاف إلى الشهر الذي دُفع فيه، أيًا كان وقت إضافته أو الموافقة عليه. وإذا كانت رواتب ذلك الشهر قد اعتُمدت، يُضاف إلى أول شهر لم يُعتمد بعد.",
+    },
+    {
+        on: "2027-01-01",
         en: "A month's payroll now downloads as an Excel file, in the language the page is in. Its total adds up earnings, deductions, net and what's carried as debt, each under its own column. A second sheet lists each person's deductions one by one, with a subtotal.",
         ar: "أصبح كشف رواتب الشهر يُنزَّل كملف Excel بلغة الصفحة. ويجمع سطر الإجمالي المستحقات والخصومات والصافي والمرحّل كدين، كلٌّ تحت عموده. وتعرض ورقة ثانية خصومات كل موظف بالتفصيل، ثم إجماليها الفرعي.",
     },

@@ -1239,15 +1239,16 @@ These are built once, in the building-blocks PR, and every page uses them
     Cancel is off, the main button is busy, and Escape or a click outside
     does nothing, since what was sent can't be called off.
   - One that can't go ahead until something is settled elsewhere, such as
-    approving a month's payroll while days of it wait on a scan or a
+    approving a month's payroll while anything of it waits for a
     decision, says so in place of asking: why, in a sentence, then what
-    waits, a row for each that opens where it's settled, and Close in place
+    waits, each kind under a heading of its own, a row for each, or for how
+    many, that opens where it's settled, and Close in place
     of the button that would do it. Settled and opened again, it asks as
     any confirmation does. Refused because something came to wait after it
     opened, it stays open and shows what waits. What only needs knowing,
-    such as requests not yet decided that the action doesn't wait for,
-    follows under a heading of its own, a row for each kind with how many,
-    opening where they're decided, whether it can go ahead or not.
+    such as scans with no employee, which the action doesn't wait for,
+    follows the question under a heading of its own that says so, a row
+    for each kind with how many, once nothing else waits.
   - One that records money owed, such as ending a contract, shows what
     it would record before it does: the statement's own lines, totals and
     notes (Document, below), under a heading of its own, as the statement

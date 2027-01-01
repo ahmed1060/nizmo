@@ -16,10 +16,15 @@ import { ar } from "./translations/ar"
  */
 
 describe("the month it's added to", () => {
-    it("is the payroll month today falls in, or the next where that one is approved", () => {
-        expect(payslipMonthFor({ year: 2026, month: 11 }, false)).toEqual({ year: 2026, month: 11 })
-        expect(payslipMonthFor({ year: 2026, month: 11 }, true)).toEqual({ year: 2026, month: 12 })
-        expect(payslipMonthFor({ year: 2026, month: 12 }, true)).toEqual({ year: 2027, month: 1 })
+    it("is the payroll month it was spent in, or the first still open once that one is approved (LATER_CHANGES_PLAN.md §7.85)", () => {
+        const november = { year: 2026, month: 11 }
+        expect(payslipMonthFor(november, null)).toEqual(november)
+        expect(payslipMonthFor(november, { year: 2026, month: 10 })).toEqual(november)
+        // Closed, or a later one is: the first after the latest approved.
+        expect(payslipMonthFor(november, november)).toEqual({ year: 2026, month: 12 })
+        expect(payslipMonthFor(november, { year: 2026, month: 12 })).toEqual({ year: 2027, month: 1 })
+        // One spent after the latest approved month is its own month's, never one before it.
+        expect(payslipMonthFor({ year: 2027, month: 1 }, november)).toEqual({ year: 2027, month: 1 })
     })
 
     it("is taken by its own month or a later one, never an earlier one", () => {

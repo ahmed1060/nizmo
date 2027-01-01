@@ -126,6 +126,10 @@ export async function settledPunches(db: Prisma.TransactionClient, companyId: st
     return punches.map(p => on(p.userId, p.local.slice(0, 10)) || (theirs.get(p as { userId: string; local: string })?.some(d => on(p.userId, d)) ?? false))
 }
 
+/** The days each of these punches can count on: its own date's, and its shift's where that's the day before or after. */
+export const shiftDatesOf = (db: Prisma.TransactionClient, companyId: string, punches: readonly { userId: string; local: string }[]): Promise<string[][]> =>
+    shiftDaysOf(db, companyId, punches, () => true)
+
 /** One punch's months, for a writer, as lockPunchMonthsOf. */
 export async function lockPunchMonths(tx: Prisma.TransactionClient, companyId: string, userId: string, local: string): Promise<string[]> {
     return (await lockPunchMonthsOf(tx, companyId, [{ userId, local }]))[0]

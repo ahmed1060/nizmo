@@ -25,7 +25,7 @@ vi.mock("@/context/LanguageContext", () => ({
 }))
 vi.mock("@/context/ToastContext", () => ({ useToast: () => ({ showToast: () => {} }) }))
 const TEAM = new Set(["attendance.view_team", "attendance.correct", "attendance.approve_overtime", "dayoff.approve"])
-vi.mock("@/lib/useCan", () => ({ useCan: () => ({ can: (p: string) => TEAM.has(p), companyWide: (p: string) => TEAM.has(p), canFor: (p: string) => TEAM.has(p) }) }))
+vi.mock("@/lib/useCan", () => ({ useCan: () => ({ can: (p: string) => TEAM.has(p), companyWide: (p: string) => TEAM.has(p), canFor: (p: string) => TEAM.has(p), scope: (p: string) => (TEAM.has(p) ? "COMPANY" : null) }) }))
 vi.mock("@/context/CompanyContext", () => ({ useCompany: () => ({ selectedCompanyId: null, setSelectedCompanyId: () => {} }) }))
 vi.mock("swr", () => ({
     default: (key: string | null) => {
@@ -195,6 +195,30 @@ describe("the kinds", () => {
     it("open on the one the address names, so a reload or a link keeps it", async () => {
         expect(kinds(panel(await page({ search: "tab=exceptions&kind=overtime" })))).toMatch(/aria-selected="true"[^>]*>Overtime/)
         expect(kinds(panel(await page({ search: "tab=exceptions&kind=nonsense" })))).toMatch(/aria-selected="true"[^>]*>Late \/ left early/)
+    })
+})
+
+describe("deducting all of it per policy (LATER_CHANGES_PLAN.md §7.85)", () => {
+    const asks = (html: string) => html.includes(`>${en.exc_accept_all}</button>`)
+    const given = (deductible: unknown) => ({ ...DATA, deductible }) as unknown as typeof DATA
+
+    it("is offered beside the list while any waits, over every kind", async () => {
+        const some = given({ lateness: 1, earlyLeave: 0, absence: 1, asked: false, own: true })
+        expect(asks(panel(await page({ shows: some })))).toBe(true)
+        expect(asks(panel(await page({ shows: some, search: "tab=exceptions&kind=overtime" })))).toBe(true)
+    })
+
+    it("isn't with none to take, for whoever corrects nobody, or from a server still on the code before it", async () => {
+        expect(asks(panel(await page({ shows: given({ lateness: 0, earlyLeave: 0, absence: 0, asked: true, own: true }) })))).toBe(false)
+        expect(asks(panel(await page({ shows: given(null) })))).toBe(false)
+        expect(asks(panel(await page()))).toBe(false)
+    })
+
+    it("asks first, saying how many of each and what it leaves, then takes the dates and the person shown", () => {
+        const source = readFileSync("app/(dashboard)/dashboard/attendance/ExceptionsTab.tsx", "utf8")
+        expect(source).toContain("open={mayDeductAll && deductingAll === listUrl}")
+        expect(source).toContain("act('deductAll', '/api/attendance/decisions/all', json('POST', { ...companyField, from, to, userId: personId || null }), 'exc_accepted')")
+        for (const key of ["late", "early", "absent", "msg", "asked", "own", "undo"]) expect(source, key).toContain(`t('exc_accept_all_${key}')`)
     })
 })
 

@@ -75,6 +75,8 @@ type Data = {
     counts: { late: number; early: number; absent: number; incomplete: number; departure: number; overtime: number; permissions: number | null; missing: number | null; unmatched: number | null; faceOverdue?: number | null }
     /** Kinds with more than the list shows. */
     capped?: Record<string, boolean>
+    /** What deducting all per policy would take, past the list's limit too; null for whoever corrects nobody, absent from a server still on the code before it. */
+    deductible?: { lateness: number; earlyLeave: number; absence: number; asked: boolean; own: boolean } | null
 }
 type Kind = 'lateEarly' | 'absent' | 'incomplete' | 'departure' | 'overtime' | 'decided'
 /** A late arrival or an early leave, one row each. */
@@ -133,6 +135,9 @@ export default function ExceptionsTab({ q, companyId, today, topics }: { q: stri
     const [reasonError, setReasonError] = useState<string | undefined>()
     const [adding, setAdding] = useState<Row | null>(null)
     const [leaving, setLeaving] = useState<Row | null>(null)
+    // Everything nobody reviewed, being deducted per policy at once (LATER_CHANGES_PLAN.md §7.85).
+    // Kept as the list it was asked on, so it goes with a change of month, day or person.
+    const [deductingAll, setDeductingAll] = useState<string | null>(null)
 
     const { data: peopleBody } = useSWR(`/api/attendance/people?${q}`, fetcher)
     const people: Person[] = useMemo(() => peopleBody?.data?.people ?? [], [peopleBody])
@@ -178,6 +183,11 @@ export default function ExceptionsTab({ q, companyId, today, topics }: { q: stri
         act(`${status}:${row.id}`, '/api/attendance/overtime', json('POST', { ...companyField, userId: row.userId, date: row.date, status, ...(part ? { minutes: part } : {}), note: note || null }), status === 'APPROVED' ? 'req_approved' : 'req_rejected')
     const corrects = (row: { userId: string; teamLeaderId: string | null }) => row.userId !== me && p.canFor('attendance.correct', row.userId, row.teamLeaderId)
     const approvesOvertime = (row: Row) => row.userId !== me && p.canFor('attendance.approve_overtime', row.userId, row.teamLeaderId)
+
+    const deductible = p.scope('attendance.correct') ? data?.deductible : null
+    const mayDeductAll = !!deductible && deductible.lateness + deductible.earlyLeave + deductible.absence > 0
+    const deductAll = () => act('deductAll', '/api/attendance/decisions/all', json('POST', { ...companyField, from, to, userId: personId || null }), 'exc_accepted')
+        .then(ok => { if (ok) setDeductingAll(null) })
 
     // Taken by both: correcting their attendance, and approving their leave.
     const approvesLeave = (row: { userId: string; teamLeaderId: string | null }) => row.userId !== me && p.canFor('dayoff.approve', row.userId, row.teamLeaderId)
@@ -420,7 +430,7 @@ export default function ExceptionsTab({ q, companyId, today, topics }: { q: stri
 
             {waiting.length > 0 && <TotalTiles items={waiting} />}
 
-            <Section title={listTitle}>
+            <Section title={listTitle} action={mayDeductAll && <Button disabled={action.running} onClick={() => setDeductingAll(listUrl)}>{t('exc_accept_all')}</Button>}>
                 <p className="ui-hint">{t('exc_hint')}</p>
                 {!over ? (
                     <div className="ui-panel"><EmptyState icon={HourglassIcon} title={t('exc_not_over')} /></div>
@@ -470,6 +480,33 @@ export default function ExceptionsTab({ q, companyId, today, topics }: { q: stri
                         </DialogActions>
                     </form>
                 )}
+            </Dialog>
+
+            {/* All of it at once: how many of each, and what stays for somebody to decide. */}
+            <Dialog open={mayDeductAll && deductingAll === listUrl} onClose={() => { if (!action.running) setDeductingAll(null) }} title={t('exc_accept_all')}
+                actions={<>
+                    <Button onClick={() => setDeductingAll(null)} disabled={action.running}>{t('cancel')}</Button>
+                    <Button variant="primary" onClick={() => { void deductAll() }} disabled={action.running} busy={busyKey('deductAll')}>{t('exc_accept_all')}</Button>
+                </>}
+            >
+                {deductible && <>
+                    <Details items={[
+                        { label: t('exc_accept_all_period'), value: dayName ?? monthName },
+                        ...people.filter(x => x.id === personId).map(x => ({ label: t('punch_person'), value: named(x) })),
+                        ...(deductible.lateness > 0 ? [{ label: t('exc_accept_all_late'), value: num(deductible.lateness) }] : []),
+                        ...(deductible.earlyLeave > 0 ? [{ label: t('exc_accept_all_early'), value: num(deductible.earlyLeave) }] : []),
+                        ...(deductible.absence > 0 ? [{ label: t('exc_accept_all_absent'), value: num(deductible.absence) }] : []),
+                    ]} />
+                    <p>{t('exc_accept_all_msg')}</p>
+                    {(deductible.asked || deductible.own) && <>
+                        <p>{t('exc_accept_all_not')}</p>
+                        <ul className="ui-dialog-list">
+                            {deductible.asked && <li>{t('exc_accept_all_asked')}</li>}
+                            {deductible.own && <li>{t('exc_accept_all_own')}</li>}
+                        </ul>
+                    </>}
+                    <p>{t('exc_accept_all_undo')}</p>
+                </>}
             </Dialog>
 
             {leaving?.leave && (

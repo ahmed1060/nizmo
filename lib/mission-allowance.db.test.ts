@@ -255,6 +255,9 @@ describe.skipIf(!ADMIN_URL)("each mission day priced, in Postgres", () => {
             // Nour's mission is priced like anyone's, and the run, which has no payslip of theirs, pays none of it.
             await approved("e5", { kind: "DAYS", startDate: "2026-10-20", endDate: "2026-10-20" })
             expect(await paid("e5", "2026-10-20")).toEqual(["MISSION", 0, 20_000])
+            // Its absences reviewed, as a payroll waits for (LATER_CHANGES_PLAN.md §7.85).
+            const { AttendanceExceptionService: Exceptions } = await import("@/lib/services/attendance-exception.service")
+            await Exceptions.acceptAll("c1", { from: "2026-10-01", to: "2026-10-31" }, { kind: "COMPANY" }, "a1")
             const result = await Payroll.approve("c1", 2026, 10, SESSION)
             expect(result).toHaveProperty("runId")
             runId = (result as { runId: string }).runId
