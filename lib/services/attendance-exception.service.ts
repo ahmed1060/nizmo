@@ -1,13 +1,15 @@
+import { randomUUID } from "node:crypto"
 import { prisma } from "@/lib/prisma"
 import { Prisma } from "@prisma/client"
-import { isDateString, toDateString } from "@/lib/attendance/calendar"
+import { addDays, isDateString, toDateString } from "@/lib/attendance/calendar"
 import { AuditLogService } from "./audit-log.service"
 import { recomputeAfter } from "./attendance-recompute"
-import { LOCK_WAIT, lockDateMonths, lockedMonths } from "./attendance-lock"
+import { LOCK_WAIT, lockDateMonths, lockedMonths, shiftDatesOf } from "./attendance-lock"
 import type { Visibility } from "./attendance-punch.service"
 import { nameInArabic } from "@/lib/names"
 import { ATTENDANCE_PAGE } from "@/lib/attendance-notice-target"
 import { leaveOffers, leavesRecorded, undoAbsenceLeave } from "./attendance-absence-leave"
+import { UNREVIEWED, unreviewedDays, type UnreviewedDay } from "./attendance-unreviewed"
 
 /**
  * Daily exceptions (ATTENDANCE_PLAN.md §13.1): only what needs a decision —
@@ -28,6 +30,9 @@ import { leaveOffers, leavesRecorded, undoAbsenceLeave } from "./attendance-abse
  * decision 22, PR 275), each with a reason: accepted, it is marked absent,
  * an absence the policy charges; excused, it is accepted as it is, charged
  * nothing. A day off can only be accepted as it is.
+ *
+ * All that nobody reviewed can be accepted at once (LATER_CHANGES_PLAN.md §7.85),
+ * each a decision of its own, undone as any other.
  *
  * An absence can also be turned into leave (mark-leave,
  * attendance-absence-leave.service.ts): it's under Decided as leave, and
@@ -62,6 +67,69 @@ function visibleWhere(v: Visibility) {
 export type Subject = "LATENESS" | "EARLY_LEAVE" | "ABSENCE" | "INCOMPLETE"
 export type DecisionInput = { userId: string; date: string; subject: Subject; outcome: "EXCUSED" | "ACCEPTED"; reason?: string | null }
 
+type Dates = { from: string; to: string; userId?: string | null }
+
+/** What "Deduct all per policy" would take, of each kind, and whether it leaves out days with a request waiting, or the viewer's own. */
+export type Deductible = { lateness: number; earlyLeave: number; absence: number; asked: boolean; own: boolean }
+
+/** Of these people's days, those a request that waits is about, as "userId:date": leave, a mission, permission hours, a missing punch or a check-in to review. */
+async function daysAsked(db: Prisma.TransactionClient, companyId: string, days: readonly UnreviewedDay[]): Promise<Set<string>> {
+    if (days.length === 0) return new Set()
+    const userId = { in: [...new Set(days.map(d => d.userId))] }
+    const first = days[0].date, last = days[days.length - 1].date
+    const date = { gte: wallClock(`${first}T00:00:00`), lte: wallClock(`${last}T00:00:00`) }
+    const leave = await db.dayOffRequest.findMany({
+        where: { userId, status: "PENDING", date: { lte: date.lte }, OR: [{ endDate: { gte: date.gte } }, { endDate: null, date: { gte: date.gte } }] },
+        select: { userId: true, date: true, endDate: true },
+    })
+    const missions = await db.missionRequest.findMany({
+        where: { companyId, userId, status: "PENDING", startDate: { lte: date.lte }, endDate: { gte: date.gte } },
+        select: { userId: true, startDate: true, endDate: true },
+    })
+    const permissions = await db.permissionRequest.findMany({ where: { companyId, userId, status: "PENDING", date }, select: { userId: true, date: true } })
+    // A scan can count on the day before or after its own date, as a night shift's does (Codex on PR 682).
+    const around = { gte: wallClock(`${addDays(first, -1)}T00:00:00`), lt: wallClock(`${addDays(last, 2)}T00:00:00`) }
+    const missing = await db.missingPunchRequest.findMany({
+        where: { companyId, userId, status: "PENDING", OR: [{ date }, { claimedAt: around }] }, select: { userId: true, date: true, claimedAt: true },
+    })
+    const held = await db.attendancePunch.findMany({
+        where: { companyId, userId, voidedAt: null, OR: [{ status: "FLAGGED" }, { status: "PENDING_DEVICE", phone: { status: "PENDING" } }], punchAtLocal: around },
+        select: { userId: true, punchAtLocal: true },
+    })
+    const scans = [
+        ...missing.map(r => ({ userId: r.userId, local: wallClockText(r.claimedAt) })),
+        ...held.flatMap(p => (p.userId ? [{ userId: p.userId, local: wallClockText(p.punchAtLocal) }] : [])),
+    ]
+    const countOn = await shiftDatesOf(db, companyId, scans)
+    const spans = [
+        ...leave.map(r => ({ userId: r.userId, from: toDateString(r.date), to: toDateString(r.endDate ?? r.date) })),
+        ...missions.map(r => ({ userId: r.userId, from: toDateString(r.startDate), to: toDateString(r.endDate) })),
+        ...[...permissions, ...missing].map(r => ({ userId: r.userId, from: toDateString(r.date), to: toDateString(r.date) })),
+        ...scans.flatMap((s, i) => countOn[i].map(d => ({ userId: s.userId, from: d, to: d }))),
+    ]
+    return new Set(days.filter(d => spans.some(s => s.userId === d.userId && s.from <= d.date && s.to >= d.date)).map(d => `${d.userId}:${d.date}`))
+}
+
+/**
+ * What of these dates nobody reviewed, for the people somebody corrects:
+ * what "Deduct all per policy" takes, never their own days, nor a day a
+ * request that waits is about, which is decided first.
+ */
+async function toDeduct(db: Prisma.TransactionClient, companyId: string, query: Dates, corrects: Visibility, actorId: string) {
+    const theirs: Prisma.UserWhereInput = corrects.kind === "COMPANY" ? {}
+        : corrects.kind === "TEAM" ? { OR: [{ teamLeaderId: corrects.leaderId }, { id: corrects.leaderId }] } : { id: corrects.userId }
+    const all = await unreviewedDays(db, companyId, query, { ...(query.userId ? { userId: query.userId } : {}), user: { status: { not: "DELETED" }, ...theirs } })
+    const others = all.filter(d => d.userId !== actorId)
+    const asked = await daysAsked(db, companyId, others)
+    return { take: others.filter(d => !asked.has(`${d.userId}:${d.date}`)), asked: asked.size > 0, own: others.length < all.length }
+}
+
+const countOf = (days: readonly UnreviewedDay[]) => ({
+    lateness: days.filter(d => d.subject === "LATENESS").length,
+    earlyLeave: days.filter(d => d.subject === "EARLY_LEAVE").length,
+    absence: days.filter(d => d.subject === "ABSENCE").length,
+})
+
 /** The most of each kind one list returns. */
 export const EXCEPTION_LIST_LIMIT = 500
 
@@ -94,7 +162,6 @@ export class AttendanceExceptionService {
         // One bounded query per kind, filtered in the database (review on
         // #15): a list of the limit, plus the decided days it may have to skip,
         // plus one to know there are more — never every row of two months.
-        const counted = (rule: "lateness" | "earlyLeave") => ({ OR: ["FREE_OCCURRENCE", "CHARGED", "ESCALATED", "CAPPED"].map(note => ({ breakdown: { path: [rule, "note"], equals: note } })) })
         const kind = (where: Prisma.AttendanceDayWhereInput, extra = 0) => prisma.attendanceDay.findMany({
             where: { ...base, ...where },
             orderBy: [{ date: "desc" }, { userId: "asc" }],
@@ -103,10 +170,10 @@ export class AttendanceExceptionService {
             include: { user: { select: { firstName: true, lastName: true, firstNameAr: true, lastNameAr: true, teamLeaderId: true } } },
         })
         const [lateRows, earlyRows, absentRows, incompleteRows, departureRows, overtimeRows, permissions, missing, unmatched] = await Promise.all([
-            kind({ status: "PRESENT", lateMinutes: { gt: 0 }, ...counted("lateness") }, decidedOf("LATENESS")),
-            kind({ status: "PRESENT", earlyLeaveMinutes: { gt: 0 }, ...counted("earlyLeave") }, decidedOf("EARLY_LEAVE")),
+            kind(UNREVIEWED.LATENESS, decidedOf("LATENESS")),
+            kind(UNREVIEWED.EARLY_LEAVE, decidedOf("EARLY_LEAVE")),
             // An absence with no scan: a day with one, marked absent, is under Decided (PR 275).
-            kind({ status: "ABSENT", punchCount: 0 }, decidedOf("ABSENCE")),
+            kind(UNREVIEWED.ABSENCE, decidedOf("ABSENCE")),
             kind({ status: "INCOMPLETE" }),
             // A decided day no longer waits, so there is nothing to leave out.
             kind({ status: "TO_CONFIRM" }),
@@ -204,6 +271,45 @@ export class AttendanceExceptionService {
         }, LOCK_WAIT)
         await recomputeAfter(companyId, input.date, [input.userId])
         return { ...saved, date: input.date }
+    }
+
+    /** What acceptAll would take of these dates, for whoever corrects these people. */
+    static async deductible(companyId: string, query: Dates, corrects: Visibility, actorId: string): Promise<Deductible> {
+        const { take, asked, own } = await toDeduct(prisma, companyId, query, corrects, actorId)
+        return { ...countOf(take), asked, own }
+    }
+
+    /**
+     * Accepts at once every lateness, early leave and absence of these dates
+     * that nobody reviewed (LATER_CHANGES_PLAN.md §7.85): each is charged by the
+     * policy, as it already is, and leaves the list. Each is a decision of its
+     * own, audited and undone as any other; what somebody decided stays.
+     */
+    static async acceptAll(companyId: string, query: Dates, corrects: Visibility, actorId: string): Promise<Omit<Deductible, "asked" | "own">> {
+        if (!isDateString(query.from) || !isDateString(query.to) || query.to < query.from) fail("INVALID_DATE")
+        const taken = await prisma.$transaction(async tx => {
+            const dates: string[] = []
+            for (let d = query.from; d <= query.to; d = addDays(d, 1)) dates.push(d)
+            // Held first, so what's read below is what's decided: no single decision, nor an approval, comes between.
+            const closed = await lockedMonths(tx, companyId, await lockDateMonths(tx, companyId, dates))
+            const { take } = await toDeduct(tx, companyId, query, corrects, actorId)
+            const { PayrollPeriodService } = await import("./payroll-period.service")
+            const monthOf = await PayrollPeriodService.payrollMonthsOf(tx, companyId, [...new Set(take.map(d => d.date))])
+            const open = take.filter(d => !closed.has(monthOf.get(d.date)!))
+            if (open.length === 0) return open
+            const rows = open.map(d => ({ id: randomUUID(), companyId, userId: d.userId, date: wallClock(`${d.date}T00:00:00`), subject: d.subject, outcome: "ACCEPTED" as const, decidedById: actorId }))
+            await tx.attendanceDayDecision.createMany({ data: rows })
+            const actor = await actorOf(tx, actorId)
+            for (const row of rows) {
+                await AuditLogService.log("DECIDE_ATTENDANCE_DAY", "ATTENDANCE_DAY_DECISION", row.id, {
+                    tx, ...actor, companyId,
+                    details: { companyId, userId: row.userId, date: toDateString(row.date), subject: row.subject, outcome: row.outcome, reason: null },
+                })
+            }
+            return open
+        }, LOCK_WAIT)
+        if (taken.length > 0) await recomputeAfter(companyId, taken[0].date, [...new Set(taken.map(d => d.userId))])
+        return countOf(taken)
     }
 
     /** A decision, whose it is, and whether it turned the day into leave. */

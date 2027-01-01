@@ -59,6 +59,14 @@ export const dayDecisionSchema = z.object({
     reason: z.string().max(500).nullable().optional(),
 })
 
+/** Every day nobody reviewed between two dates, accepted at once (LATER_CHANGES_PLAN.md §7.85): everyone's the viewer corrects, or one person's. */
+export const acceptAllSchema = z.object({
+    companyId: z.string().optional(),
+    from: date,
+    to: date,
+    userId: z.string().min(1).nullable().optional(),
+})
+
 /** An absent day turned into leave (ATTENDANCE_PLAN.md §13.1): its type, and the days it takes, from the balance or the salary. */
 export const absenceLeaveSchema = z.object({
     companyId: z.string().optional(),

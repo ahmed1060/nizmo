@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2027-01-01",
+        prs: [682],
+        en: "POST /api/payroll/{year}/{month}/approve is refused with DAYS_TO_SETTLE while anything of the month waits for a decision, and no longer rejects overtime. Expenses count only where the company's reimbursement methods include the payslip, or none is chosen. Months already approved, and expenses already on a payslip month, stay as they are. POST /api/attendance/decisions/all accepts every day nobody reviewed, under attendance.correct at its reach, with an audit entry for each. No migration, no new permission.",
+        ar: "أصبح POST /api/payroll/{year}/{month}/approve يُرفض برمز DAYS_TO_SETTLE ما دام في الشهر ما ينتظر قرارًا، ولم يعد يرفض العمل الإضافي. وتُحسب المصروفات فقط حيث تشمل طرق السداد في الشركة قسيمة الراتب، أو لم تُحدَّد أي طريقة. وتبقى الشهور المعتمدة، والمصروفات المضافة بالفعل إلى قسيمة شهر، كما هي. ويقبل POST /api/attendance/decisions/all كل يوم لم تتم مراجعته بصلاحية attendance.correct وفي نطاقها، مع سجل تدقيق لكل يوم. بلا ترحيل ولا صلاحية جديدة.",
+    },
+    {
+        on: "2027-01-01",
         prs: [681],
         en: "Task location checks can say whether a location was sent over a VPN. proxycheck.io is asked about each new location's network address, and is sent nothing else: no name, no task and no position. It starts once PROXYCHECK_API_KEY is set in Vercel and the site is deployed again; until then the check says no data and no address leaves. Its free plan covers 1,000 checks a day, and one past that reads as couldn't be checked. Older locations stay as they are. The privacy page names the service. No migration and no new permission.",
         ar: "أصبح بإمكان اختبار مواقع المهام أن يبيّن هل أُرسل الموقع عبر شبكة VPN. تُسأل خدمة proxycheck.io عن عنوان شبكة كل موقع جديد، ولا يُرسل إليها سواه: لا اسم ولا مهمة ولا موقع. ويبدأ ذلك بعد إضافة PROXYCHECK_API_KEY في Vercel وإعادة نشر الموقع، وحتى ذلك الحين يظهر الفحص «بلا بيانات» ولا يُرسل أي عنوان. وتغطي خطتها المجانية ١٬٠٠٠ فحص في اليوم، وما زاد عليها يظهر «تعذّر الفحص». وتبقى المواقع الأقدم كما هي. وتذكر صفحة الخصوصية اسم الخدمة. بلا ترحيل وبلا صلاحية جديدة.",

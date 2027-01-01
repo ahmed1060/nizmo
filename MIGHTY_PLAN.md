@@ -62,12 +62,12 @@ View raw, or in an editor.
 
 | Plan | Points | Done | In progress | Not started | Dropped | Info | Done and verified |
 |---|---|---|---|---|---|---|---|
-| `LATER_CHANGES_PLAN.md` | 482 | 388 | 6 | 41 | 37 | 10 | 37 |
+| `LATER_CHANGES_PLAN.md` | 488 | 391 | 7 | 43 | 37 | 10 | 37 |
 | `THIRD_CHANGES_PLAN.md` | 38 | 22 | 2 | 7 | 3 | 4 | 0 |
 | `TAX_SERVER_PLAN.md` | 38 | 27 | 2 | 7 | 1 | 1 | 0 |
 | `TAX_SERVER_BUILD_PLAN.md` | 31 | 20 | 2 | 8 | 0 | 1 | 0 |
 | `FIRST_CHANGES_PLAN.md` | 12 | 10 | 0 | 0 | 1 | 1 | 0 |
-| `ATTENDANCE_PLAN.md` | 247 | 164 | 10 | 43 | 14 | 16 | 14 |
+| `ATTENDANCE_PLAN.md` | 247 | 163 | 10 | 43 | 15 | 16 | 14 |
 | `CLIENTS_PLAN.md` | 159 | 134 | 0 | 0 | 19 | 6 | 8 |
 | `CLIENT_PORTAL_PLAN.md` | 112 | 84 | 1 | 10 | 13 | 4 | 0 |
 | `CLIENT_PORTAL_ROUND_2_PLAN.md` | 70 | 64 | 0 | 2 | 1 | 3 | 0 |
@@ -77,7 +77,7 @@ View raw, or in an editor.
 | `UI_PLAN.md` | 420 | 389 | 1 | 0 | 10 | 20 | 7 |
 | `mobile/RELEASE_PLAN.md` | 52 | 4 | 5 | 41 | 0 | 2 | 0 |
 | Everything else (§5.15) | 35 | 27 | 2 | 2 | 2 | 2 | 1 |
-| **All** | 1808 | 1404 | 31 | 168 | 121 | 84 | 70 |
+| **All** | 1814 | 1406 | 32 | 170 | 122 | 84 | 70 |
 
 ## 2. What's open now
 
@@ -116,6 +116,12 @@ is listed once. The first groups are in the owner's order.
 - **Not started** · THIRD_CHANGES_PLAN.md §1.6 · try-chrome-offer: Try on a preview: Chrome offers to install after a sign-in that doesn't reload the page
 - **Not started** · THIRD_CHANGES_PLAN.md §1.6 · try-other-sign-in: Try on a preview: another sign-in, or signing out, leaves an installed copy working
 - **Not started** · THIRD_CHANGES_PLAN.md §1.6 · notification-icon: A notification's own icon on Android and computers becomes the company's. "Found, not in this work"; nobody asked for it yet
+
+### Payroll's approval, and taking it back (3)
+
+- **In progress** · LATER_CHANGES_PLAN.md §7.85: Payroll approval decides nothing by itself, and both its steps can be rolled back. In three parts, the first built
+- **Not started** · LATER_CHANGES_PLAN.md §7.85 · rollbacks: The Super Admin rolls back an approval or a Mark as paid, from the audit log. The second part
+- **Not started** · LATER_CHANGES_PLAN.md §7.85 · payslip-notices: Employees are told their payslip is ready, or amended. The third part; needs a column, and its own yes
 
 ### Fake locations (a trial that only watches came first; the rest waits for what it shows) (15)
 
@@ -304,6 +310,8 @@ their own tries until they ask for this list, then to go through it one by one.
   several, and undoing it (§7.82, #673).
 - A month's payroll as an Excel file, from an Arabic page and an English one, and
   from the app (§7.84, #680).
+- Approving a month while something of it waits, each row opening where it's
+  decided, and Deduct all per policy on Exceptions (§7.85).
 - Leave deducted in its own month, and leave after a contract's end (§7.68 and
   §7.70, #590, #592).
 - Moving a task to other people, and a removed person's part (§7.63).
@@ -990,6 +998,12 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | §7.83 · show-the-mark | Not started | No | Turning the mark on, once the signs are trusted | the owner's switch, on the trial's page. whether someone sees their own location's mark isn't settled |
 | §7.83 · unregistered-iphone | Not started | No | Apple's check for an iPhone not registered for attendance | it's NO_ATTESTED_KEY or MISSING today. needs a key of its own in the app, so a new build |
 | §7.84 | Done | No | A month's payroll downloads as an Excel file, in the page's language, with each person's deductions on a second sheet | #680; lib/payroll-file.ts, PayrollDeliveryService.exportFile. in place of the CSV file |
+| §7.85 | In progress | No | Payroll approval decides nothing by itself, and both its steps can be rolled back | in three parts: what it waits on (built), the rollbacks, the payslip notices. the mockup approved on 1 January 2027 |
+| §7.85 · waits | Done | No | Approval is refused while anything of the month waits for a decision, and says what | lib/payroll-waits.ts, lib/services/payroll-waits.ts, SettleFirst.tsx. in place of ATTENDANCE_PLAN §6.4's rejecting and decision 24's warning; not seen in a browser |
+| §7.85 · deduct-all | Done | No | Exceptions' Deduct all per policy takes everything nobody reviewed at once | AttendanceExceptionService.acceptAll, POST /api/attendance/decisions/all. not seen in a browser |
+| §7.85 · spent-month | Done | No | An expense paid on a payslip goes to the payroll month it was spent in | lib/expense-payslip.ts, ExpenseService.payslipMonthOf. one already on a payslip month stays on it |
+| §7.85 · rollbacks | Not started | No | The Super Admin rolls back an approval or a Mark as paid, from the audit log | the second part. no database change |
+| §7.85 · payslip-notices | Not started | No | Employees are told their payslip is ready, or amended | the third part. needs a column, and its own yes |
 | Not here | Info | - | The client portal's later ideas are kept in the client portal plan | 6370 points to CLIENT_PORTAL_PLAN.md section 13. its five ideas get their rows there |
 | Change log | Info | - | Change log of the later changes, 21 November to 28 December | 6374-8185, read in full; entries on numbered sections are covered by those sections' rows. last entry is #646 (28 Dec). #647 to #652 aren't in it |
 | log 2026-11-22 #368 | Done | No | The person filter on four lists asks for names only when the viewer may see employees | #368 merged 22 Nov; components/filters/useEmployeeOptions.ts, lib/person-filter.test.ts. also written in UI_PLAN.md 6857. Found by the builder's walk-through, not by a user |
@@ -1198,7 +1212,7 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | §6.3 | Done | No | Lateness and early leave: bands or per minute, free times, repeats, cap | #11, #13, #358; deductionRuleSchema and BAND_COSTS in lib/attendance/policy.ts |
 | §6.4 | Done | No | Overtime rates, approval after the fact or ahead of the day | #14, #133; overtimeSchema, app/api/attendance/overtime, overtime ahead form in RequestsTab.tsx. reviewers are told since #637 |
 | §6.4 · overtime-as-time-off | Not started | No | Overtime kept as banked time off instead of pay | policy field compensation PAY or BANK only; nothing banks time and no screen offers it. said to come later, with the field there from the start |
-| §6.4 · undecided-rejected | Done | No | Overtime still undecided at payroll approval counts as rejected | #16; lib/services/attendance-payroll.ts |
+| §6.4 · undecided-rejected | Dropped | - | Overtime still undecided at payroll approval counts as rejected | #16, until LATER §7.85: approval now waits for it instead |
 | §6.5 | Done | No | Absence deduction, up to 3 days | ABSENCE_MULTIPLIERS in lib/attendance/policy.ts; #358 |
 | §6.6 | Done | Yes | Permission hours: allowance, limits, carry-over, approval | #14, #130, #433; permissionHoursSchema, app/api/attendance/permissions. 44 permissions asked for by a customer's people on the live site in the 30 days to 27 December 2026 (our records). when it may be asked for was widened by #433 and #448 |
 | §6.7 | Done | No | Try a rule on last month before saving it | #15; app/api/attendance/policy/simulate |
@@ -8994,9 +9008,8 @@ payroll is approved, so it went unpaid.
   night in a company like the owner's.
 - **This month's and last month's only,** the ones payroll still has to pay, so
   importing old months doesn't fill the bell.
-- Approving a payroll rejects the overtime left in its period, so overtime
-  found only then isn't told, unless the approval is refused or the day is
-  outside the period.
+- Approving a payroll waits for the overtime left in its period (§7.85), so
+  overtime found only then is told as any other, and refuses it.
 - On a device it's one of the decisions waiting, in its own words, naming nobody.
   The check-in app doesn't push it.
 - A company that doesn't pay overtime, or pays it without approval, gets none.
@@ -9184,6 +9197,74 @@ file, always in English, whose Total added up the net alone.
 
 No change to the database, and no new permission: it's for whoever could
 download the CSV.
+
+### LATER_CHANGES_PLAN.md §7.85 Approving a payroll decides nothing by itself, and can be taken back
+
+> **Status: In progress** · **Verified: No**
+
+The owner, on a call on 1 January 2027: "nothing of these decisions should be
+made automatically when you approve". The mockup was approved the same day.
+Built in three parts, each merged on the owner's word.
+
+**1. What the approval waits on (built).** It's refused while anything that
+could change the month's pay waits for somebody's decision, for the people on
+its register, and its window lists each kind with how many, opening where it's
+decided:
+
+- **Attendance days:** a punch missing, a departure to confirm, or a task
+  check-in to review, by name, as before (`ATTENDANCE_PLAN.md` §6.9).
+- **Lateness, early leave and absence nobody reviewed.** The policy deducts
+  them either way; somebody now says so first.
+- **Suspended days** nobody decided (§7.71), with the button that decides them.
+- **Requests:** overtime, leave, permission hours, missions, missing punches,
+  check-ins and check-in phones to review, and salary advances whose first
+  installment is this month's or an earlier one's. Overtime is everyone's, on
+  the payroll or not, as nobody could decide it once the month is approved.
+  Leave over days of months already approved waits in the first month still
+  open, whose salary it would come out of.
+  A check-in flagged because the app couldn't prove itself is reviewed by
+  Nizmo's team, so it says so and opens nothing.
+- **Expenses** waiting for approval, where the company pays them back on a
+  payslip, alone or beside another way; choosing no way is every way.
+
+Each is counted only while its own screen can still decide it, so nothing
+stops a month for good. Before attendance reaches a month's payroll, its own
+kinds aren't asked, as they cost nobody anything; leave, salary advances and
+expenses still are. Scans with no employee, and debts over the company's limit
+(§7.12), stay warnings. A task's costs whose task is still to be reviewed don't
+stop a month either.
+
+The server checks as it opens the window, before approving, and again inside
+the approval's transaction, after its last recompute. Overtime nobody decided
+is no longer rejected; overtime rejected so in months already approved stays
+as it is.
+
+**Deduct all per policy**, on attendance's Exceptions, never on Payroll: one
+button takes every lateness, early leave and absence nobody reviewed in the
+dates and for the person shown, for whoever corrects attendance, at that
+reach. Each is a decision of its own, in the audit log and undone as any
+other. What somebody decided stays as they decided it. It leaves out the
+presser's own days, and a day a request that waits is about, until that
+request is decided.
+
+**An expense paid on a payslip goes to the month it was spent in**, by its own
+date and when payroll closes, whenever it was added or approved, in place of
+the month it was paid back in (§7.25, 25b-2). So December's waits for one spent
+in December, and never for one spent in January. Once its month is approved it
+goes to the first after the latest approved. A task's cost goes by the day it
+was added. One already on a payslip month stays on it.
+
+**2. The rollbacks (next).** From the audit log only, and for the Super Admin
+only, with a reason and a two-factor code as any rollback (§7.66): a Mark as
+paid goes back to Approved, and the latest approved month back to a draft,
+while none of its payslips were emailed. Overtime an older approval rejected
+by itself waits again. Only whoever approved, or marked it paid, is told.
+
+**3. Payslip notices (after that).** Each employee is told their payslip is
+ready when its month is first approved, never the amount, and where the company
+shows payslips. A rollback tells them nothing, and a later approval tells only
+those whose payslip changed. An expense's "paid" notice isn't sent twice, and
+Mark as paid tells employees nothing. Needs a column, with its own yes.
 
 ## LATER_CHANGES_PLAN.md: Not here
 
@@ -11048,6 +11129,10 @@ download the CSV.
   each person's deductions on a second sheet.
 - **2027-01-01:** proxycheck.io says whether a location's network address is a
   VPN's (#681), once its key is set; the privacy page names it.
+- **2027-01-01:** §7.85 added, on the owner's word, and its first part built: a
+  month's payroll can't be approved while anything of it waits for a decision,
+  Exceptions' Deduct all per policy, and an expense paid on a payslip goes to
+  the month it was spent in.
 <!-- END LATER_CHANGES_PLAN.md -->
 
 <!-- BEGIN THIRD_CHANGES_PLAN.md -->
@@ -12564,7 +12649,7 @@ owner's (13 November 2026). Decisions 22 to 27 come from a second review, in
 | 21 | Nizmo's address | **`nizmo.vercel.app` until the second customer, then the owner's own domain.** The old address keeps working beside it, so the first customer's agent needn't change (§18). |
 | 22 | Settling an incomplete day | **Besides adding the scan, HR can mark the day absent or accept it as it is, charged nothing, each with a reason,** so payroll never waits on a scan someone has to make up (§6.9, §13.1). |
 | 23 | Departure to confirm, and what counts first | **Approved permission hours count first:** early leave they cover never makes the day wait. **A mission until the end of the day never waits,** since its early leave isn't charged. **A mission from the start of the day waits like any day** when its one scan, read as the departure, leaves more than the threshold (§6.9). |
-| 24 | Requests still to decide at payroll | **The payroll window also lists the month's requests not yet decided, as a warning:** missions, permission hours, missing scans, and overtime, which approval rejects. Approving anyway is allowed (§6.9, §12.1). |
+| 24 | Requests still to decide at payroll | **The payroll window also lists the month's requests not yet decided, as a warning:** missions, permission hours, missing scans, and overtime, which approval rejects. Approving anyway is allowed (§6.9, §12.1). Changed on 1 January 2027: they stop it (`LATER_CHANGES_PLAN.md` §7.85). |
 | 25 | Withdrawing and cancelling a mission | **The employee withdraws a mission while it waits. Once approved, someone holding "Decide missions" can cancel it, with a reason, until that month's payroll is approved;** after, its days there become discrepancies, as in decision 16 (§6.10). |
 | 26 | The Exceptions screen | **Incomplete means one scan left after the window, and Departure to confirm gets a tab of its own** (§13.1). |
 | 27 | Summer time on terminals | **The terminal's own setting, not Nizmo's.** Whoever installs it sets its clock, summer time included; Nizmo reads the times as the terminal sends them (§19). |
@@ -12866,7 +12951,8 @@ recorded and shown but priced at zero until someone with
 
 Unapproved overtime still in that state when the payroll run is approved is
 treated as rejected for that period, so a forgotten queue cannot leave pay
-undecided.
+undecided. Since 1 January 2027 the approval waits for it instead
+(`LATER_CHANGES_PLAN.md` §7.85).
 
 ### ATTENDANCE_PLAN.md §6.5 Absence
 
@@ -13019,6 +13105,9 @@ charged nothing. The same window also lists, as a warning, the month's
 requests not yet decided (decision 24): missions, permission hours, missing
 scans, and overtime, which approval rejects. They don't stop the approval;
 one decided after it follows §12.3, as any change to a closed month does.
+Since 1 January 2027 they stop it, with everything else of the month that
+waits for a decision, and none is rejected by approving
+(`LATER_CHANGES_PLAN.md` §7.85).
 
 Built in #276. Once attendance reaches a month's payroll (§12), approving
 it is refused while any day of the month, for someone on the register, is
@@ -14173,7 +14262,9 @@ So approval and locking are serialized:
   month's payroll, approval is refused while any day in the month, for
   someone on the register, is `INCOMPLETE` or `TO_CONFIRM`, and the screen
   lists them. It also lists the month's requests not yet decided, as a
-  warning that doesn't stop the approval (decision 24).
+  warning that doesn't stop the approval (decision 24). Since 1 January 2027
+  those stop it too, and the next step's rejecting is gone
+  (`LATER_CHANGES_PLAN.md` §7.85).
 - **Inside approval's transaction, in order:** take the lock → resolve pending
   overtime in the month as rejected → run the final recompute of the month's
   attendance → write the attendance payroll entries (§12.2) → compute and save the

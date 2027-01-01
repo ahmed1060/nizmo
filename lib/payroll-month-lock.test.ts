@@ -91,7 +91,8 @@ describe("the payroll month a writer writes to", () => {
         // to review, a file's preview, and whether a punch can be rolled back, which
         // write nothing and wait on nobody.
         const DEFINED = ["lib/services/attendance-lock.ts", "lib/services/payroll-period.service.ts"]
-        const READ_ONLY = { "lib/services/attendance-flag.service.ts": 1, "lib/services/attendance-punch.service.ts": 1, "lib/services/rollback-attendance.ts": 1 }
+        // Counting what a payroll waits on writes nothing, and inside an approval its month is held already (§7.85).
+        const READ_ONLY = { "lib/services/attendance-flag.service.ts": 1, "lib/services/attendance-punch.service.ts": 1, "lib/services/payroll-waits.ts": 1, "lib/services/rollback-attendance.ts": 1 }
         const files = (dir: string): string[] => readdirSync(dir).flatMap(name => {
             const path = join(dir, name)
             if (statSync(path).isDirectory()) return name === "node_modules" ? [] : files(path)

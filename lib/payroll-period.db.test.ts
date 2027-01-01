@@ -7,6 +7,7 @@ import { AttendancePunchService as Punches } from "@/lib/services/attendance-pun
 import { AttendanceCalendarService as Calendar } from "@/lib/services/attendance-calendar.service"
 import { AttendancePolicyService as Policy } from "@/lib/services/attendance-policy.service"
 import { AttendanceExceptionService as Exceptions } from "@/lib/services/attendance-exception.service"
+import { recomputeAfter } from "@/lib/services/attendance-recompute"
 import { AttendanceEngineService as Engine } from "@/lib/services/attendance-engine.service"
 import { STANDARD_OFFICE } from "@/lib/attendance/policy"
 import { addDays, weekdayOf } from "@/lib/attendance/calendar"
@@ -45,6 +46,12 @@ describe.skipIf(!ADMIN_URL)("payday and the attendance period, in Postgres", () 
     const company = async () => (await db.query(`SELECT "payrollDay", "paydayLastDay", "paydayNextMonth", "paydayMove", "payrollCloseDay" FROM "Company" WHERE id = 'c1'`)).rows[0]
     const run = async (month: number) => (await db.query(`SELECT status, to_char("periodStart", 'YYYY-MM-DD') AS "from", to_char("periodEnd", 'YYYY-MM-DD') AS "to", to_char(payday, 'YYYY-MM-DD') AS payday, "paydayChanged" FROM "PayrollRun" WHERE "companyId" = 'c1' AND year = 2026 AND month = $1`, [month])).rows[0]
     const frozen = async (date: string) => (await db.query(`SELECT "lockedByPayrollRunId" IS NOT NULL AS frozen FROM "AttendanceDay" WHERE "userId" = 'e1' AND date = $1`, [date])).rows[0]?.frozen ?? null
+
+    /** Every absence up to a day reviewed, as a payroll now waits for (LATER_CHANGES_PLAN.md §7.85): by each of the two admins for the others, as nobody decides their own. */
+    const reviewed = async (to: string) => {
+        await recomputeAfter("c1", "2026-10-01")
+        for (const by of ["a1", "e1"]) await Exceptions.acceptAll("c1", { from: "2026-10-01", to }, { kind: "COMPANY" }, by)
+    }
 
     beforeAll(async () => {
         vi.useFakeTimers({ toFake: ["Date"], now: NOW })
@@ -169,6 +176,7 @@ describe.skipIf(!ADMIN_URL)("payday and the attendance period, in Postgres", () 
     })
 
     it("approves once the period's over, freezing the period's days and keeping its dates and payday", async () => {
+        await reviewed("2026-11-24")
         expect(await Payroll.approve("c1", 2026, 10, SESSION)).toHaveProperty("runId")
         // A settlement due on November's payday, 1 December in Cairo: November's to carry (review on PR 430).
         await db.query(`INSERT INTO "FinalSettlement"(id, "userId", "companyId", "lastWorkingDay", "earnedAmount", "paidAmount", "netAmount", "dueDate", "updatedAt") VALUES ('fs1', 'a1', 'c1', '2026-11-20T21:59:59Z', 100, 0, 100, '2026-11-30T22:00:00Z', now())`)
@@ -351,6 +359,7 @@ describe.skipIf(!ADMIN_URL)("payday and the attendance period, in Postgres", () 
 
     it("approves with the period as it is once it holds the locks, a payday changed meanwhile included (review on PR 430)", async () => {
         vi.setSystemTime(new Date("2026-12-28T08:00:00Z"))
+        await reviewed("2026-12-24")
         const real = Payroll.compute.bind(Payroll)
         let first = true
         // December's payday changed between the first look and the approval's locks.
@@ -405,6 +414,8 @@ describe.skipIf(!ADMIN_URL)("payday and the attendance period, in Postgres", () 
             await db.query(`INSERT INTO "EmploymentEvent"(id, "userId", type, "effectiveFrom") VALUES ('h3', 'e2', 'HIRED', '2026-12-01T00:00:00Z')`)
             await Engine.recomputeMonth("c1", "2027-01")
             expect((await db.query(`SELECT status FROM "AttendanceDay" WHERE "userId" = 'e2' AND date = '2027-01-26'`)).rows[0]?.status).toBe("ABSENT")
+            // Everything else reviewed, and the 26th accepted, so what's decided below is changing it.
+            await reviewed("2027-01-31")
             fired = false
             const decided = await Exceptions.decide("c1", { userId: "e2", date: "2027-01-26", subject: "ABSENCE", outcome: "EXCUSED", reason: "Ill" }, "a1")
                 .then(() => "DECIDED", (e: Error) => e.message)
@@ -527,6 +538,7 @@ describe.skipIf(!ADMIN_URL)("payday and the attendance period, in Postgres", () 
 
     it("reads its period holding the company's settings, so they can't change in between (Codex review on PR 430)", async () => {
         vi.setSystemTime(new Date("2027-03-02T08:00:00Z"))
+        await reviewed("2027-02-28")
         const { prisma } = await import("@/lib/prisma")
         const real = Periods.periodOf.bind(Periods)
         let held: boolean | null = null

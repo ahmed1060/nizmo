@@ -23,6 +23,8 @@ vi.mock("@/lib/services/audit-log.service", () => ({ AuditLogService: { log: asy
 const reached: string[] = []
 /** Whom the viewer may turn an absent day into leave for, as the list is asked. */
 const mayLeave: string[] = []
+/** At what scope the list counts what "Deduct all per policy" would take, and for whom. */
+const deducts: string[] = []
 const record = (id: string, userId: string, companyId = "c1", teamLeaderId: string | null = null) => ({ id, companyId, userId, user: { teamLeaderId } })
 const REQUESTS: Record<string, any> = {
     r1: record("r1", "emp", "c1", "tl"),
@@ -65,6 +67,8 @@ vi.mock("@/lib/services/attendance-exception.service", () => ({
             if (waiting.leave) for (const p of [{ userId: "emp", teamLeaderId: "tl" }, { userId: "loner", teamLeaderId: null }]) if (waiting.leave(p)) mayLeave.push(p.userId)
             return { late: [day("emp"), day("hr")], early: [], absent: [day("emp")], incomplete: [], overtime: [day("emp")], decided: [{ ...day("emp"), leave: { type: "SICK", days: 1, from: "SALARY" } }], counts: {} }
         },
+        deductible: async (_companyId: string, _q: any, corrects: any, actorId: string) => { deducts.push(`${corrects.kind}:${actorId}`); return { lateness: 1, earlyLeave: 0, absence: 0, asked: false, own: false } },
+        acceptAll: async (companyId: string, q: any, corrects: any, actorId: string) => { reached.push(`acceptAll:${companyId}:${q.from}:${q.to}:${q.userId ?? "-"}:${corrects.kind}:${actorId}`); return { lateness: 1, earlyLeave: 0, absence: 0 } },
         decide: async (companyId: string, input: any) => { reached.push(`dayDecision:${companyId}:${input.userId}:${input.subject}:${input.outcome}`); return {} },
         decisionOf: async (id: string) => REQUESTS[id] ?? null,
         withdraw: async (id: string) => { reached.push(`withdrawDay:${id}`) },
@@ -97,6 +101,7 @@ const people: Record<string, { id: string; companyId: string; teamLeaderId: stri
 beforeEach(() => {
     reached.length = 0
     mayLeave.length = 0
+    deducts.length = 0
     packages.c1 = ATTENDANCE
     packages.c2 = ATTENDANCE
     packages.c3 = HR_ONLY
@@ -279,6 +284,37 @@ describe("daily exceptions (§13.1)", () => {
         expect((await exceptions("from=2026-10-19&to=2026-10-01")).status).toBe(400)
         expect((await exceptions("from=2026-01-01&to=2026-12-31")).status).toBe(400)
         expect(reached).toEqual([])
+    })
+
+    it("say what deducting all per policy would take only to whoever corrects somebody, at that scope (LATER_CHANGES_PLAN.md §7.85)", async () => {
+        const deductible = async () => (await (await exceptions()).json()).data.deductible
+        admin()
+        expect(await deductible()).toMatchObject({ lateness: 1 })
+        teamViewer()
+        expect(await deductible()).toMatchObject({ lateness: 1 })
+        signIn({ id: "hr", role: "EMPLOYEE", companyId: "c1", grants: { "attendance.view_team": "COMPANY" } })
+        expect(await deductible()).toBeNull()
+        expect(deducts).toEqual(["COMPANY:admin", "TEAM:tl"])
+    })
+
+    it("are deducted all at once by whoever corrects, for everyone that reaches or one person, over at most two months (LATER_CHANGES_PLAN.md §7.85)", async () => {
+        const all = async (extra: Record<string, unknown> = {}) =>
+            (await import("@/app/api/attendance/decisions/all/route")).POST(withBody("POST", "/api/attendance/decisions/all", { from: "2026-10-01", to: "2026-10-31", ...extra }))
+        admin()
+        const res = await all()
+        expect(res.status).toBe(200)
+        expect((await res.json()).data).toEqual({ lateness: 1, earlyLeave: 0, absence: 0 })
+        expect((await all({ userId: "emp" })).status).toBe(200)
+        expect((await all({ from: "2026-10-19", to: "2026-10-01" })).status).toBe(400)
+        expect((await all({ from: "2026-01-01", to: "2026-12-31" })).status).toBe(400)
+        expect((await all({ from: "October" })).status).toBe(400)
+        teamViewer()
+        expect((await all()).status).toBe(200)
+        signIn({ id: "hr", role: "EMPLOYEE", companyId: "c1", grants: { "attendance.view_team": "COMPANY" } })
+        expect((await all()).status).toBe(403)
+        employee()
+        expect((await all()).status).toBe(403)
+        expect(reached).toEqual(["acceptAll:c1:2026-10-01:2026-10-31:-:COMPANY:admin", "acceptAll:c1:2026-10-01:2026-10-31:emp:COMPANY:admin", "acceptAll:c1:2026-10-01:2026-10-31:-:TEAM:tl"])
     })
 
     it("are decided by whoever corrects that person, never on their own day, never in another company", async () => {

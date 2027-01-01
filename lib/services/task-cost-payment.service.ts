@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma"
+import type { Prisma } from "@prisma/client"
 import { assertStepUp } from "@/lib/step-up"
 import { DEFAULT_TIME_ZONE, calendarDateStr } from "@/lib/time"
 import type { CostFilters, TaskCostPaymentPreview, TaskCostPaymentScope } from "@/lib/task-cost-payment"
@@ -28,7 +29,37 @@ type Payer = {
 type TaskCostPaymentMethod =
     | { way: "CASH" }
     | { way: "CUSTODY"; seenByRecipient: Record<string, number>; fromCustody?: number }
-    | { way: "PAYSLIP"; seenByRecipient: Record<string, PayrollMonthOf> }
+    | { way: "PAYSLIP"; seenByCost: Record<string, PayrollMonthOf> }
+
+type Db = Prisma.TransactionClient | typeof prisma
+
+/**
+ * The payroll month each of these would be added to, by cost: that of the day
+ * it was added to its task, as an expense's is that of the day it was spent
+ * (LATER_CHANGES_PLAN.md §7.85). Null for whoever isn't on payroll then.
+ */
+async function payslipMonths(db: Db, rows: readonly { costId: string; userId: string }[]): Promise<Map<string, PayrollMonthOf | null>> {
+    const costs = await db.taskCost.findMany({ where: { id: { in: rows.map(row => row.costId) } }, select: { id: true, createdAt: true } })
+    const people = await db.user.findMany({
+        where: { id: { in: [...new Set(rows.map(row => row.userId))] } },
+        select: { id: true, companyId: true, status: true, ownerPeriods: { select: { id: true, startsAt: true, endsAt: true } }, company: { select: { timezone: true } } },
+    })
+    const addedAt = new Map(costs.map(cost => [cost.id, cost.createdAt]))
+    const byId = new Map(people.map(person => [person.id, person]))
+    // Read once for each person and day, one after another: this also runs inside the payment's transaction.
+    const read = new Map<string, PayrollMonthOf | null>()
+    const out = new Map<string, PayrollMonthOf | null>()
+    for (const { costId, userId } of rows) {
+        const person = byId.get(userId)
+        const at = addedAt.get(costId)
+        if (!person?.companyId || !at) { out.set(costId, null); continue }
+        const day = calendarDateStr(at, person.company?.timezone ?? DEFAULT_TIME_ZONE)
+        const key = `${userId}:${day}`
+        if (!read.has(key)) read.set(key, await ExpenseService.payslipMonthOf(db, person.companyId, person, day))
+        out.set(costId, read.get(key)!)
+    }
+    return out
+}
 
 export async function recordTaskCostsPayment(
     session: Payer,
@@ -76,7 +107,7 @@ export async function recordTaskCostsPayment(
         const personId = payer.role === "SUPER_ADMIN" ? null : payer.id
         const payerForCustody = { ...payer, role: payer.role ?? undefined }
         const running = new Map<string, number>()
-        const months = new Map<string, PayrollMonthOf>()
+        let months = new Map<string, PayrollMonthOf | null>()
         const selectedPeople = [...new Set(current.rows.map(item => item.userId))].sort()
         if (method.way === "CUSTODY") {
             const holders = await tx.cashAdvanceEntry.findMany({
@@ -91,16 +122,12 @@ export async function recordTaskCostsPayment(
         }
         if (method.way === "PAYSLIP") {
             if (current.rows.some(row => row.reopenedReceiptId)) throw new Error("EXPENSE_PAYSLIP_UNAVAILABLE")
-            const people = await tx.user.findMany({
-                where: { id: { in: selectedPeople } },
-                select: { id: true, companyId: true, status: true, ownerPeriods: { select: { id: true, startsAt: true, endsAt: true } } },
-            })
-            for (const person of people) {
-                const month = person.companyId && await ExpenseService.payslipMonthOf(tx, person.companyId, person)
+            months = await payslipMonths(tx, current.rows)
+            for (const { costId } of current.rows) {
+                const month = months.get(costId)
                 if (!month) throw new Error("EXPENSE_PAYSLIP_UNAVAILABLE")
-                const seen = method.seenByRecipient[person.id]
+                const seen = method.seenByCost[costId]
                 if (month.year !== seen?.year || month.month !== seen?.month) throw new Error("PAYMENT_LIST_CHANGED")
-                months.set(person.id, month)
             }
         }
         for (const task of tasks) {
@@ -124,7 +151,7 @@ export async function recordTaskCostsPayment(
                         before = balance
                     }
                 }
-                const month = months.get(item.userId)
+                const month = months.get(cost.id)
                 if (method.way === "PAYSLIP" && !month) throw new Error("EXPENSE_PAYSLIP_UNAVAILABLE")
                 const payDetails = {
                     status: month ? "APPROVED" as const : "PAID" as const,
@@ -187,23 +214,25 @@ export async function previewTaskCostsPayment(
         where: { id: { in: [...people.keys()] } },
         select: { id: true, companyId: true, status: true, ownerPeriods: { select: { id: true, startsAt: true, endsAt: true } } },
     })
+    const months = await payslipMonths(prisma, quote.rows)
     const offers = await Promise.all(eligiblePeople.map(async person => {
         const companyId = people.get(person.id)?.companyId
-        if (!companyId || companyId !== person.companyId) return { userId: person.id, running: null, payslip: null, methods: [] }
-        const [running, payslip, company] = await Promise.all([
+        if (!companyId || companyId !== person.companyId) return { userId: person.id, running: null, methods: [] }
+        // On a payslip only where each of theirs can be.
+        const theirs = quote.rows.filter(row => row.userId === person.id)
+        const payslip = theirs.every(row => !row.reopenedReceiptId && months.get(row.costId))
+        const [running, company] = await Promise.all([
             CashAdvanceService.runningForReimbursement(companyId, person.id),
-            quote.rows.some(row => row.userId === person.id && row.reopenedReceiptId)
-                ? null : ExpenseService.payslipMonthOf(prisma, companyId, person),
             prisma.company.findUnique({ where: { id: companyId }, select: { reimbursementMethods: true } }),
         ])
-        const methods = manualReimbursementMethods(company?.reimbursementMethods ?? [], { custody: running !== null, payslip: !!payslip })
-        return { userId: person.id, running, payslip, methods }
+        const methods = manualReimbursementMethods(company?.reimbursementMethods ?? [], { custody: running !== null, payslip })
+        return { userId: person.id, running, methods }
     }))
     return {
         digest: quote.digest, total: quote.total, unresolvedCount: quote.unresolvedCount, offers,
         rows: quote.rows.map(({ costId, title, description, amount, userId, recipient }) => ({
             costId, title, description, amount, userId,
-            recipient: recipient ? personName(recipient, locale) : "",
+            recipient: recipient ? personName(recipient, locale) : "", payslip: months.get(costId) ?? null,
         })),
     }
 }

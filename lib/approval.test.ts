@@ -8,7 +8,7 @@ const base: ApprovalInput = {
     refused: [],
     pendingDecisions: [],
     includedCount: 3,
-    daysToSettle: { count: 0, names: [] },
+    waiting: { names: [] },
 }
 
 describe("what has to be true before a month can be frozen", () => {
@@ -91,19 +91,35 @@ describe("what has to be true before a month can be frozen", () => {
     it("refuses outright while days of the month wait to be settled, and names whose (ATTENDANCE_PLAN.md §6.9, decision 14, PR 276)", () => {
         // Not something to acknowledge: a day with one scan, or a departure to
         // confirm, is charged nothing until somebody settles it.
-        const verdict = checkApproval({ ...base, daysToSettle: { count: 3, names: ["Ehab One", "Rami Nabil"] } })
+        const verdict = checkApproval({ ...base, waiting: { count: 3, names: ["Ehab One", "Rami Nabil"] } })
         expect(verdict.ok).toBe(false)
         expect(!verdict.ok && verdict.refusal).toMatchObject({ code: "DAYS_TO_SETTLE", names: ["Ehab One", "Rami Nabil"] })
         expect(!verdict.ok && verdict.refusal.message).toContain("3 days")
         // And what waits, for the window to show (review on PR 276).
         expect(!verdict.ok && "waiting" in verdict.refusal && verdict.refusal.waiting).toEqual({ count: 3, names: ["Ehab One", "Rami Nabil"] })
-        expect(checkApproval({ ...base, daysToSettle: { count: 1, names: ["Ehab One"] } })).toMatchObject({ refusal: { message: expect.stringContaining("1 day ") } })
+        expect(checkApproval({ ...base, waiting: { count: 1, names: ["Ehab One"] } })).toMatchObject({ refusal: { message: expect.stringContaining("1 day ") } })
         // And before a suspension nobody has decided.
-        const both = checkApproval({ ...base, daysToSettle: { count: 1, names: ["A"] }, pendingDecisions: [{ userId: "u2", name: "B", undecidedDays: 1 }] })
+        const both = checkApproval({ ...base, waiting: { count: 1, names: ["A"] }, pendingDecisions: [{ userId: "u2", name: "B", undecidedDays: 1 }] })
         expect(!both.ok && both.refusal.code).toBe("DAYS_TO_SETTLE")
         // Somebody who can't be calculated is still said first.
-        const worse = checkApproval({ ...base, daysToSettle: { count: 1, names: ["A"] }, refused: [{ userId: "u1", name: "C", reason: "x" }] })
+        const worse = checkApproval({ ...base, waiting: { count: 1, names: ["A"] }, refused: [{ userId: "u1", name: "C", reason: "x" }] })
         expect(!worse.ok && worse.refusal.code).toBe("CANNOT_COMPUTE")
+    })
+
+    it("refuses while anything else of the month waits, deciding none of it itself, and says what (LATER_CHANGES_PLAN.md §7.85)", () => {
+        const said = (waiting: Omit<ApprovalInput["waiting"], "names">) => {
+            const verdict = checkApproval({ ...base, waiting: { names: [], ...waiting } })
+            return verdict.ok ? null : [verdict.refusal.code, verdict.refusal.message]
+        }
+        for (const kind of ["overtime", "leave", "permissions", "missions", "missing", "checkIns", "phones", "advances"] as const) {
+            expect(said({ requests: { [kind]: 1 } }), kind).toEqual(["DAYS_TO_SETTLE", expect.stringContaining("1 request not decided")])
+        }
+        expect(said({ nizmoCheckIns: 1, requests: { overtime: 2 } })?.[1]).toContain("3 requests not decided")
+        expect(said({ unreviewed: [{ year: 2026, month: 10, lateEarly: 2, absent: 1 }] })?.[1]).toContain("3 late arrivals, early leaves and absences not reviewed")
+        expect(said({ expenses: 1 })?.[1]).toContain("1 expense not approved")
+        expect(said({ count: 1, expenses: 2 })?.[1]).toContain("1 day to settle, 2 expenses not approved.")
+        // A scan with no employee is only a warning.
+        expect(said({ unmatched: 4 })).toBeNull()
     })
 })
 
@@ -177,23 +193,24 @@ describe("approving is its own act", () => {
         expect(draft).not.toContain("PayrollRunService.approve")
     })
 
-    it("checks the days again inside its transaction, after the month's last recompute and before undecided overtime is rejected (PR 276)", () => {
+    it("checks what waits again inside its transaction, after the month's last recompute, and decides none of it (LATER_CHANGES_PLAN.md §7.85; PR 276)", () => {
         // A day whose stored row was out of date is only found by the recompute;
         // refused there, nothing of the approval is written.
         const approve = service.slice(service.indexOf("static async approve"))
         const recompute = approve.indexOf("AttendanceEngineService.recomputeMonthIn(tx")
-        const recheck = approve.indexOf("daysToSettle(tx, companyId, period")
-        const reject = approve.indexOf("rejectPendingOvertime(tx")
+        const recheck = approve.indexOf("payrollWaits(tx, companyId, { year, month, period, reaches }, onRegister)")
+        const refuse = approve.indexOf("if (waitingInAll(still) > 0) return { refusal: settleRefusal(waitingOf(still)) }")
         expect(recompute).toBeGreaterThan(-1)
         expect(recheck).toBeGreaterThan(recompute)
-        expect(reject).toBeGreaterThan(recheck)
-        expect(approve.slice(recheck, reject)).toContain("return { refusal: settleRefusal(")
-        // Overtime the recompute finds waiting isn't told before it's known which of it still waits (§7.80).
+        expect(refuse).toBeGreaterThan(recheck)
+        // Overtime the recompute finds waiting is told, refused or not (§7.80).
         expect(approve.slice(recompute, recheck)).toContain("undefined, waits)")
-        expect(approve.slice(recheck, reject)).toContain("tellOvertimeWaits(tx, companyId, waits)")
-        expect(approve.slice(reject)).toContain("waits.filter(d => d.date < period.from || d.date > period.to)")
-        // Before the transaction, from the days as stored, for the people on the register.
-        expect(approve.slice(0, approve.indexOf("prisma.$transaction"))).toContain("daysToSettle: settle")
+        expect(approve.slice(recheck, refuse)).toContain("tellOvertimeWaits(tx, companyId, waits)")
+        // Nothing waiting is rejected on the way.
+        expect(approve).not.toContain("overtimeApproval")
+        expect(approve).not.toContain('"REJECTED"')
+        // Before the transaction, as stored, for the people on the register.
+        expect(approve.slice(0, approve.indexOf("prisma.$transaction"))).toContain("payrollWaits(prisma, companyId, { year, month, period: seen, reaches: attendance.reachesPayroll }, onRegister)")
     })
 
     it("checks anyone on the register being approved who wasn't checked before, undoing it all if one waits (review on PR 276)", () => {
@@ -201,12 +218,12 @@ describe("approving is its own act", () => {
         // the one approved: their days are checked there, once it's built.
         const approve = service.slice(service.indexOf("static async approve"))
         const final = approve.indexOf("const { register: final, payrollDay } = await this.compute(companyId, year, month, tx, reaches, deductions, personSettings, undefined, expensesDue)")
-        const late = approve.indexOf("daysToSettle(tx, companyId, period, unchecked)")
+        const late = approve.indexOf("payrollWaits(tx, companyId, { year, month, period, reaches }, unchecked)")
         const written = approve.indexOf("this.writeDraft(tx, companyId, year, month, final, payrollDay)")
         expect(final).toBeGreaterThan(-1)
         expect(late).toBeGreaterThan(final)
         expect(written).toBeGreaterThan(late)
-        // Thrown, so the transaction undoes the overtime rejected; answered as the same refusal.
+        // Thrown, so the transaction undoes everything before it; answered as the same refusal.
         expect(approve.slice(late, written)).toContain("throw new SettleRefused(settleRefusal(")
         expect(approve).toContain("if (error instanceof SettleRefused) return { refusal: error.refusal }")
     })

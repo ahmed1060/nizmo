@@ -63,6 +63,9 @@ const auditActor = (actor: ExpenseActor) => (isSuperAdmin(actor) ? { superAdminI
 
 const NAME = { firstName: true, lastName: true, firstNameAr: true, lastNameAr: true } as const
 
+/** The day one was spent, as it's kept: "2026-12-20". */
+const dayOf = (spentOn: Date) => spentOn.toISOString().slice(0, 10)
+
 /** Whether it's theirs to delete before it's decided: whoever added it, or whoever may delete others' in its company (§7.66). */
 const mayRemove = (actor: ExpenseActor, expense: { companyId: string; addedById: string | null }) =>
     (!!expense.addedById && expense.addedById === personId(actor))
@@ -224,6 +227,9 @@ export class ExpenseService {
         const newReceipt = next.receiptUrl && next.receiptUrl !== before.receiptUrl ? next.receiptUrl : null
         if (newReceipt) await checkReceipts([newReceipt], before.companyId, isSuperAdmin(actor))
         await prisma.$transaction(async tx => {
+            // As adding one does: its date says which month's payroll waits for it, and an approval holds these as it looks (Codex on PR 682).
+            const { ExpensePayslipService } = await import("./expense-payslip.service")
+            await ExpensePayslipService.lock(tx, before.companyId)
             if (newReceipt && await receiptTaken(tx, [newReceipt], before.companyId)) throw new Error("COST_RECEIPT_INVALID")
             const { count } = await tx.expense.updateMany({
                 where: { id, status: "WAITING", addedById: before.addedById, updatedAt: before.updatedAt },
@@ -289,7 +295,7 @@ export class ExpenseService {
     private static async decidable(id: string, actor: ExpenseActor) {
         const r = await prisma.expense.findFirst({
             where: { id, taskCostId: null },
-            select: { id: true, companyId: true, userId: true, addedById: true, amount: true, updatedAt: true, user: { select: { teamLeaderId: true, firstName: true } } },
+            select: { id: true, companyId: true, userId: true, addedById: true, amount: true, spentOn: true, updatedAt: true, user: { select: { teamLeaderId: true, firstName: true } } },
         })
         if (!r || !can(actor.user, "expenses.approve", { companyId: r.companyId, userId: r.userId, teamLeaderId: r.user.teamLeaderId })) throw new Error("EXPENSE_NOT_FOUND")
         return r
@@ -345,7 +351,7 @@ export class ExpenseService {
 
     private static async applyAutomaticPayment(
         tx: Prisma.TransactionClient,
-        expense: { id: string; companyId: string; userId: string; amount: Prisma.Decimal },
+        expense: { id: string; companyId: string; userId: string; amount: Prisma.Decimal; spentOn: Date },
         way: "CUSTODY" | "PAYSLIP",
         actor: ExpenseActor,
     ) {
@@ -366,7 +372,7 @@ export class ExpenseService {
             if (running === null) return fail("CASH_ADVANCES_OFF")
             await CashAdvanceService.spendOnExpense(tx, companyId, userId, Number(expense.amount), id, { id: actor.user.id, name: actor.user.name }, running)
         } else {
-            month = await this.payslipMonthOf(tx, companyId, person)
+            month = await this.payslipMonthOf(tx, companyId, person, dayOf(expense.spentOn))
             if (!month) return fail("EXPENSE_PAYSLIP_UNAVAILABLE")
         }
 
@@ -402,7 +408,7 @@ export class ExpenseService {
     private static async payable(id: string, actor: ExpenseActor) {
         const r = await prisma.expense.findFirst({
             where: { id, taskCostId: null },
-            select: { id: true, companyId: true, userId: true, amount: true, status: true, updatedAt: true, user: { select: { teamLeaderId: true, status: true, ownerPeriods: { select: { id: true, startsAt: true, endsAt: true } } } } },
+            select: { id: true, companyId: true, userId: true, amount: true, spentOn: true, status: true, updatedAt: true, user: { select: { teamLeaderId: true, status: true, ownerPeriods: { select: { id: true, startsAt: true, endsAt: true } } } } },
         })
         const scope = r && { companyId: r.companyId, userId: r.userId, teamLeaderId: r.user.teamLeaderId }
         if (!r || !scope || (!can(actor.user, "expenses.pay", scope) && !can(actor.user, "expenses.approve", scope))) throw new Error("EXPENSE_NOT_FOUND")
@@ -411,28 +417,26 @@ export class ExpenseService {
     }
 
     /**
-     * The payroll month one would be added to on the next payslip
-     * (LATER_CHANGES_PLAN.md §7.25, 25b-2): the payroll month today falls in,
-     * by when payroll closes, or the one after where that one is approved or
-     * paid. None where the company hasn't Payroll, whose it is no longer
+     * The payroll month one spent on a day (`spentOn`, "2026-12-20") would be
+     * added to on a payslip (LATER_CHANGES_PLAN.md §7.25, 25b-2; MIGHTY_PLAN.md
+     * §7.85): the payroll month that day falls in, by when payroll closes, or,
+     * once that one is approved, the first after the latest approved. None where the company hasn't Payroll, whose it is no longer
      * works there, or is an owner that month, as owners aren't on payroll
      * (§7.3; Codex on PR 465).
      */
-    static async payslipMonthOf(db: Db, companyId: string, owner: { status: string; ownerPeriods: { id: string; startsAt: Date; endsAt: Date | null }[] }): Promise<PayrollMonthOf | null> {
+    static async payslipMonthOf(db: Db, companyId: string, owner: { status: string; ownerPeriods: { id: string; startsAt: Date; endsAt: Date | null }[] }, spentOn: string): Promise<PayrollMonthOf | null> {
         // Payroll leaves out whoever has left or was removed (Codex on PR 465).
         if (owner.status === "ARCHIVED" || owner.status === "DELETED") return null
         if (!(await companyHasModule(companyId, "PAYROLL", db))) return null
-        const company = await db.company.findUnique({ where: { id: companyId }, select: { timezone: true } })
-        if (!company) return null
-        const today = calendarDateStr(new Date(), company.timezone)
-        const key = (await PayrollPeriodService.payrollMonthsOf(db, companyId, [today])).get(today)
-        const thisMonth = key ? payrollMonthOfKey(key) : null
-        if (!thisMonth) return null
+        const key = (await PayrollPeriodService.payrollMonthsOf(db, companyId, [spentOn])).get(spentOn)
+        const spentIn = key ? payrollMonthOfKey(key) : null
+        if (!spentIn) return null
         const approved = await db.payrollRun.findFirst({
-            where: { companyId, year: thisMonth.year, month: thisMonth.month, status: { in: ["APPROVED", "PAID"] } },
-            select: { id: true },
+            where: { companyId, status: { in: ["APPROVED", "PAID"] } },
+            orderBy: [{ year: "desc" }, { month: "desc" }],
+            select: { year: true, month: true },
         })
-        const month = payslipMonthFor(thisMonth, !!approved)
+        const month = payslipMonthFor(spentIn, approved)
         return ownerIn(owner.ownerPeriods, `${month.year}-${String(month.month).padStart(2, "0")}`) ? null : month
     }
 
@@ -444,7 +448,7 @@ export class ExpenseService {
         const r = await this.payable(id, actor)
         const [held, payslip, company] = await Promise.all([
             CashAdvanceService.runningForReimbursement(r.companyId, r.userId),
-            this.payslipMonthOf(prisma, r.companyId, r.user),
+            this.payslipMonthOf(prisma, r.companyId, r.user, dayOf(r.spentOn)),
             prisma.company.findUnique({ where: { id: r.companyId }, select: { reimbursementMethods: true } }),
         ])
         const methods = manualReimbursementMethods(company?.reimbursementMethods ?? [], { custody: held !== null, payslip: !!payslip })
@@ -511,16 +515,16 @@ export class ExpenseService {
      * Adds an approved one to the next payslip (LATER_CHANGES_PLAN.md §7.25,
      * 25b-2), once, and as it was seen: kept for the month Pay back named, it
      * stays approved until that month's payroll is approved and marks it
-     * paid. A month approved meanwhile passes it to the next. Refused where
+     * paid. A month approved meanwhile passes it on. Refused where
      * the company hasn't Payroll or whose it is no longer works there.
      */
-    private static async addToPayslip(r: { id: string; companyId: string; userId: string; amount: Prisma.Decimal; user: { status: string; ownerPeriods: { id: string; startsAt: Date; endsAt: Date | null }[] } }, session: ExpenseActor, seen: Date): Promise<void> {
+    private static async addToPayslip(r: { id: string; companyId: string; userId: string; amount: Prisma.Decimal; spentOn: Date; user: { status: string; ownerPeriods: { id: string; startsAt: Date; endsAt: Date | null }[] } }, session: ExpenseActor, seen: Date): Promise<void> {
         await prisma.$transaction(async tx => {
             // After any approval under way: it's then read as approved, and the next month is named (Codex on PR 465).
             const { ExpensePayslipService } = await import("./expense-payslip.service")
             await ExpensePayslipService.lock(tx, r.companyId)
             await assertConfiguredReimbursementMethods(tx, [r.companyId], ["PAYSLIP"])
-            const month = await this.payslipMonthOf(tx, r.companyId, r.user)
+            const month = await this.payslipMonthOf(tx, r.companyId, r.user, dayOf(r.spentOn))
             if (!month) throw new Error("EXPENSE_PAYSLIP_UNAVAILABLE")
             const { count } = await tx.expense.updateMany({
                 where: { id: r.id, status: "APPROVED", payWay: null, updatedAt: seen },

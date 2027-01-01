@@ -3,6 +3,7 @@ import { nameInArabic } from "@/lib/names"
 import { addDays } from "@/lib/attendance/calendar"
 import { calendarDateStr } from "@/lib/time"
 import type { AttendanceMoney } from "@/lib/register"
+import type { PayrollWaits } from "./payroll-waits"
 
 /**
  * Attendance at the payroll boundary (ATTENDANCE_PLAN.md §12).
@@ -97,7 +98,7 @@ export type ToSettle = {
     byStatus: { INCOMPLETE: number; TO_CONFIRM: number }
     days: DayToSettle[]
     taskCheckIns?: TaskCheckInToSettle[]
-    /** The month's requests not yet decided: a warning, not a reason to wait (decision 24). */
+    /** The days' requests not yet decided, which a month's payroll waits on too (lib/services/payroll-waits.ts). */
     requests: { permissions: number; missing: number; overtime: number; missions: number }
 }
 
@@ -162,8 +163,8 @@ async function pendingTaskCheckIns(db: Db, companyId: string, period: Period, us
 }
 
 /**
- * What a month's payroll waits on, for the people on its register (§6.9,
- * §12.1, decisions 14 and 24, PR 276): its days still incomplete or a
+ * What waits of a period's attendance, for these people (§6.9, §12.1,
+ * decision 14, PR 276): its days still incomplete or a
  * departure to confirm, the first `take` of them listed, by date; and how
  * many of its requests are not yet decided. From the days as stored, so
  * inside approval's transaction it reads the month's last recompute.
@@ -218,27 +219,8 @@ export async function daysToSettle(db: Db, companyId: string, period: Period, us
 /** Whose days a refusal names: each once, in the order listed. */
 export const namesOf = (days: { name: string }[]) => days.map(d => d.name).filter((n, i, all) => all.indexOf(n) === i)
 
-/** What a refusal carries of what waits: how many, whose, of each kind, and the first of them. */
-export const waitingOf = (t: ToSettle) => ({ count: t.count, names: namesOf([...t.days, ...(t.taskCheckIns ?? [])]), byStatus: t.byStatus, days: t.days, taskCheckIns: t.taskCheckIns })
-
-/**
- * Overtime still waiting for a decision when the month's payroll is approved
- * is rejected (§12.1): once paid, nobody can approve it into that month.
- */
-export async function rejectPendingOvertime(tx: Db, companyId: string, period: Period, actorId: string) {
-    const waiting = await tx.attendanceDay.findMany({
-        where: { companyId, overtimeStatus: "PENDING", date: daysOf(period) },
-        select: { userId: true, date: true },
-    })
-    for (const d of waiting) {
-        await tx.overtimeApproval.upsert({
-            where: { userId_date: { userId: d.userId, date: d.date } },
-            create: { companyId, userId: d.userId, date: d.date, status: "REJECTED", approvedMinutes: 0, note: "Not approved before payroll", decidedById: actorId },
-            update: {},
-        })
-    }
-    return waiting.length
-}
+/** What a refusal carries of what waits: all of it, and whose days. */
+export const waitingOf = (t: PayrollWaits) => ({ ...t, names: namesOf([...t.days, ...(t.taskCheckIns ?? [])]) })
 
 const CATEGORIES = [
     ["LATENESS", "lateness"], ["EARLY_LEAVE", "earlyLeave"], ["ABSENCE", "absence"], ["OVERTIME", "overtime"],
