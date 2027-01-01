@@ -4,7 +4,6 @@ import { ROLLBACK_BACK } from "./rollback"
 import { noticeDate, renderNotice } from "./notice"
 import { englishNotice } from "./notice-row"
 import { installmentLabel } from "./salary-advance-repay"
-import { payslipMark } from "./services/payslip-notices"
 import { ar } from "./translations/ar"
 import { en } from "./translations/en"
 
@@ -149,6 +148,8 @@ describe("an approval", () => {
     })
 
     it("puts all it did back, in one go", async () => {
+        // Loaded here, as the services are: it reads the database the mock above stands for.
+        const { payslipMark } = await import("./services/payslip-notices")
         expect(await rollBack("l1")).toBeNull()
         expect(wrote("payrollRun")).toEqual([{ does: "update", ids: ["r12"], data: {
             status: "DRAFT", payslipsBefore: Object.fromEntries(state.rows.payslip.map(p => [p.userId, { id: p.id, mark: payslipMark(p as any, month() as any, () => ({ days: 0, leave: null })) }])), approvedAt: null, approvedById: null, attendanceIncluded: false, payrollDeductions: Prisma.DbNull, personDeductions: Prisma.DbNull,
