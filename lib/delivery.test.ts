@@ -226,7 +226,7 @@ describe("the money moving is one act", () => {
 
 describe("the file somebody actually pays from", () => {
     it("is served as a file, not as an API envelope", () => {
-        expect(EXPORT_ROUTE).toContain("text/csv")
+        expect(EXPORT_ROUTE).toContain("PAYROLL_FILE_TYPE")
         expect(EXPORT_ROUTE).toContain("Content-Disposition")
         expect(EXPORT_ROUTE).toContain("attachment; filename=")
     })
@@ -241,17 +241,8 @@ describe("the file somebody actually pays from", () => {
     it("names the status in the filename", () => {
         // So a draft export cannot be mistaken for an approved one once it is
         // sitting in somebody's downloads folder next to four others.
-        const exportFn = DELIVERY.slice(DELIVERY.indexOf("static async exportCsv"))
+        const exportFn = DELIVERY.slice(DELIVERY.indexOf("static async exportFile"))
         expect(exportFn).toContain("run.status.toLowerCase()")
-    })
-
-    it("writes every money column unsigned", () => {
-        // A leading minus is one of the lead-ins lib/csv.ts has to defuse, so a
-        // signed figure exports as text and stops being a number. The sign is
-        // carried by the column heading instead.
-        const exportFn = DELIVERY.slice(DELIVERY.indexOf("static async exportCsv"))
-        expect(exportFn).not.toMatch(/-\s*Number\(/)
-        expect(exportFn).toContain("Deductions")
     })
 })
 

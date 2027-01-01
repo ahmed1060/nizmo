@@ -21,6 +21,12 @@ export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     },
     {
         on: "2027-01-01",
+        prs: [680],
+        en: "GET /api/payroll/{year}/{month}/export answers with an .xlsx file in place of a CSV, and takes locale: ar for Arabic, and anything else is English. Excluded people are listed and left out of the total, as before, and the file now says so. Still payroll.view. No migration, no new permission.",
+        ar: "أصبح GET /api/payroll/{year}/{month}/export يرسل ملف ‎.xlsx بدلًا من CSV، ويقبل locale: القيمة ar للعربية، وأي قيمة أخرى للإنجليزية. ويظهر المستبعدون في الكشف دون أن يُحسبوا في الإجمالي كما كان، وأصبح الملف يوضح ذلك. والصلاحية ما زالت payroll.view. بلا ترحيل ولا صلاحية جديدة.",
+    },
+    {
+        on: "2027-01-01",
         prs: [679],
         en: "Task location checks, a page of yours under Operations for a trial that only watches. It lists each new location sent from a task, from a browser or the app, with a mark for each check: coordinates repeated from another day, accuracy under a metre, a VPN, a simulated location, and an app Google or Apple didn't verify. Open one for its details, or narrow the list by check, source, days, employee or task. At its foot are two switches: the check with Google and Apple, on, and one mark beside each location on the task's page for whoever reviews it, off; while it's off nobody is sent it. The VPN check says no data until a service is picked, and no address is sent to any. No location is refused and no attendance changes. The privacy page says the network address is kept. No migration beyond the last one's, and no new permission.",
         ar: "اختبار مواقع المهام، صفحة لك ضمن التشغيل لتجربة تراقب فقط. تعرض كل موقع جديد يُرسل من مهمة، من المتصفح أو من التطبيق، مع علامة لكل فحص: إحداثيات مكررة من يوم آخر، ودقة أقل من متر، وشبكة VPN، وموقع مُحاكى، وتطبيق لم توثّقه Google أو Apple. افتح أي موقع لتفاصيله، أو صفِّ القائمة حسب الفحص أو المصدر أو الأيام أو الموظف أو المهمة. وفي أسفلها مفتاحان: فحص Google وApple، وهو مُشغَّل، وعلامة واحدة بجانب كل موقع في صفحة المهمة لمن يراجعها، وهي متوقفة، ولا تُرسل إلى أحد ما دامت متوقفة. ويظهر فحص VPN «بلا بيانات» حتى تُختار له خدمة، ولا يُرسل أي عنوان إلى أي خدمة. لا يُرفض أي موقع ولا يتغير الحضور. وتذكر صفحة الخصوصية أن عنوان الشبكة يُحفظ. بلا ترحيل بعد الترحيل السابق، وبلا صلاحية جديدة.",

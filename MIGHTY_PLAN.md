@@ -5,8 +5,8 @@ word, with a status for each point. New plans go in it too. It was put together
 on 31 December 2026, from `main` at `4b57c297`, and the 14 files it came from
 were then deleted.
 
-It holds 1807 points: 1403 done, and 152 pieces of work still open (§2).
-Of the ones done, 70 are verified and 1333 aren't yet.
+It holds 1808 points: 1404 done, and 152 pieces of work still open (§2).
+Of the ones done, 70 are verified and 1334 aren't yet.
 
 ## 1. How to read it
 
@@ -62,7 +62,7 @@ View raw, or in an editor.
 
 | Plan | Points | Done | In progress | Not started | Dropped | Info | Done and verified |
 |---|---|---|---|---|---|---|---|
-| `LATER_CHANGES_PLAN.md` | 481 | 387 | 6 | 41 | 37 | 10 | 37 |
+| `LATER_CHANGES_PLAN.md` | 482 | 388 | 6 | 41 | 37 | 10 | 37 |
 | `THIRD_CHANGES_PLAN.md` | 38 | 22 | 2 | 7 | 3 | 4 | 0 |
 | `TAX_SERVER_PLAN.md` | 38 | 27 | 2 | 7 | 1 | 1 | 0 |
 | `TAX_SERVER_BUILD_PLAN.md` | 31 | 20 | 2 | 8 | 0 | 1 | 0 |
@@ -77,7 +77,7 @@ View raw, or in an editor.
 | `UI_PLAN.md` | 420 | 389 | 1 | 0 | 10 | 20 | 7 |
 | `mobile/RELEASE_PLAN.md` | 52 | 4 | 5 | 41 | 0 | 2 | 0 |
 | Everything else (§5.15) | 35 | 27 | 2 | 2 | 2 | 2 | 1 |
-| **All** | 1807 | 1403 | 31 | 168 | 121 | 84 | 70 |
+| **All** | 1808 | 1404 | 31 | 168 | 121 | 84 | 70 |
 
 ## 2. What's open now
 
@@ -302,6 +302,8 @@ their own tries until they ask for this list, then to go through it one by one.
   their Day off credit tab, and what 2027 starts with (§7.81, #672).
 - Leave credit by year, carrying days into the new year for one person and for
   several, and undoing it (§7.82, #673).
+- A month's payroll as an Excel file, from an Arabic page and an English one, and
+  from the app (§7.84, #680).
 - Leave deducted in its own month, and leave after a contract's end (§7.68 and
   §7.70, #590, #592).
 - Moving a task to other people, and a removed person's part (§7.63).
@@ -987,6 +989,7 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | §7.83 · task-page-mark | Done | No | A mark beside each location on the task's page, built and hidden | #679; TaskLocationWatchService.marksOn sends nobody any while SystemSettings.showTaskLocationSigns is off |
 | §7.83 · show-the-mark | Not started | No | Turning the mark on, once the signs are trusted | the owner's switch, on the trial's page. whether someone sees their own location's mark isn't settled |
 | §7.83 · unregistered-iphone | Not started | No | Apple's check for an iPhone not registered for attendance | it's NO_ATTESTED_KEY or MISSING today. needs a key of its own in the app, so a new build |
+| §7.84 | Done | No | A month's payroll downloads as an Excel file, in the page's language, with each person's deductions on a second sheet | #680; lib/payroll-file.ts, PayrollDeliveryService.exportFile. in place of the CSV file |
 | Not here | Info | - | The client portal's later ideas are kept in the client portal plan | 6370 points to CLIENT_PORTAL_PLAN.md section 13. its five ideas get their rows there |
 | Change log | Info | - | Change log of the later changes, 21 November to 28 December | 6374-8185, read in full; entries on numbered sections are covered by those sections' rows. last entry is #646 (28 Dec). #647 to #652 aren't in it |
 | log 2026-11-22 #368 | Done | No | The person filter on four lists asks for names only when the viewer may see employees | #368 merged 22 Nov; components/filters/useEmployeeOptions.ts, lib/person-filter.test.ts. also written in UI_PLAN.md 6857. Found by the builder's walk-through, not by a user |
@@ -9157,6 +9160,31 @@ waits for the owner's own yes.
   data for a location from before. While its switch is off the server sends it to
   nobody, the Super Admin included. A reviewer's own locations never have one.
 
+### LATER_CHANGES_PLAN.md §7.84 A month's payroll as an Excel file (#680)
+
+> **Status: Done** · **Verified: No**
+
+The owner, on a call on 1 January 2027: the Payroll page's download was a CSV
+file, always in English, whose Total added up the net alone.
+
+- **An Excel file** (`.xlsx`) in place of the CSV, from the same button, now
+  Download Excel.
+- **In the page's language:** an Arabic page gives an Arabic file, read from
+  right to left, with the people's Arabic names; an English page an English one.
+  The link says which (`?locale=`), as the roles' export does.
+- **The first sheet, the register,** has the columns the CSV had. Its Total adds
+  up every money column under it: Earnings, Deductions, Net and Carried as debt.
+  Excluded people are listed and not counted, as before, and a line under the
+  Total says so when there are any.
+- **The second, Deductions,** has each person's name, their deductions line by
+  line as their payslip words them, and a Subtotal, which is the register's own
+  figure for them. Someone with no deductions is there, at nothing.
+- **Money is numbers,** and what somebody typed is text, which Excel never runs
+  as a formula. The file's name still says the month and its status.
+
+No change to the database, and no new permission: it's for whoever could
+download the CSV.
+
 ## LATER_CHANGES_PLAN.md: Not here
 
 > **Status: Info** · **Verified: -**
@@ -11015,6 +11043,9 @@ waits for the owner's own yes.
 - **2027-01-01:** §7.83's page for the Super Admin, the browser's signs and the
   hidden mark on the task's page built (#679), as the approved mockup draws
   them. No service looks up a VPN yet.
+- **2027-01-01:** §7.84 added and built (#680): the Payroll page's download is an
+  Excel file in the page's language, with a total under every money column and
+  each person's deductions on a second sheet.
 - **2027-01-01:** proxycheck.io says whether a location's network address is a
   VPN's (#681), once its key is set; the privacy page names it.
 <!-- END LATER_CHANGES_PLAN.md -->

@@ -1,11 +1,11 @@
 import { prisma } from "@/lib/prisma"
 import { sendPlainEmail, type SendOutcome } from "@/lib/email"
 import { nextIssueBatch, ISSUE_BATCH_SIZE } from "@/lib/register"
-import { csvFile } from "@/lib/csv"
 import { deductionsOf, deductionWords } from "@/lib/payroll-deductions"
 import { settlementAdjustmentsOf } from "@/lib/payslip-line-label"
 import { nameInArabic } from "@/lib/names"
 import { loggedAs } from "@/lib/client-session"
+import type { Locale } from "@/lib/translations"
 import { ExpenseSettlementService } from "./expense-settlement.service"
 
 /**
@@ -243,57 +243,56 @@ export class PayrollDeliveryService {
     }
 
     /**
-     * The register as a file.
-     *
-     * Every money column is written unsigned, with its sign carried by the
-     * column heading. A signed figure would trip the formula guard in lib/csv.ts
-     * and export as text, and "deductions" is clearer than a column of negative
-     * numbers anyway.
+     * The register as an Excel file, in the language of the page it's
+     * downloaded from (lib/payroll-file.ts): what the month's payslips hold,
+     * with each person's deductions named as their payslip names them.
      */
-    static async exportCsv(companyId: string, year: number, month: number) {
+    static async exportFile(companyId: string, year: number, month: number, locale: Locale) {
         const run = await prisma.payrollRun.findUnique({
             where: { companyId_month_year: { companyId, month, year } },
             include: {
-                company: { select: { name: true } },
                 payslips: {
                     orderBy: { createdAt: "asc" },
-                    include: { user: { select: { firstName: true, lastName: true, email: true } } },
+                    include: {
+                        user: { select: { firstName: true, lastName: true, firstNameAr: true, lastNameAr: true, email: true } },
+                        lines: { where: { kind: "DEDUCTION" }, orderBy: { sortOrder: "asc" } },
+                    },
                 },
             },
         })
         if (!run) throw new Error("RUN_NOT_FOUND")
 
-        const rows: unknown[][] = [[
-            "Name", "Email", "Days paid", "Earnings", "Deductions", "Net", "Carried as debt",
-            "Excluded", "Exclusion reason", "Emailed at",
-        ]]
-
-        for (const p of run.payslips) {
-            rows.push([
-                `${p.user.firstName} ${p.user.lastName}`.trim(),
-                p.user.email,
-                p.daysPaid,
-                Number(p.earningsAmount).toFixed(2),
-                Number(p.deductionsAmount).toFixed(2),
-                Number(p.netAmount).toFixed(2),
-                Number(p.carriedAmount).toFixed(2),
-                p.excluded ? "yes" : "no",
-                p.exclusionReason ?? "",
-                p.emailedAt ? p.emailedAt.toISOString() : "",
-            ])
-        }
-
-        const included = run.payslips.filter(p => !p.excluded)
-        rows.push([])
-        rows.push([
-            "Total", "", "", "",
-            "",
-            included.reduce((sum, p) => sum + Number(p.netAmount), 0).toFixed(2),
+        const [{ buildPayrollFile }, { leaveRefs, leaveTaken }, { filterTimeZone }] = await Promise.all([
+            import("@/lib/payroll-file"), import("./day-off-salary"), import("./filter-zone"),
         ])
+        // Which days each deduction for leave is for, as the payslip itself says them (LATER_CHANGES_PLAN.md §7.68).
+        const leaveOf = await leaveTaken(prisma, leaveRefs(run.payslips.flatMap(p => p.lines)), run.approvedAt)
 
         return {
-            filename: `payroll_${year}-${String(month).padStart(2, "0")}_${run.status.toLowerCase()}.csv`,
-            body: csvFile(rows),
+            filename: `payroll_${year}-${String(month).padStart(2, "0")}_${run.status.toLowerCase()}_${locale}.xlsx`,
+            body: await buildPayrollFile({
+                locale,
+                timeZone: await filterTimeZone(companyId),
+                people: run.payslips.map(p => ({
+                    user: p.user,
+                    daysPaid: p.daysPaid,
+                    earnings: Number(p.earningsAmount),
+                    deductions: Number(p.deductionsAmount),
+                    net: Number(p.netAmount),
+                    carried: Number(p.carriedAmount),
+                    excluded: p.excluded,
+                    exclusionReason: p.exclusionReason,
+                    emailedAt: p.emailedAt,
+                    deductionLines: p.lines.map(l => ({
+                        label: l.label,
+                        source: l.source,
+                        sourceId: l.sourceId,
+                        adjustmentDays: l.adjustmentDays == null ? null : Number(l.adjustmentDays),
+                        leave: l.source === "DAY_OFF" ? leaveOf({ sourceId: l.sourceId, year, month, amount: 0 }).leave : null,
+                        amount: Number(l.amount),
+                    })),
+                })),
+            }),
         }
     }
 }

@@ -445,7 +445,7 @@ export default function PayrollRegisterPage() {
     const canWaive = can('debts.waive')
     const delivery = view?.delivery
     const today = new Date().toISOString().slice(0, 10)
-    const forCompany = companyId ? `?companyId=${encodeURIComponent(companyId)}` : ''
+    const forCompany = companyId ? `&companyId=${encodeURIComponent(companyId)}` : ''
 
     // Who moved since the draft was saved, and since last month, the unchanged
     // left out; last month's change lists the first few and says how many more.
@@ -624,7 +624,7 @@ export default function PayrollRegisterPage() {
             {register && (
                 <Section
                     title={t('payroll_totals')}
-                    action={delivery && <SectionLink download href={`/api/payroll/${year}/${month}/export${forCompany}`}>{t('payroll_export')}</SectionLink>}
+                    action={delivery && <SectionLink download href={`/api/payroll/${year}/${month}/export?locale=${locale}${forCompany}`}>{t('payroll_export')}</SectionLink>}
                 >
                     <TotalTiles items={totals} />
                 </Section>

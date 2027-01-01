@@ -378,8 +378,8 @@ describe("page layout, sections, rows and tiles", () => {
 
     it("a section's link can be a file to download, which the browser fetches itself", () => {
         // A plain link: the app's own would fetch the file as a page first.
-        const html = render(h(ui.SectionLink, { href: "/api/payroll/2026/10/export", download: true, children: "Download CSV" }))
-        expect(html).toBe('<a class="ui-btn ui-btn-quiet ui-btn-sm" href="/api/payroll/2026/10/export" download="">Download CSV</a>')
+        const html = render(h(ui.SectionLink, { href: "/api/payroll/2026/10/export", download: true, children: "Download Excel" }))
+        expect(html).toBe('<a class="ui-btn ui-btn-quiet ui-btn-sm" href="/api/payroll/2026/10/export" download="">Download Excel</a>')
     })
 
     // The Roles card's Export was a link with the classes typed out (PR 234).

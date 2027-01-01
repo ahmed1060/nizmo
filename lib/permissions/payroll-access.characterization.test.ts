@@ -108,7 +108,7 @@ vi.mock("@/lib/services/payroll-run.service", () => ({
 }))
 vi.mock("@/lib/services/payroll-delivery.service", () => ({
     PayrollDeliveryService: {
-        exportCsv: async (c: string) => { record(c); return { filename: "x.csv", body: "" } },
+        exportFile: async (c: string) => { record(c); return { filename: "x.xlsx", body: Buffer.from("") } },
         issueBatch: async (c: string) => { record(c); return {} },
         markPaid: async (c: string) => { record(c); return { id: "run", status: "PAID", paidAt: new Date() } },
         resendSettlement: async () => ({ outcome: "SENT" }),
