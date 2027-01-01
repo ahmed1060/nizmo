@@ -4109,9 +4109,10 @@ model TaskLocationSign {
   /// Why it wasn't vouched for: OFF (the switch), WAITING (asked, no answer
   /// yet), CHALLENGE_INVALID, or verifyAttestation's own reason. Null once verified.
   proofReason    String?
-  /// For a browser's signs: the reading as sent, kept though its sender takes
-  /// the location off the task; the request's address; and what was found.
-  /// Nothing writes them yet.
+  /// The reading as sent, kept though its sender takes the location off the
+  /// task; the request's address; and what was found once it was saved
+  /// (LocationFindings, lib/task-location-flags.ts), from a browser or the
+  /// app. Null until then, and on a row from before they were kept.
   latitude       Float?
   longitude      Float?
   accuracyMeters Float?

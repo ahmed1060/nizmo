@@ -9510,6 +9510,104 @@ a.ui-notice:focus-visible {
 }
 /* end of status counts */
 
+/* ── A check's mark (§5.5; LATER_CHANGES_PLAN.md §7.83) ──
+   A 20px circle in its meaning's colours, its words beside it, or under it
+   in a table. */
+.ui-check-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--ink);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+.ui-check-mark[data-tone="neutral"] {
+  color: var(--muted);
+}
+.ui-check-mark-dot {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  inline-size: 20px;
+  block-size: 20px;
+  border-radius: var(--radius-pill);
+}
+.ui-table .ui-check-mark {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  white-space: nowrap;
+}
+/* end of a check's mark */
+
+/* ── Task locations, the Super Admin's trial page (LATER_CHANGES_PLAN.md §7.83) ── */
+/* A phone card's checks, three to a line, each under its name. */
+.ui-list-card-foot > .ui-location-checks,
+.ui-list-card-foot > .ui-location-checks + .ui-btn {
+  flex-basis: 100%;
+}
+.ui-location-checks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3) var(--space-2);
+  margin: 0;
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--rule);
+}
+.ui-location-checks > div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+.ui-location-checks dt {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+.ui-location-checks dd {
+  margin: 0;
+}
+/* One location's detail: what it is, then a part for each check under a rule. */
+.ui-dialog.ui-location-dialog {
+  width: min(100%, 560px);
+}
+.ui-location-check {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-block-start: var(--space-4);
+  border-block-start: 1px solid var(--rule);
+}
+.ui-location-check-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.ui-location-check-head > .ui-subsection-title {
+  margin: 0;
+}
+.ui-location-readings {
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-field);
+}
+.ui-location-numbers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  color: var(--ink);
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
+  font-variant-numeric: tabular-nums;
+}
+/* The page's two switches: a card of rows with no title over them. */
+.ui-card > .ui-location-switches:first-child {
+  margin-block-start: calc(-1 * var(--card-pad-block));
+  border-block-start: 0;
+}
+/* end of task locations */
+
 /* The rating's cards, wrapped so a rating notice opens the page on them
    (lib/notice-target.ts, RATING_CARD): stacked as the page stacks its own,
    and no gap of its own when there's nothing to show. */

@@ -38,6 +38,7 @@ export const ROUTE_TITLE_KEYS: ReadonlyArray<readonly [string, TranslationKey]> 
     ["/dashboard/audit-logs", "audit_logs"],
     ["/dashboard/health", "system_health"],
     ["/dashboard/check-ins", "chk_title"],
+    ["/dashboard/task-locations", "tloc_title"],
     ["/dashboard/check-in", "ci_title"],
     ["/dashboard/system-settings", "system_settings"],
     ["/dashboard/security-settings", "security_settings_nav"],

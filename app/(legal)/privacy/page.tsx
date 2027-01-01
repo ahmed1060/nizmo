@@ -131,8 +131,9 @@ export default function PrivacyPolicy() {
             </p>
             <p>
                 To keep the positions recorded on tasks accurate, we record whether a position came from
-                a browser or the Nizmo app, along with signals from the phone and the app that help us
-                make sure it is genuine and not faked.
+                a browser or the Nizmo app and the network (IP) address it was sent from, along with
+                signals from the phone and the app that help us make sure it is genuine and not faked. We
+                keep these, and the position, even if it is later taken off the task.
             </p>
             <div className="ui-legal-note">
                 <p>
