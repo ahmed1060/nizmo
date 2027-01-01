@@ -167,6 +167,7 @@ describe.skipIf(!ADMIN_URL)("attestation at registration and check-in, in Postgr
             publicKey: async () => key.publicKey,
             createKey: async () => key.publicKey,
             sign: async text => key.sign(text),
+            mayLocate: async () => true,
             location: async () => ({ latitude: 30.0445, longitude: 31.2357, accuracyMeters: 8, mocked: false }),
             attestation: async (text, purpose) => {
                 asked.push(`${purpose} ${text.split("|").slice(0, 2).join("|")}`)

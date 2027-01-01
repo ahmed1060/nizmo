@@ -50,6 +50,7 @@ function standInPhone(fix: Fix): CheckInDevice & { asked: string[]; keysMade: nu
             return publicKey
         },
         sign: async (text: string) => { phone.asked.push("sign"); return sign("sha256", Buffer.from(text), { key: privateKey!, dsaEncoding: "der" }).toString("base64") },
+        mayLocate: async () => true,
         location: async () => { phone.asked.push("location"); return fix },
         attestation: async () => null,
     }
