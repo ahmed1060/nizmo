@@ -1,0 +1,100 @@
+import { beforeEach, describe, expect, it, vi } from "vitest"
+import { readFileSync } from "node:fs"
+import { Prisma } from "@prisma/client"
+import { deviceRule, deviceText } from "./device-notice"
+import { noticeDate, renderNotice } from "./notice"
+import { noticeIcon } from "./notice-icon"
+import { noticeTarget } from "./notice-target"
+import { ITEM_ICONS } from "./side-bar-icons"
+import { payslipMark, payslipMarks, payslipNews, tellPayslips } from "./services/payslip-notices"
+import { ar } from "./translations/ar"
+import { en } from "./translations/en"
+
+/** Employees told of their payslip as its month is approved (LATER_CHANGES_PLAN.md §7.85). */
+
+type Row = Record<string, any>
+const sent: Row[] = []
+vi.mock("@/lib/services/notification.service", () => ({ NotificationService: {
+    notifyMany: async (to: string[], type: string, said: Row, related: string) => { sent.push({ to, type, said, related }) },
+} }))
+
+const amount = (n: number) => new Prisma.Decimal(n)
+const line = (label: string, n: number, more: Row = {}) => ({ kind: "EARNING", label, amount: amount(n), adjustmentDays: null, source: "SALARY", ...more })
+const payslip = (userId: string, net: number, more: Row = {}): any => ({
+    id: `p-${userId}`, userId, excluded: false, earningsAmount: amount(net), deductionsAmount: amount(0), netAmount: amount(net), carriedAmount: amount(0), daysPaid: 31,
+    lines: [line("Salary", net)], ...more,
+})
+const tx = (gone: string[] = []): any => ({ user: { findMany: async ({ where }: Row) => where.id.in.filter((id: string) => !gone.includes(id)).map((id: string) => ({ id })) } })
+const december = { year: 2026, month: 12 }
+beforeEach(() => { sent.length = 0 })
+
+describe("whose payslip changed", () => {
+    it("is everyone's that's ready, on a month never rolled back", () => {
+        const news = payslipNews([payslip("e1", 9000), payslip("e2", 500, { excluded: true })], null)
+        expect([news.ready.map(p => p.userId), news.amended]).toEqual([["e1"], []])
+    })
+
+    it("is, after a rollback, only theirs that says something else, and is ready for whoever had none", () => {
+        const before = payslipMarks([payslip("e1", 9000), payslip("e2", 500), payslip("e3", 700)])
+        const news = payslipNews([payslip("e1", 9000), payslip("e2", 650), payslip("e3", 700, { excluded: true }), payslip("e4", 100)], before)
+        expect([news.ready.map(p => p.userId), news.amended.map(p => p.userId)]).toEqual([["e4"], ["e2"]])
+    })
+
+    it("goes by what it says: a line or the days too, not the order, an id, or how a figure is written", () => {
+        const one = payslip("e1", 9000, { lines: [line("Salary", 8000), line("Bonus", 1000)] })
+        const same = (more: Row) => payslipMark({ ...one, ...more }) === payslipMark(one)
+        expect(same({ lines: [line("Bonus", 1000), line("Salary", 8000)], id: "another" })).toBe(true)
+        expect(same({ netAmount: new Prisma.Decimal("9000.00") })).toBe(true)
+        expect(same({ lines: [line("Salary", 8000), line("Eid bonus", 1000)] })).toBe(false)
+        expect(same({ lines: [line("Salary", 8500), line("Bonus", 500)] })).toBe(false)
+        expect(same({ daysPaid: 30 })).toBe(false)
+        const leave = (id: string) => payslipMark({ ...one, lines: [line(`Day off deduction for request #${id}`, 50, { source: "DAY_OFF" })] })
+        expect(leave("a1")).toBe(leave("b2"))
+    })
+
+    it("is kept with no figure in it", () => {
+        expect(Object.values(payslipMarks([payslip("e1", 9123.45)]))).toEqual([expect.stringMatching(/^[0-9a-f]{64}$/)])
+    })
+})
+
+describe("what they're told", () => {
+    it("is that it's ready, and opens their own", async () => {
+        await tellPayslips(tx(), december, [payslip("e1", 9000)], null)
+        expect(sent).toEqual([{ to: ["e1"], type: "PAYSLIP_READY", said: { key: "notice_payslip_ready", params: { month: { month: "2026-12" } } }, related: "p-e1" }])
+        expect(noticeTarget({ id: "n1", type: "PAYSLIP_READY", relatedId: "p-e1", userId: "e1" })).toBe("/dashboard/documents/payslip/p-e1")
+        expect(noticeIcon("PAYSLIP_AMENDED")).toBe(ITEM_ICONS.myPayslips)
+    })
+
+    it("is that it was amended, and nothing where it says the same", async () => {
+        const before = payslipMarks([payslip("e1", 9000), payslip("e2", 500)])
+        await tellPayslips(tx(), december, [payslip("e1", 9000), payslip("e2", 650)], before)
+        expect(sent.map(n => [n.to, n.type])).toEqual([[["e2"], "PAYSLIP_AMENDED"]])
+    })
+
+    it("is nothing for whoever has left", async () => {
+        await tellPayslips(tx(["e1"]), december, [payslip("e1", 9000), payslip("e2", 500)], null)
+        expect(sent.map(n => n.to)).toEqual([["e2"]])
+    })
+
+    it("names the month in the bell, neither it nor an amount on a lock screen, and can be turned off", () => {
+        const month = { month: { month: "2026-12" } }
+        const say = (key: string, words: Row, lang: "ar" | "en") => renderNotice({ key, params: month } as any, ((k: string) => words[k]) as any, noticeDate(lang))
+        expect(say("notice_payslip_ready", en, "en")).toBe("Your payslip for December 2026 is ready.")
+        expect(say("notice_payslip_amended", ar, "ar")).toBe("تم تعديل قسيمة راتبك عن ديسمبر ٢٠٢٦.")
+        expect(deviceText(["notice_payslip_ready"], k => (ar as Row)[k], "ar", month)).toBe("قسيمة راتبك جاهزة.")
+        expect(deviceText(["notice_payslip_amended"], k => (en as Row)[k], "en", month)).toBe("Your payslip was amended.")
+        expect(deviceRule("notice_payslip_ready")!.kind).toBe("PAYROLL")
+    })
+})
+
+describe("approving a month", () => {
+    const source = readFileSync("lib/services/payroll-run.service.ts", "utf8")
+    it("tells them only where the company shows payslips, by what its last rollback kept, which it then lets go of", () => {
+        expect(source).toContain("if (payslipsVisible) await tellPayslips(tx, { year, month }, run.payslips, current?.payslipsBefore ?? null)")
+        expect(source).toContain("payslipsBefore: Prisma.DbNull")
+    })
+
+    it("keeps each payslip's id as the draft is written again, so a notice still opens it", () => {
+        expect(source).toContain("id: ids.get(entry.userId)")
+    })
+})

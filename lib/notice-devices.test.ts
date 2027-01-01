@@ -96,6 +96,14 @@ describe("notifications on somebody's devices", () => {
         expect((await s.settings(other) as Row).devices).toEqual([])
     })
 
+    it("offer a kind for payslips only where the company shows its employees theirs (§7.85)", async () => {
+        const s = await service()
+        expect((await s.settings(user) as Row).payslips).toBe(false)
+        db.companies.c1 = { deviceNoticesOn: true, payslipsVisible: true }
+        expect((await s.settings(user) as Row).payslips).toBe(true)
+        expect((await s.settings(admin) as Row).payslips).toBe(false)
+    })
+
     it("belong to a Super Admin still while they preview a role", async () => {
         const s = await service()
         await s.turnOn({ id: "s1", role: "EMPLOYEE", preview: { roleId: "r1" }, companyId: "c1" }, session, browser(1), CHROME)
