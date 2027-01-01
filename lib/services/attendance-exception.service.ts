@@ -4,7 +4,7 @@ import { Prisma } from "@prisma/client"
 import { addDays, isDateString, toDateString } from "@/lib/attendance/calendar"
 import { AuditLogService } from "./audit-log.service"
 import { recomputeAfter } from "./attendance-recompute"
-import { LOCK_WAIT, lockDateMonths, lockedMonths } from "./attendance-lock"
+import { LOCK_WAIT, lockDateMonths, lockedMonths, shiftDatesOf } from "./attendance-lock"
 import type { Visibility } from "./attendance-punch.service"
 import { nameInArabic } from "@/lib/names"
 import { ATTENDANCE_PAGE } from "@/lib/attendance-notice-target"
@@ -87,16 +87,25 @@ async function daysAsked(db: Prisma.TransactionClient, companyId: string, days: 
         select: { userId: true, startDate: true, endDate: true },
     })
     const permissions = await db.permissionRequest.findMany({ where: { companyId, userId, status: "PENDING", date }, select: { userId: true, date: true } })
-    const missing = await db.missingPunchRequest.findMany({ where: { companyId, userId, status: "PENDING", date }, select: { userId: true, date: true } })
+    // A scan can count on the day before or after its own date, as a night shift's does (Codex on PR 682).
+    const around = { gte: wallClock(`${addDays(first, -1)}T00:00:00`), lt: wallClock(`${addDays(last, 2)}T00:00:00`) }
+    const missing = await db.missingPunchRequest.findMany({
+        where: { companyId, userId, status: "PENDING", OR: [{ date }, { claimedAt: around }] }, select: { userId: true, date: true, claimedAt: true },
+    })
     const held = await db.attendancePunch.findMany({
-        where: { companyId, userId, voidedAt: null, OR: [{ status: "FLAGGED" }, { status: "PENDING_DEVICE", phone: { status: "PENDING" } }], punchAtLocal: { gte: date.gte, lt: wallClock(`${addDays(last, 1)}T00:00:00`) } },
+        where: { companyId, userId, voidedAt: null, OR: [{ status: "FLAGGED" }, { status: "PENDING_DEVICE", phone: { status: "PENDING" } }], punchAtLocal: around },
         select: { userId: true, punchAtLocal: true },
     })
+    const scans = [
+        ...missing.map(r => ({ userId: r.userId, local: wallClockText(r.claimedAt) })),
+        ...held.flatMap(p => (p.userId ? [{ userId: p.userId, local: wallClockText(p.punchAtLocal) }] : [])),
+    ]
+    const countOn = await shiftDatesOf(db, companyId, scans)
     const spans = [
         ...leave.map(r => ({ userId: r.userId, from: toDateString(r.date), to: toDateString(r.endDate ?? r.date) })),
         ...missions.map(r => ({ userId: r.userId, from: toDateString(r.startDate), to: toDateString(r.endDate) })),
         ...[...permissions, ...missing].map(r => ({ userId: r.userId, from: toDateString(r.date), to: toDateString(r.date) })),
-        ...held.map(r => ({ userId: r.userId, from: toDateString(r.punchAtLocal), to: toDateString(r.punchAtLocal) })),
+        ...scans.flatMap((s, i) => countOn[i].map(d => ({ userId: s.userId, from: d, to: d }))),
     ]
     return new Set(days.filter(d => spans.some(s => s.userId === d.userId && s.from <= d.date && s.to >= d.date)).map(d => `${d.userId}:${d.date}`))
 }

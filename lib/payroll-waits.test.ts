@@ -57,12 +57,13 @@ describe("the days nobody reviewed", () => {
 
 describe("a month attendance doesn't reach", () => {
     const month = { year: 2026, month: 12, period: { from: "2026-12-01", to: "2026-12-30" }, reaches: false }
-    const read = async (ways: string[]) => {
+    const read = async (ways: string[], approved: { year: number; month: number } | null = null) => {
         const asked: Record<string, any> = {}
         const count = (name: string, n: number) => ({ count: async ({ where }: any) => { asked[name] = where; return n } })
         const db = {
             dayOffRequest: count("leave", 1), salaryAdvance: count("advances", 2), expense: count("expenses", 3),
             company: { findUnique: async () => ({ reimbursementMethods: ways }) },
+            payrollRun: { findFirst: async () => approved },
         }
         const { payrollWaits } = await import("./services/payroll-waits")
         return { asked, waits: await payrollWaits(db as never, "c1", month, ["e1"]) }
@@ -74,6 +75,16 @@ describe("a month attendance doesn't reach", () => {
         // An expense by the day it was spent, so the 31st's never stops a month that ends on the 30th.
         expect(asked.expenses).toMatchObject({ status: "WAITING", spentOn: { lte: new Date("2026-12-30T00:00:00Z") } })
         expect(asked.advances.OR).toEqual([{ firstYear: { lt: 2026 } }, { firstYear: 2026, firstMonth: { lte: 12 } }])
+    })
+
+    it("waits for leave of months already approved only in the first month still open, which takes their days (Codex on PR 682)", async () => {
+        const from = new Date("2026-12-01T00:00:00Z"), before = { lt: new Date("2026-12-31T00:00:00Z") }
+        const overlapping = { status: "PENDING", date: before, OR: [{ endDate: { gte: from } }, { endDate: null, date: { gte: from } }] }
+        expect((await read([])).asked.leave).toMatchObject(overlapping)
+        expect((await read([], { year: 2026, month: 10 })).asked.leave).toMatchObject(overlapping)
+        const open = (await read([], { year: 2026, month: 11 })).asked.leave
+        expect(open).toMatchObject({ status: "PENDING", date: before })
+        expect(open).not.toHaveProperty("OR")
     })
 
     it("waits for no expense where the company never pays them back on a payslip", async () => {

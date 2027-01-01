@@ -758,6 +758,13 @@ export class PayrollRunService {
                     const touched = [...new Set([period.from.slice(0, 7), period.to.slice(0, 7)])]
                     for (const m of touched) await AttendanceEngineService.recomputeMonthIn(tx, companyId, m, timeZone, today, undefined, waits)
                 }
+                // The salary advances being paid back, held before the month is
+                // worked out (§7.5, step 4), so another month approved meanwhile
+                // can't take the same installment. And the company's expenses, before
+                // what waits is read: one added meanwhile is waited for, or lands once
+                // this month is approved (Codex on PR 682).
+                await SalaryAdvanceRepayService.hold(tx, companyId)
+                await ExpensePayslipService.hold(tx, companyId)
                 // Checked again on the month as just rebuilt, before anything of
                 // the approval is written (PR 276): a day whose stored row was
                 // out of date waits too. Refused, the recompute is kept, as any
@@ -765,13 +772,8 @@ export class PayrollRunService {
                 const still = await payrollWaits(tx, companyId, { year, month, period, reaches }, onRegister)
                 await tellOvertimeWaits(tx, companyId, waits)
                 if (waitingInAll(still) > 0) return { refusal: settleRefusal(waitingOf(still)) }
-                // The salary advances being paid back, held before the month is
-                // worked out (§7.5, step 4), so another month approved meanwhile
-                // can't take the same installment.
-                await SalaryAdvanceRepayService.hold(tx, companyId)
-                // And the expenses waiting for a payslip (§7.25, 25b-2), read once
-                // here, so what the payslips pay is exactly what's marked paid.
-                await ExpensePayslipService.hold(tx, companyId)
+                // The expenses waiting for a payslip (§7.25, 25b-2), read once under
+                // that hold, so what the payslips pay is exactly what's marked paid.
                 const expensesDue = await ExpensePayslipService.dueIn(companyId, year, month, tx)
                 // The deductions it's approved with, kept with it (PR 440).
                 const deductions = await PayrollDeductionService.rules(companyId, tx)

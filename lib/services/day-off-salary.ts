@@ -48,7 +48,7 @@ async function monthReader(db: Tx | typeof prisma, companyId: string | null, dat
 }
 
 /** The first month after the latest approved or paid payroll, or null where there's none. */
-async function afterApproved(tx: Tx, companyId: string): Promise<string | null> {
+export async function afterApproved(tx: Tx, companyId: string): Promise<string | null> {
     const approved = await tx.payrollRun.findFirst({
         where: { companyId, status: { in: ["APPROVED", "PAID"] } },
         orderBy: [{ year: "desc" }, { month: "desc" }],

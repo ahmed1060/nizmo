@@ -6,6 +6,8 @@ import { AttendancePunchService as Punches } from "@/lib/services/attendance-pun
 import { AttendanceCalendarService as Calendar } from "@/lib/services/attendance-calendar.service"
 import { AttendancePolicyService as Policy } from "@/lib/services/attendance-policy.service"
 import { AttendanceExceptionService as Exceptions } from "@/lib/services/attendance-exception.service"
+import { AttendanceEngineService as Engine } from "@/lib/services/attendance-engine.service"
+import { AttendanceRequestService as Requests } from "@/lib/services/attendance-request.service"
 import { STANDARD_OFFICE } from "@/lib/attendance/policy"
 import { addDays, weekdayOf } from "@/lib/attendance/calendar"
 
@@ -86,12 +88,16 @@ describe.skipIf(!ADMIN_URL)("payroll waits for every decision of its month, in P
         await Punches.mapCode("c1", { code: "2", userId: "a1" }, "e1")
         await Punches.importRows("c1", { name: "autumn.csv", hash: "autumn", rows }, { dateOrder: "DMY" }, "a1", true)
 
-        // Asked for and not decided: permission hours on the 6th, a missing punch on the 7th.
+        await ask()
+    }, 180_000)
+
+    /** Asked for and not decided: permission hours on the 6th, a missing punch on the 7th. */
+    const ask = async () => {
         await db.query(`INSERT INTO "PermissionRequest"(id, "companyId", "userId", date, type, "startMinutes", "endMinutes", minutes, reason) VALUES
             ('p1', 'c1', 'e1', '2026-10-06', 'MIDDAY', 720, 780, 60, 'Bank')`)
         await db.query(`INSERT INTO "MissingPunchRequest"(id, "companyId", "userId", date, "claimedAt", direction, reason) VALUES
             ('m1', 'c1', 'e1', '2026-10-07', '2026-10-07 17:05:00', 'OUT', 'Forgot')`)
-    }, 180_000)
+    }
 
     afterAll(async () => {
         vi.useRealTimers()
@@ -147,6 +153,10 @@ describe.skipIf(!ADMIN_URL)("payroll waits for every decision of its month, in P
     })
 
     it("refuses a day whose stored row was out of date too, found inside approval's transaction, and keeps its recompute", async () => {
+        // No request waits while the transaction's own checks are tried: one would refuse the month before it starts (Codex on PR 682).
+        await db.query(`DELETE FROM "PermissionRequest"`)
+        await db.query(`DELETE FROM "MissingPunchRequest"`)
+        await Requests.decideOvertime("c1", { userId: "e1", date: "2026-10-08", status: "REJECTED" }, "a1")
         await Exceptions.decide("c1", { userId: "e1", date: "2026-10-04", subject: "INCOMPLETE", outcome: "ACCEPTED", reason: "Went home ill" }, "a1")
         await Exceptions.decide("c1", { userId: "e1", date: "2026-10-05", subject: "EARLY_LEAVE", outcome: "ACCEPTED" }, "a1")
         expect((await Payroll.view("c1", 2026, 10)).toSettle?.count).toBe(0)
@@ -158,7 +168,6 @@ describe.skipIf(!ADMIN_URL)("payroll waits for every decision of its month, in P
         expect(out).toEqual({ refusal: expect.objectContaining({ code: "DAYS_TO_SETTLE", names: ["Ehab One"] }) })
         expect(await status()).toBeNull()
         expect((await day("2026-10-11")).status).toBe("INCOMPLETE")
-        expect((await day("2026-10-08")).overtimeStatus).toBe("PENDING")
         expect((await Payroll.view("c1", 2026, 10)).toSettle?.days.map(d => d.date)).toEqual(["2026-10-11"])
     })
 
@@ -187,7 +196,6 @@ describe.skipIf(!ADMIN_URL)("payroll waits for every decision of its month, in P
         }
         // Refused once the register to approve was built: all of it undone.
         expect(await status()).toBeNull()
-        expect((await day("2026-10-08")).overtimeStatus).toBe("PENDING")
         expect((await db.query(`SELECT status FROM "AttendanceDay" WHERE "userId" = 'a1' AND date = '2026-10-12'`)).rows[0].status).toBe("PRESENT")
     })
 
@@ -204,7 +212,6 @@ describe.skipIf(!ADMIN_URL)("payroll waits for every decision of its month, in P
                 refusal: { code: "DAYS_TO_SETTLE", waiting: { taskCheckIns: [waiting] } },
             })
             expect(await status()).toBeNull()
-            expect((await day("2026-10-08")).overtimeStatus).toBe("PENDING")
             await prisma.task.update({ where: { id: task.id }, data: { comments: [{ ...entry, verificationStatus: "WRONG" }] } })
             expect((await Payroll.view("c1", 2026, 10)).toSettle?.count).toBe(0)
         } finally {
@@ -222,6 +229,10 @@ describe.skipIf(!ADMIN_URL)("payroll waits for every decision of its month, in P
     const undecided = { overtime: 1, permissions: 1, missing: 1 }
 
     it("is stopped by the requests alone, rejecting none of them", async () => {
+        // Asked for again, and the 8th's overtime undecided.
+        await ask()
+        await db.query(`DELETE FROM "OvertimeApproval"`)
+        await Engine.recomputeMonth("c1", "2026-10")
         expect(await waiting()).toEqual({ requests: undecided, unreviewed: [], expenses: 0 })
         expect(await status()).toBeNull()
         expect((await day("2026-10-08")).overtimeStatus).toBe("PENDING")
@@ -275,6 +286,10 @@ describe.skipIf(!ADMIN_URL)("payroll waits for every decision of its month, in P
         expect(await Exceptions.deductible("c1", month, { kind: "COMPANY" }, "a1")).toEqual({ lateness: 1, earlyLeave: 0, absence: 0, asked: true, own: false })
         expect(await Exceptions.acceptAll("c1", month, { kind: "COMPANY" }, "a1")).toEqual({ lateness: 1, earlyLeave: 0, absence: 0 })
         await db.query(`DELETE FROM "DayOffRequest"`)
+        // Nor a day a missing punch is asked for, by the day it's asked about.
+        await db.query(`UPDATE "MissingPunchRequest" SET date = '2026-10-13', "claimedAt" = '2026-10-13 09:00:00' WHERE id = 'm1'`)
+        expect(await Exceptions.deductible("c1", month, { kind: "COMPANY" }, "a1")).toEqual({ lateness: 0, earlyLeave: 0, absence: 0, asked: true, own: false })
+        await db.query(`UPDATE "MissingPunchRequest" SET date = '2026-10-07', "claimedAt" = '2026-10-07 17:05:00' WHERE id = 'm1'`)
         // Somebody else's team leader reaches none of them.
         expect(await Exceptions.acceptAll("c1", month, { kind: "TEAM", leaderId: "a1" }, "a1")).toEqual({ lateness: 0, earlyLeave: 0, absence: 0 })
         expect(await Exceptions.acceptAll("c1", month, { kind: "COMPANY" }, "a1")).toEqual({ lateness: 0, earlyLeave: 0, absence: 1 })
@@ -288,7 +303,6 @@ describe.skipIf(!ADMIN_URL)("payroll waits for every decision of its month, in P
     })
 
     it("approves once everything of it is decided", async () => {
-        const { AttendanceRequestService: Requests } = await import("@/lib/services/attendance-request.service")
         await Requests.decidePermission("p1", { approve: false }, "a1")
         await Requests.decideMissingPunch("m1", { approve: false }, "a1")
         await Requests.decideOvertime("c1", { userId: "e1", date: "2026-10-08", status: "REJECTED" }, "a1")

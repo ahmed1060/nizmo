@@ -9220,6 +9220,8 @@ decided:
   check-ins and check-in phones to review, and salary advances whose first
   installment is this month's or an earlier one's. Overtime is everyone's, on
   the payroll or not, as nobody could decide it once the month is approved.
+  Leave over days of months already approved waits in the first month still
+  open, whose salary it would come out of.
   A check-in flagged because the app couldn't prove itself is reviewed by
   Nizmo's team, so it says so and opens nothing.
 - **Expenses** waiting for approval, where the company pays them back on a

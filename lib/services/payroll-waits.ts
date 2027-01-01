@@ -6,6 +6,7 @@ import { daysToSettle, monthKey, type Period, type ToSettle } from "./attendance
 import { lockedMonths, punchMonthsOf, settledPunches } from "./attendance-lock"
 import { unreviewedDays } from "./attendance-unreviewed"
 import { companyHasModule } from "./company-package"
+import { afterApproved } from "./day-off-salary"
 import { PLATFORM_REASON } from "./attendance-flag.service"
 
 /**
@@ -90,14 +91,20 @@ async function attendanceWaits(db: Db, companyId: string, key: string, period: P
     }
 }
 
-/** Leave asked for over any of the period's days: approved, it can take them out of this month's salary. */
-async function leaveWaiting(db: Db, companyId: string, period: Period, userIds: string[]): Promise<number> {
+/**
+ * Leave asked for over any of the period's days: approved, it can take them
+ * out of this month's salary. And over earlier days alone, in the first month
+ * still open: theirs are approved, so they come out of this one's
+ * (lib/services/day-off-salary.ts; Codex on PR 682).
+ */
+async function leaveWaiting(db: Db, companyId: string, key: string, period: Period, userIds: string[]): Promise<number> {
     if (!(await companyHasModule(companyId, "DAY_OFF", db))) return 0
+    const carried = (await afterApproved(db, companyId)) === key
     const from = wallClock(`${period.from}T00:00:00`)
     return db.dayOffRequest.count({
         where: {
             userId: { in: userIds }, status: "PENDING", date: { lt: wallClock(`${addDays(period.to, 1)}T00:00:00`) },
-            OR: [{ endDate: { gte: from } }, { endDate: null, date: { gte: from } }],
+            ...(!carried && { OR: [{ endDate: { gte: from } }, { endDate: null, date: { gte: from } }] }),
         },
     })
 }
@@ -131,7 +138,7 @@ export async function payrollWaits(
         ...attendance,
         requests: {
             ...NO_REQUESTS, ...attendance.requests,
-            leave: await leaveWaiting(db, companyId, period, userIds),
+            leave: await leaveWaiting(db, companyId, monthKey(year, month), period, userIds),
             // A first installment in this month, or one that's passed: approved now, it starts at the earliest here.
             advances: await db.salaryAdvance.count({
                 where: { companyId, userId: { in: userIds }, status: "PENDING", OR: [{ firstYear: { lt: year } }, { firstYear: year, firstMonth: { lte: month } }] },
