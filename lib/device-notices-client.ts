@@ -1,7 +1,7 @@
 "use client"
 
 import useSWR from "swr"
-import { inNativeApp } from "@/lib/mobile/native"
+import { inNativeApp, isAppleTouch } from "@/lib/mobile/native"
 
 /**
  * This browser's part in notifications on devices (LATER_CHANGES_PLAN.md
@@ -33,8 +33,7 @@ type Browser = {
 
 export function supportOf({ userAgent, touchPoints, standalone, nativeApp, capable, permission }: Browser): DeviceSupport {
     if (nativeApp) return "app"
-    const apple = /iPhone|iPad|iPod/.test(userAgent) || (/Macintosh/.test(userAgent) && touchPoints > 1)
-    if (!capable) return apple && !standalone ? "add-to-home" : "unsupported"
+    if (!capable) return isAppleTouch(userAgent, touchPoints) && !standalone ? "add-to-home" : "unsupported"
     return permission === "denied" ? "blocked" : "ok"
 }
 

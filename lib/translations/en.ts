@@ -7811,6 +7811,7 @@ export const en = {
         file_not_opened: "This file didn't open. Close it and try again.",
         // Files inside the app (components/AppFiles.tsx).
         app_file_coming: "Getting the file…",
+        app_file_ready: "The file is ready. Press again to open it.",
         app_file_saved: "File saved.",
         app_file_failed: "This file didn't open or download. Try again.",
         app_file_no_viewer: "This phone has no app that opens PDFs. Use Download to save the file instead.",

@@ -1662,7 +1662,8 @@ These are built once, in the building-blocks PR, and every page uses them
   - a PDF is the browser's own viewer on computers. On a phone, which shows
     only its first page inside a page, it's an Open file button, the one
     primary, that opens it in a tab. In the check-in app it opens on the
-    phone: in its PDF app on Android, in iOS's own viewer on iPhone;
+    phone: in its PDF app on Android, in iOS's own viewer on iPhone. On an
+    iPhone's home screen it opens the phone's share sheet (below);
   - with other photos and PDFs beside it, Previous and Next at the foot,
     each side as the page reads, with "2 of 4" («٢ من ٤») between them. The
     arrow keys do the same while a photo is whole;
@@ -1675,6 +1676,13 @@ These are built once, in the building-blocks PR, and every page uses them
   screen to pick where to save it, and a toast says "File saved." («تم حفظ
   الملف.»). One that takes more than a moment has a toast, "Getting the
   file…", and one that can't be had says so.
+- **A file on an iPhone's or an iPad's home screen** opens the phone's own share
+  sheet, wherever it's opened or downloaded: another app opens it or it's saved,
+  and closing the sheet is back on the same page. iOS would open it over the
+  page with no way back. The toasts are the check-in app's, without "File
+  saved.", as the phone doesn't say what was done with it. One that came too late
+  for its press has a toast, "The file is ready. Press again to open it." («الملف
+  جاهز. يُرجى الضغط مرة أخرى لفتحه.»).
 - **A file that replaces one,** such as a template for the bulk upload of
   tasks, which the Super Admin keeps, is a section of its own under its
   heading:
@@ -5668,3 +5676,4 @@ changed:
 - **2026-12-31:** The archive of Tasks and Obligations, its yellow button, and completed counting only what's rated everywhere (§5.2, §5.4, §5.5, `UI_PLAN.md` §4.9), as the approved mockup draws them.
 - **2026-12-31:** Home's links open what they say, and each number of Attendance today opens a dialog with its names (§5.5, `LATER_CHANGES_PLAN.md` §7.74), as the approved mockup draws it. A filter a link alone puts on, Waiting for your decision, the month work was due in or the archive with the list, is in the bar only while it's on (§5.4).
 - **2027-01-01:** A check's mark, and the Super Admin's trial page of task locations, with the one mark it can show on a task's page (§5.5, `LATER_CHANGES_PLAN.md` §7.83), as the approved mockup draws them.
+- **2027-01-01:** On an iPhone's home screen, a file opens the phone's share sheet, which closes back to the page (§5.5, `LATER_CHANGES_PLAN.md` §7.77).

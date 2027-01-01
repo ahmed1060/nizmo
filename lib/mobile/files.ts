@@ -4,9 +4,19 @@
  * the file itself, from Nizmo's own address and with the person's session as
  * for anything else on it, and hands it to the app's own plugin, NizmoFiles
  * (mobile/): a PDF opens on the phone, and any other file, or a PDF by
- * Download, is saved where the person says. In a browser, and in a build of
- * the app from before the plugin, there's none, and every link works as it did.
+ * Download, is saved where the person says.
+ *
+ * The site added to an iPhone's or an iPad's home screen has no plugin, but
+ * goes the same way. iOS opens a file there over the whole page with nothing
+ * that closes it or goes back (WebKit bugs 236943 and 290847), so the page
+ * hands it to the phone's own share sheet instead, which opens or saves it
+ * and closes back to the page.
+ *
+ * In a browser's tab, on Android's home screen, and in a build of the app
+ * from before the plugin, every link works as it did.
  */
+
+import { inNativeApp, onAppleHomeScreen } from "@/lib/mobile/native"
 
 export interface FilesPlugin {
     /** Shows a PDF; refused with NO_VIEWER where an Android phone has no app for one. */
@@ -84,14 +94,14 @@ function base64(blob: Blob): Promise<string> {
     })
 }
 
+type Get = (url: string) => Promise<Response>
+
 /**
- * Gets the file and hands it to the app, saying how it ended. Throws when it
+ * The file itself, its type, and its name on the phone. Throws when it
  * couldn't be had: a refusal, no connection, or a page in place of a file,
  * as an ended session may send.
  */
-export async function handOver(plugin: FilesPlugin, file: AppFile, { get = fetch, encode = base64 }: {
-    get?: (url: string) => Promise<Response>; encode?: (blob: Blob) => Promise<string>
-} = {}): Promise<"opened" | "saved" | "closed" | "no-viewer"> {
+async function bring(file: AppFile, get: Get): Promise<{ blob: Blob; type: string; name: string }> {
     let blob: Blob, sent: string | null = null
     if (typeof file.from === "string") {
         const res = await get(file.from)
@@ -103,12 +113,19 @@ export async function handOver(plugin: FilesPlugin, file: AppFile, { get = fetch
     if (typeof file.from === "string" && (type === "text/html" || type === "application/json")) throw new Error("That isn't a file.")
 
     const last = typeof file.from === "string" ? new URL(file.from).pathname.split("/").pop() : undefined
-    const pdf = type === "application/pdf"
     let name = phoneFileName(file.name ?? sent ?? last ?? "")
     // What opens it on the phone goes by its extension.
-    if (pdf && !/\.pdf$/i.test(name)) name += ".pdf"
+    if (type === "application/pdf" && !/\.pdf$/i.test(name)) name += ".pdf"
+    return { blob, type, name }
+}
+
+/** Gets the file and hands it to the app, saying how it ended. Throws when it couldn't be had. */
+export async function handOver(plugin: FilesPlugin, file: AppFile, { get = fetch, encode = base64 }: {
+    get?: Get; encode?: (blob: Blob) => Promise<string>
+} = {}): Promise<"opened" | "saved" | "closed" | "no-viewer"> {
+    const { blob, type, name } = await bring(file, get)
     const data = await encode(blob)
-    if (pdf && !file.save) {
+    if (type === "application/pdf" && !file.save) {
         try {
             await plugin.open({ name, data })
             return "opened"
@@ -121,12 +138,46 @@ export async function handOver(plugin: FilesPlugin, file: AppFile, { get = fetch
     return saved ? "saved" : "closed"
 }
 
+/** The phone's share sheet, as the browser gives it. */
+export type ShareSheet = Pick<Navigator, "share" | "canShare">
+
+/** The share sheet, on an iPhone's or an iPad's home screen alone; null anywhere else, and on one too old to share a file. */
+export function homeShareSheet(): ShareSheet | null {
+    if (typeof window === "undefined" || inNativeApp() || !onAppleHomeScreen()) return null
+    if (typeof navigator.share !== "function" || typeof navigator.canShare !== "function") return null
+    return navigator.canShare({ files: [new File(["%PDF-"], "a.pdf", { type: "application/pdf" })] }) ? navigator : null
+}
+
+/** The file as the share sheet takes it. Throws when it couldn't be had, as handOver does. */
+export async function fileToShare(file: AppFile, get: Get = fetch): Promise<File> {
+    const { blob, type, name } = await bring(file, get)
+    return new File([blob], name, { type: type || "application/octet-stream" })
+}
+
+/**
+ * Opens the share sheet with the file, saying how it ended. "press-again"
+ * when the press was too long ago: a browser opens it only within seconds of
+ * one, which a slow connection can use up while the file comes. Nothing may
+ * be awaited between that second press and this.
+ */
+export async function shareFile(sheet: ShareSheet, file: File): Promise<"shared" | "closed" | "press-again"> {
+    try {
+        await sheet.share({ files: [file] })
+        return "shared"
+    } catch (e) {
+        const why = (e as { name?: unknown } | null)?.name
+        if (why === "AbortError") return "closed"
+        if (why === "NotAllowedError") return "press-again"
+        throw e
+    }
+}
+
 /** What components/AppFiles.tsx listens for, beside presses on links. */
 export const APP_FILE_EVENT = "nizmo:app-file"
 
-/** Inside the app, hands it a file no pressed link gives; false in a browser, which does it its own way. */
+/** Inside the app, and on an iPhone's home screen, hands over a file no pressed link gives; false in a browser, which does it its own way. */
 export function giveToApp(file: AppFile): boolean {
-    if (!filesPlugin()) return false
+    if (!filesPlugin() && !homeShareSheet()) return false
     window.dispatchEvent(new CustomEvent<AppFile>(APP_FILE_EVENT, { detail: file }))
     return true
 }

@@ -187,6 +187,7 @@ export function useFileWindow() {
             const href = fileHref(url), kind = fileKind(name, href), opens = fileOpens(href, kind)
             if (opens === 'window') return setShown({ files: [{ href, name, kind }], start: 0 })
             // Inside the app the phone saves it: its web view would send it to a browser, which has no session.
+            // On an iPhone's home screen it's the share sheet's, which closes back to this page.
             if (opens === 'download' && giveToApp({ from: new URL(href, window.location.href).href, name: downloadName(name, href, kind), save: true })) return
             window.open(href, '_blank', 'noopener,noreferrer')
         },

@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2027-01-01",
+        en: "On an iPhone or iPad with Nizmo on its home screen, a file such as an Excel sheet or a PDF no longer leaves you stuck on it. It opens the phone's own menu, where you pick an app to open it in or save it, and closing that brings you back to the page you were on.",
+        ar: "على iPhone أو iPad مضاف Nizmo إلى شاشته الرئيسية، لم يعد فتح ملف مثل Excel أو PDF يوقفك عنده دون رجوع. تظهر قائمة الهاتف نفسه لاختيار تطبيق يفتحه أو لحفظه، وعند إغلاقها تعود إلى الصفحة التي كنت فيها.",
+    },
+    {
+        on: "2027-01-01",
         en: "A month's payroll now downloads as an Excel file, in the language the page is in. Its total adds up earnings, deductions, net and what's carried as debt, each under its own column. A second sheet lists each person's deductions one by one, with a subtotal.",
         ar: "أصبح كشف رواتب الشهر يُنزَّل كملف Excel بلغة الصفحة. ويجمع سطر الإجمالي المستحقات والخصومات والصافي والمرحّل كدين، كلٌّ تحت عموده. وتعرض ورقة ثانية خصومات كل موظف بالتفصيل، ثم إجماليها الفرعي.",
     },
