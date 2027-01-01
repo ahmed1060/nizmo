@@ -11,7 +11,7 @@ import { calendarDateStr, startOfDayIn } from "@/lib/time"
 import { lockMonths } from "./attendance-lock"
 import { AuditLogService } from "./audit-log.service"
 import { ExpensePayslipService } from "./expense-payslip.service"
-import { PAYSLIP_READ, payslipMarks } from "./payslip-notices"
+import { keepPayslips, PAYSLIP_READ } from "./payslip-notices"
 import { closed, itemsOf, standingLatest, type Db, type RolledBackBy, type RollbackKind } from "./rollback-kind"
 import { shareDueAgain } from "./rollback-payments"
 import { openAdvances } from "./rollback-requests"
@@ -285,6 +285,8 @@ export const PAYROLLS: RollbackKind<Row> = {
     async undo(entry, { run, did }, rolledBack) {
         const { by: { tx } } = rolledBack
         if (entry.action === "MARK_PAYROLL_PAID") return undoPaid(run, did, rolledBack)
+        // What each payslip said, before anything of it is undone: approving it again tells only those whose payslip changed.
+        const payslipsBefore = await keepPayslips(tx, await tx.payslip.findMany({ where: { payrollRunId: run.id, excluded: false }, select: PAYSLIP_READ }), run)
         for (const d of did.recovered) await tx.debt.update({
             where: { id: d.id },
             data: { recoveredAmount: { decrement: new Prisma.Decimal(toMajor(d.minor)) }, status: "OUTSTANDING", settledAt: null },
@@ -307,12 +309,10 @@ export const PAYROLLS: RollbackKind<Row> = {
         // Its close stays its own where it isn't the setting's, or where a contract ended in the month was settled by it.
         const ownClose = run.periodEnd && (to !== closeDateOf(run.year, run.month, run.company.payrollCloseDay)
             || await PayrollRunService.settledIn(tx, run.companyId, run.year, run.month, run.company.timezone))
-        // What each payslip said, as a mark: approving it again tells only those whose payslip changed.
-        const payslips = await tx.payslip.findMany({ where: { payrollRunId: run.id, excluded: false }, select: PAYSLIP_READ })
         await tx.payrollRun.update({
             where: { id: run.id },
             data: {
-                status: "DRAFT", payslipsBefore: payslipMarks(payslips, run), approvedAt: null, approvedById: null, attendanceIncluded: false,
+                status: "DRAFT", payslipsBefore, approvedAt: null, approvedById: null, attendanceIncluded: false,
                 payrollDeductions: Prisma.DbNull, personDeductions: Prisma.DbNull, periodStart: null,
                 ...(!ownClose && { periodEnd: null }), ...(!run.paydayChanged && { payday: null }),
             },

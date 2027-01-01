@@ -28,7 +28,7 @@ import type { ExpensesRepaid } from "@/lib/expense-payslip"
 import { deductionsKept, peopleKept, peopleStored, rulesFor, type PayrollDeductionRule, type PersonDeductionSetting } from "@/lib/payroll-deductions"
 import { calendarDateStr, startOfDayIn, startOfMonthIn } from "@/lib/time"
 import { notOwnerIn } from "@/lib/owners"
-import { tellPayslips } from "./payslip-notices"
+import { keptIds, tellPayslips } from "./payslip-notices"
 import { nameInArabic } from "@/lib/names"
 import { resolveTimeZone } from "@/lib/timezone"
 import { PAYDAY_BEFORE_CLOSE, checkApproval, settleRefusal, undecidedRefusal, type ApprovalRefusal } from "@/lib/approval"
@@ -505,8 +505,9 @@ export class PayrollRunService {
             // Replaced wholesale rather than reconciled. A draft is a view that
             // happens to be stored, and a partial update is how a payslip keeps
             // a line whose adjustment was rolled back an hour ago.
-            // Each person's keeps its id, which a notice of it opens (§7.85).
-            const ids = new Map((await tx.payslip.findMany({ where: { payrollRunId: run.id }, select: { id: true, userId: true } })).map(p => [p.userId, p.id]))
+            // Each person's keeps its id, which a notice of it opens, one they had before a rollback too (§7.85).
+            const drafted = await tx.payslip.findMany({ where: { payrollRunId: run.id }, select: { id: true, userId: true } })
+            const ids = new Map([...drafted.map((p): [string, string] => [p.userId, p.id]), ...keptIds(run.payslipsBefore)])
             await tx.payslip.deleteMany({ where: { payrollRunId: run.id } })
 
             for (const entry of register.entries) {

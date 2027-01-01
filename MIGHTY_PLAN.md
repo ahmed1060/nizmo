@@ -9290,10 +9290,11 @@ in the bell and on their devices, and the notice opens it. Never the amount.
 - **A rollback** tells them nothing.
 - **An approval after one** tells only those whose payslip changed, that it was
   amended, and that it's ready to whoever had none before. Changed means what
-  it says: a line, a figure, the days paid or the attendance days it shows. The rollback keeps a mark of each
-  payslip on the month (`PayrollRun.payslipsBefore`), a hash with no figure in
-  it, which the next approval reads and clears. Each payslip keeps its id as
-  the draft is written again, so an older notice still opens it once approved.
+  it says: a line, a figure, the days paid, or the days of leave or attendance
+  it shows. The rollback keeps each payslip's id and a mark of it on the month
+  (`PayrollRun.payslipsBefore`), a hash with no figure in it, which the next
+  approval reads and clears. Each payslip keeps its id as the draft is written
+  again, so an older notice still opens it once approved.
 - **Nobody is told** where the company doesn't show payslips to its employees,
   nor somebody who has left. Mark as paid tells employees nothing.
 - **A month approved before this** sent nothing. Rolled back and approved
