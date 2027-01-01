@@ -918,7 +918,7 @@ export class PayrollRunService {
                 })
 
                 // Each employee is told of their own payslip, where the company shows them (§7.85).
-                if (payslipsVisible) await tellPayslips(tx, { year, month }, run.payslips, current?.payslipsBefore ?? null)
+                if (payslipsVisible) await tellPayslips(tx, run, current?.payslipsBefore ?? null)
 
                 return { runId: run.id }
             }, { timeout: 120_000 })

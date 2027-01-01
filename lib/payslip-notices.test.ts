@@ -25,54 +25,64 @@ const payslip = (userId: string, net: number, more: Row = {}): any => ({
     lines: [line("Salary", net)], ...more,
 })
 const tx = (gone: string[] = []): any => ({ user: { findMany: async ({ where }: Row) => where.id.in.filter((id: string) => !gone.includes(id)).map((id: string) => ({ id })) } })
-const december = { year: 2026, month: 12 }
+const period = (from: string, to: string, more: Row = {}): any => ({ attendanceIncluded: true, periodStart: new Date(from), periodEnd: new Date(to), ...more })
+const run = period("2026-12-01", "2026-12-31")
+const december = (...payslips: Row[]): any => ({ ...run, year: 2026, month: 12, payslips })
 beforeEach(() => { sent.length = 0 })
 
 describe("whose payslip changed", () => {
     it("is everyone's that's ready, on a month never rolled back", () => {
-        const news = payslipNews([payslip("e1", 9000), payslip("e2", 500, { excluded: true })], null)
+        const news = payslipNews([payslip("e1", 9000), payslip("e2", 500, { excluded: true })], run, null)
         expect([news.ready.map(p => p.userId), news.amended]).toEqual([["e1"], []])
     })
 
     it("is, after a rollback, only theirs that says something else, and is ready for whoever had none", () => {
-        const before = payslipMarks([payslip("e1", 9000), payslip("e2", 500), payslip("e3", 700)])
-        const news = payslipNews([payslip("e1", 9000), payslip("e2", 650), payslip("e3", 700, { excluded: true }), payslip("e4", 100)], before)
+        const before = payslipMarks([payslip("e1", 9000), payslip("e2", 500), payslip("e3", 700)], run)
+        const news = payslipNews([payslip("e1", 9000), payslip("e2", 650), payslip("e3", 700, { excluded: true }), payslip("e4", 100)], run, before)
         expect([news.ready.map(p => p.userId), news.amended.map(p => p.userId)]).toEqual([["e4"], ["e2"]])
     })
 
     it("goes by what it says: a line or the days too, not the order, an id, or how a figure is written", () => {
         const one = payslip("e1", 9000, { lines: [line("Salary", 8000), line("Bonus", 1000)] })
-        const same = (more: Row) => payslipMark({ ...one, ...more }) === payslipMark(one)
+        const same = (more: Row) => payslipMark({ ...one, ...more }, run) === payslipMark(one, run)
         expect(same({ lines: [line("Bonus", 1000), line("Salary", 8000)], id: "another" })).toBe(true)
         expect(same({ netAmount: new Prisma.Decimal("9000.00") })).toBe(true)
         expect(same({ lines: [line("Salary", 8000), line("Eid bonus", 1000)] })).toBe(false)
         expect(same({ lines: [line("Salary", 8500), line("Bonus", 500)] })).toBe(false)
         expect(same({ daysPaid: 30 })).toBe(false)
-        const leave = (id: string) => payslipMark({ ...one, lines: [line(`Day off deduction for request #${id}`, 50, { source: "DAY_OFF" })] })
+        const leave = (id: string) => payslipMark({ ...one, lines: [line(`Day off deduction for request #${id}`, 50, { source: "DAY_OFF" })] }, run)
         expect(leave("a1")).toBe(leave("b2"))
     })
 
+    it("goes by the attendance days it shows too, where its month counted any (Codex on PR 685)", () => {
+        const one = payslip("e1", 9000), on = (run: any) => payslipMark(one, run)
+        expect(on(period("2026-11-26", "2026-12-25"))).not.toBe(on(run))
+        const none = { attendanceIncluded: false }
+        expect(on(period("2026-11-26", "2026-12-25", none))).toBe(on(period("2026-12-01", "2026-12-31", none)))
+        expect(payslipNews([one], period("2026-11-26", "2026-12-25"), payslipMarks([one], run)).amended).toEqual([one])
+    })
+
     it("is kept with no figure in it", () => {
-        expect(Object.values(payslipMarks([payslip("e1", 9123.45)]))).toEqual([expect.stringMatching(/^[0-9a-f]{64}$/)])
+        expect(Object.values(payslipMarks([payslip("e1", 9123.45)], run))).toEqual([expect.stringMatching(/^[0-9a-f]{64}$/)])
     })
 })
 
 describe("what they're told", () => {
     it("is that it's ready, and opens their own", async () => {
-        await tellPayslips(tx(), december, [payslip("e1", 9000)], null)
+        await tellPayslips(tx(), december(payslip("e1", 9000)), null)
         expect(sent).toEqual([{ to: ["e1"], type: "PAYSLIP_READY", said: { key: "notice_payslip_ready", params: { month: { month: "2026-12" } } }, related: "p-e1" }])
         expect(noticeTarget({ id: "n1", type: "PAYSLIP_READY", relatedId: "p-e1", userId: "e1" })).toBe("/dashboard/documents/payslip/p-e1")
         expect(noticeIcon("PAYSLIP_AMENDED")).toBe(ITEM_ICONS.myPayslips)
     })
 
     it("is that it was amended, and nothing where it says the same", async () => {
-        const before = payslipMarks([payslip("e1", 9000), payslip("e2", 500)])
-        await tellPayslips(tx(), december, [payslip("e1", 9000), payslip("e2", 650)], before)
+        const before = payslipMarks([payslip("e1", 9000), payslip("e2", 500)], run)
+        await tellPayslips(tx(), december(payslip("e1", 9000), payslip("e2", 650)), before)
         expect(sent.map(n => [n.to, n.type])).toEqual([[["e2"], "PAYSLIP_AMENDED"]])
     })
 
     it("is nothing for whoever has left", async () => {
-        await tellPayslips(tx(["e1"]), december, [payslip("e1", 9000), payslip("e2", 500)], null)
+        await tellPayslips(tx(["e1"]), december(payslip("e1", 9000), payslip("e2", 500)), null)
         expect(sent.map(n => n.to)).toEqual([["e2"]])
     })
 
@@ -90,7 +100,7 @@ describe("what they're told", () => {
 describe("approving a month", () => {
     const source = readFileSync("lib/services/payroll-run.service.ts", "utf8")
     it("tells them only where the company shows payslips, by what its last rollback kept, which it then lets go of", () => {
-        expect(source).toContain("if (payslipsVisible) await tellPayslips(tx, { year, month }, run.payslips, current?.payslipsBefore ?? null)")
+        expect(source).toContain("if (payslipsVisible) await tellPayslips(tx, run, current?.payslipsBefore ?? null)")
         expect(source).toContain("payslipsBefore: Prisma.DbNull")
     })
 

@@ -151,7 +151,7 @@ describe("an approval", () => {
     it("puts all it did back, in one go", async () => {
         expect(await rollBack("l1")).toBeNull()
         expect(wrote("payrollRun")).toEqual([{ does: "update", ids: ["r12"], data: {
-            status: "DRAFT", payslipsBefore: payslipMarks(state.rows.payslip as any), approvedAt: null, approvedById: null, attendanceIncluded: false, payrollDeductions: Prisma.DbNull, personDeductions: Prisma.DbNull,
+            status: "DRAFT", payslipsBefore: payslipMarks(state.rows.payslip as any, month() as any), approvedAt: null, approvedById: null, attendanceIncluded: false, payrollDeductions: Prisma.DbNull, personDeductions: Prisma.DbNull,
             periodStart: null, periodEnd: null, payday: null,
         } }])
         expect(wrote("debt")).toEqual([

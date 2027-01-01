@@ -312,7 +312,7 @@ export const PAYROLLS: RollbackKind<Row> = {
         await tx.payrollRun.update({
             where: { id: run.id },
             data: {
-                status: "DRAFT", payslipsBefore: payslipMarks(payslips), approvedAt: null, approvedById: null, attendanceIncluded: false,
+                status: "DRAFT", payslipsBefore: payslipMarks(payslips, run), approvedAt: null, approvedById: null, attendanceIncluded: false,
                 payrollDeductions: Prisma.DbNull, personDeductions: Prisma.DbNull, periodStart: null,
                 ...(!ownClose && { periodEnd: null }), ...(!run.paydayChanged && { payday: null }),
             },

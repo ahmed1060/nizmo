@@ -9290,7 +9290,7 @@ in the bell and on their devices, and the notice opens it. Never the amount.
 - **A rollback** tells them nothing.
 - **An approval after one** tells only those whose payslip changed, that it was
   amended, and that it's ready to whoever had none before. Changed means what
-  it says: a line, a figure or the days paid. The rollback keeps a mark of each
+  it says: a line, a figure, the days paid or the attendance days it shows. The rollback keeps a mark of each
   payslip on the month (`PayrollRun.payslipsBefore`), a hash with no figure in
   it, which the next approval reads and clears. Each payslip keeps its id as
   the draft is written again, so an older notice still opens it once approved.
