@@ -227,6 +227,8 @@ export class ExpenseService {
         const newReceipt = next.receiptUrl && next.receiptUrl !== before.receiptUrl ? next.receiptUrl : null
         if (newReceipt) await checkReceipts([newReceipt], before.companyId, isSuperAdmin(actor))
         await prisma.$transaction(async tx => {
+            // As adding one does: its date says which month's payroll waits for it, and an approval holds these as it looks (Codex on PR 682).
+            await ExpensePayslipService.lock(tx, before.companyId)
             if (newReceipt && await receiptTaken(tx, [newReceipt], before.companyId)) throw new Error("COST_RECEIPT_INVALID")
             const { count } = await tx.expense.updateMany({
                 where: { id, status: "WAITING", addedById: before.addedById, updatedAt: before.updatedAt },

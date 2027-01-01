@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs"
 import { describe, it, expect, vi } from "vitest"
 import { requestsWaiting, unreviewedIn, waitingInAll, WAITING_REQUESTS } from "./payroll-waits"
 import { unreviewedDays } from "./services/attendance-unreviewed"
@@ -91,5 +92,22 @@ describe("a month attendance doesn't reach", () => {
         expect((await read(["CUSTODY"])).waits.expenses).toBe(0)
         expect((await read(["CASH", "CUSTODY"])).waits.expenses).toBe(0)
         expect((await read(["CASH", "PAYSLIP"])).waits.expenses).toBe(3)
+    })
+})
+
+describe("an expense that waits, as a month is approved", () => {
+    const source = (file: string) => readFileSync(`lib/services/${file}.ts`, "utf8")
+
+    it("is held before what waits is read, and by whoever adds one or changes its date (Codex on PR 682)", () => {
+        const run = source("payroll-run.service")
+        const held = run.indexOf("ExpensePayslipService.hold(tx, companyId)")
+        expect(held).toBeGreaterThan(0)
+        expect(run.indexOf("const still = await payrollWaits(tx")).toBeGreaterThan(held)
+        const expenses = source("expense.service")
+        for (const [from, to, write] of [["static async add(", "private static async approversOf", "tx.expense.create("], ["static async change(", "private static async whyNot", "tx.expense.updateMany("]]) {
+            const body = expenses.slice(expenses.indexOf(from), expenses.indexOf(to))
+            expect(body.indexOf("ExpensePayslipService.lock(tx"), from).toBeGreaterThan(0)
+            expect(body.indexOf(write), from).toBeGreaterThan(body.indexOf("ExpensePayslipService.lock(tx"))
+        }
     })
 })
