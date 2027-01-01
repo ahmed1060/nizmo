@@ -28,6 +28,7 @@ import type { ExpensesRepaid } from "@/lib/expense-payslip"
 import { deductionsKept, peopleKept, peopleStored, rulesFor, type PayrollDeductionRule, type PersonDeductionSetting } from "@/lib/payroll-deductions"
 import { calendarDateStr, startOfDayIn, startOfMonthIn } from "@/lib/time"
 import { notOwnerIn } from "@/lib/owners"
+import { keptIds, tellPayslips } from "./payslip-notices"
 import { nameInArabic } from "@/lib/names"
 import { resolveTimeZone } from "@/lib/timezone"
 import { PAYDAY_BEFORE_CLOSE, checkApproval, settleRefusal, undecidedRefusal, type ApprovalRefusal } from "@/lib/approval"
@@ -504,11 +505,15 @@ export class PayrollRunService {
             // Replaced wholesale rather than reconciled. A draft is a view that
             // happens to be stored, and a partial update is how a payslip keeps
             // a line whose adjustment was rolled back an hour ago.
+            // Each person's keeps its id, which a notice of it opens, one they had before a rollback too (§7.85).
+            const drafted = await tx.payslip.findMany({ where: { payrollRunId: run.id }, select: { id: true, userId: true } })
+            const ids = new Map([...drafted.map((p): [string, string] => [p.userId, p.id]), ...keptIds(run.payslipsBefore)])
             await tx.payslip.deleteMany({ where: { payrollRunId: run.id } })
 
             for (const entry of register.entries) {
                 await tx.payslip.create({
                     data: {
+                        id: ids.get(entry.userId),
                         payrollRunId: run.id,
                         userId: entry.userId,
                         earningsAmount: toMajor(entry.totals.earningsMinor),
@@ -724,15 +729,15 @@ export class PayrollRunService {
                 // close belongs to one or the other (§7.10, PR 430).
                 const after = nextMonth(year, month)
                 await lockMonths(tx, companyId, [key, monthKeyOf(after.year, after.month)])
-                const current = await tx.payrollRun.findUnique({ where: { companyId_month_year: { companyId, month, year } }, select: { status: true } })
+                const current = await tx.payrollRun.findUnique({ where: { companyId_month_year: { companyId, month, year } }, select: { status: true, payslipsBefore: true } })
                 if (current && current.status !== "DRAFT") throw new Error("RUN_NOT_DRAFT")
                 // The switch, read once and held (review on #16): FOR SHARE makes a
                 // concurrent change to it wait for this approval, and that change
                 // then sees the month approved. Everything below uses this reading.
                 // Taken before the period is read: the Payroll settings are on the
                 // same row, and saving them takes no month lock (Codex review on PR 430).
-                const [{ attendancePayrollFrom }] = await tx.$queryRaw<{ attendancePayrollFrom: Date | null }[]>`
-                    SELECT "attendancePayrollFrom" FROM "Company" WHERE id = ${companyId} FOR SHARE`
+                const [{ attendancePayrollFrom, payslipsVisible }] = await tx.$queryRaw<{ attendancePayrollFrom: Date | null; payslipsVisible: boolean }[]>`
+                    SELECT "attendancePayrollFrom", "payslipsVisible" FROM "Company" WHERE id = ${companyId} FOR SHARE`
                 // The period again, now that nothing can change it: a payday changed
                 // since the look above moves it, and this one is what's approved,
                 // checked again (review on PR 430).
@@ -814,6 +819,7 @@ export class PayrollRunService {
                         payday: new Date(`${payday.date}T00:00:00Z`),
                         approvedAt: new Date(),
                         approvedById: session?.user?.id ?? null,
+                        payslipsBefore: Prisma.DbNull,
                     },
                     include: { payslips: { include: { lines: true } } },
                 })
@@ -911,6 +917,9 @@ export class PayrollRunService {
                         expensesPaid,
                     },
                 })
+
+                // Each employee is told of their own payslip, where the company shows them (§7.85).
+                if (payslipsVisible) await tellPayslips(tx, run, current?.payslipsBefore ?? null)
 
                 return { runId: run.id }
             }, { timeout: 120_000 })

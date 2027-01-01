@@ -75,7 +75,8 @@ vi.mock("@/lib/services/notification.service", () => ({ NotificationService: {
 vi.mock("@/lib/services/audit-log.service", () => ({ AuditLogService: { log: async (action: string, entityType: string, entityId: string, { tx, ...rest }: Row) => { state.logged.push({ action, entityType, entityId, inTx: tx === db, ...rest }) } } }))
 
 const amount = (n: number) => new Prisma.Decimal(n)
-const line = (source: string, sourceId: string | null, n: number, label = "") => ({ source, sourceId, amount: amount(n), label })
+const line = (source: string, sourceId: string | null, n: number, label = "") => ({ kind: "DEDUCTION", source, sourceId, amount: amount(n), adjustmentDays: null, label })
+const paying = { earningsAmount: amount(1500), deductionsAmount: amount(0), carriedAmount: amount(0), daysPaid: 31 }
 const run = (more: Row = {}) => ({
     id: "r12", companyId: "c1", year: 2026, month: 12, status: "APPROVED", approvedAt, approvedById: "a1", paidAt: null, paidById: null,
     periodStart: at("2026-12-01"), periodEnd: at("2026-12-31"), payday: at("2027-01-01"), paydayChanged: false, attendanceIncluded: true, updatedAt: touched,
@@ -105,8 +106,8 @@ beforeEach(() => {
             payrollRun: [run()],
             user: [{ id: "a1", status: "ACTIVE" }], superAdmin: [{ id: "sa1" }, { id: "sa2" }],
             payslip: [
-                { id: "p1", payrollRunId: "r12", userId: "e1", excluded: false, emailedAt: null, netAmount: amount(1000.5), lines: [line("DEBT_RECOVERY", "d1", 200), line("SALARY_ADVANCE", "s1", 100, installmentLabel(2, 4))] },
-                { id: "p2", payrollRunId: "r12", userId: "e2", excluded: false, emailedAt: null, netAmount: amount(500), lines: [line("EXPENSE", null, 75)] },
+                { id: "p1", payrollRunId: "r12", userId: "e1", excluded: false, emailedAt: null, ...paying, netAmount: amount(1000.5), lines: [line("DEBT_RECOVERY", "d1", 200), line("SALARY_ADVANCE", "s1", 100, installmentLabel(2, 4))] },
+                { id: "p2", payrollRunId: "r12", userId: "e2", excluded: false, emailedAt: null, ...paying, netAmount: amount(500), lines: [line("EXPENSE", null, 75)] },
             ],
             debt: [{ id: "d1", status: "SETTLED", recoveredAmount: amount(300) }, { id: "d2", source: "PAYSLIP_CARRY", sourceId: "p1", status: "OUTSTANDING", recoveredAmount: amount(0) }],
             company: [{ id: "c1", salaryAdvanceOneOpen: true }],
@@ -147,9 +148,11 @@ describe("an approval", () => {
     })
 
     it("puts all it did back, in one go", async () => {
+        // Loaded here, as the services are: it reads the database the mock above stands for.
+        const { payslipMark } = await import("./services/payslip-notices")
         expect(await rollBack("l1")).toBeNull()
         expect(wrote("payrollRun")).toEqual([{ does: "update", ids: ["r12"], data: {
-            status: "DRAFT", approvedAt: null, approvedById: null, attendanceIncluded: false, payrollDeductions: Prisma.DbNull, personDeductions: Prisma.DbNull,
+            status: "DRAFT", payslipsBefore: Object.fromEntries(state.rows.payslip.map(p => [p.userId, { id: p.id, mark: payslipMark(p as any, month() as any, () => ({ days: 0, leave: null })) }])), approvedAt: null, approvedById: null, attendanceIncluded: false, payrollDeductions: Prisma.DbNull, personDeductions: Prisma.DbNull,
             periodStart: null, periodEnd: null, payday: null,
         } }])
         expect(wrote("debt")).toEqual([

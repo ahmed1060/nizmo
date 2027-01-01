@@ -8,7 +8,7 @@ import { createECDH, randomBytes } from "node:crypto"
  */
 
 type Row = Record<string, any>
-const db = vi.hoisted(() => ({ devices: [] as Row[], choices: [] as Row[], companies: {} as Record<string, { deviceNoticesOn: boolean }>, next: 1 }))
+const db = vi.hoisted(() => ({ devices: [] as Row[], choices: [] as Row[], companies: {} as Record<string, { deviceNoticesOn: boolean; payslipsVisible?: boolean }>, next: 1 }))
 const matches = (row: Row, where: Row = {}) => Object.entries(where).every(([k, v]) =>
     v && typeof v === "object" && "not" in v ? row[k] !== v.not : v && typeof v === "object" && "in" in v ? v.in.includes(row[k]) : row[k] === v)
 
@@ -94,6 +94,14 @@ describe("notifications on somebody's devices", () => {
         expect(settings.devices.map((d: Row) => d.id)).toEqual([id])
         expect(settings.choices).toMatchObject({ kindsOff: [], quietOn: true, quietFrom: 1320, quietTo: 480 })
         expect((await s.settings(other) as Row).devices).toEqual([])
+    })
+
+    it("offer a kind for payslips only where the company shows its employees theirs (§7.85)", async () => {
+        const s = await service()
+        expect((await s.settings(user) as Row).payslips).toBe(false)
+        db.companies.c1 = { deviceNoticesOn: true, payslipsVisible: true }
+        expect((await s.settings(user) as Row).payslips).toBe(true)
+        expect((await s.settings(admin) as Row).payslips).toBe(false)
     })
 
     it("belong to a Super Admin still while they preview a role", async () => {

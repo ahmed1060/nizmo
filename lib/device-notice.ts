@@ -16,7 +16,7 @@ import type { NoticeKey } from "@/lib/notice"
  */
 
 /** The kinds a person can turn off for themselves, by the names on their settings page. */
-export const DEVICE_KINDS = ["ASSIGNED_WORK", "DECISIONS", "RESULTS", "ATTENDANCE", "REPORTS", "SYSTEM"] as const
+export const DEVICE_KINDS = ["ASSIGNED_WORK", "DECISIONS", "RESULTS", "ATTENDANCE", "PAYROLL", "REPORTS", "SYSTEM"] as const
 /** A client's people have the one kind, and turn a device on or off instead. */
 export type DeviceKind = (typeof DEVICE_KINDS)[number] | "CLIENT"
 
@@ -40,6 +40,7 @@ const work = (text: DeviceTextKey): DeviceRule => ({ kind: "ASSIGNED_WORK", text
 const decide = (text: DeviceTextKey): DeviceRule => ({ kind: "DECISIONS", text })
 const result = (text: DeviceTextKey): DeviceRule => ({ kind: "RESULTS", text })
 const attendance = (text: DeviceTextKey): DeviceRule => ({ kind: "ATTENDANCE", text })
+const payroll = (text: DeviceTextKey): DeviceRule => ({ kind: "PAYROLL", text })
 const system = (text: DeviceTextKey): DeviceRule => ({ kind: "SYSTEM", text })
 const client = (text: DeviceTextKey): DeviceRule => ({ kind: "CLIENT", text })
 const report = (text: DeviceTextKey): DeviceRule => ({ kind: "REPORTS", text, counted: true })
@@ -154,6 +155,10 @@ export const DEVICE_RULES: Record<NoticeKey, DeviceRule | typeof BELL | typeof P
     notice_face_approved: attendance("push_face_answered"),
     notice_face_rejected: attendance("push_face_answered"),
     notice_face_reverify: attendance("push_face_again"),
+
+    // Their payslip, with no amount (§7.85).
+    notice_payslip_ready: payroll("push_payslip_ready"),
+    notice_payslip_amended: payroll("push_payslip_amended"),
 
     // Whoever runs the system, or the company's terminals, tax server and subscription.
     notice_att_agent_silent: system("push_terminal_silent"),
@@ -286,6 +291,7 @@ const MANY_OF_KIND: Record<DeviceKind, string> = {
     DECISIONS: "push_many_decisions",
     RESULTS: "push_many_results",
     ATTENDANCE: "push_many_attendance",
+    PAYROLL: "push_many_payroll",
     REPORTS: "push_many_reports",
     SYSTEM: "push_many_system",
     CLIENT: "push_many_client",

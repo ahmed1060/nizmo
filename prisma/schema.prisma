@@ -2044,6 +2044,10 @@ model PayrollRun {
   /// person, set at approval for the same reason. None on a month approved
   /// before them, which took the company's for everyone.
   personDeductions  Json?
+  /// Each payslip's id and a mark of it, by person, kept as its approval is rolled back
+  /// (LATER_CHANGES_PLAN.md §7.85), so approving it again tells only those
+  /// whose payslip changed. A hash, never a figure; none once it's approved.
+  payslipsBefore    Json?
 
   /// One run per company per month. A second draft for a month that already has
   /// one is how two people approve different figures for the same payroll.
