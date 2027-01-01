@@ -19,6 +19,7 @@ const ALLOWED: { file: string; mark: string; why: string }[] = [
     { file: "app/(dashboard)/dashboard/tasks/[id]/client.tsx", mark: "revgeocode.search.hereapi.com", why: "the map service's name for a pin, best-effort: the pin is kept without it" },
     { file: "components/locations/PlaceSearch.tsx", mark: "placeSearchUrl(", why: "suggestions while typing: the next key asks again" },
     { file: "lib/here-tiles.ts", mark: "hereCopyrightUrl", why: "the map's copyright line, best-effort" },
+    { file: "lib/network-lookup.ts", mark: "fetch(`${SERVICE}", why: "the server's own, asked once the sender has their answer: no screen waits on it, and one that fails says so" },
     // Helpers that pass on what they're given: every caller gives a method.
     { file: "app/(dashboard)/dashboard/attendance/send.ts", mark: "fetch(url, init)", why: "writes only" },
     { file: "components/AttendanceLocationsPanel.tsx", mark: "...init", why: "writes only" },
