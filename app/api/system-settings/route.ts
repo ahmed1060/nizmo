@@ -59,6 +59,12 @@ export const PUT = withStandardHandler(async (req, session, json) => {
     if (before.confirmHighRisk !== updated.confirmHighRisk) {
         changes.confirmHighRisk = { old: before.confirmHighRisk, new: updated.confirmHighRisk }
     }
+    if (before.taskLocationAppCheck !== updated.taskLocationAppCheck) {
+        changes.taskLocationAppCheck = { old: before.taskLocationAppCheck, new: updated.taskLocationAppCheck }
+    }
+    if (before.showTaskLocationSigns !== updated.showTaskLocationSigns) {
+        changes.showTaskLocationSigns = { old: before.showTaskLocationSigns, new: updated.showTaskLocationSigns }
+    }
 
     if (Object.keys(changes).length > 0) {
         const { AuditLogService } = await import("@/lib/services/audit-log.service")

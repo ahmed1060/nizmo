@@ -33,6 +33,11 @@ export interface CheckInDevice {
      * in. Null when the phone can't give one; the server says what follows.
      */
     attestation(text: string, purpose: "REGISTER" | "CHECK_IN"): Promise<string | null>
+    /**
+     * Whether the app may already read the phone's precise location, without
+     * asking the person anything: location() asks when it may not.
+     */
+    mayLocate(): Promise<boolean>
 }
 
 /** The plugin's methods as the native code exposes them (mobile/README.md). */
@@ -43,6 +48,8 @@ type NativePlugin = {
     sign(options: { text: string }): Promise<{ signature: string }>
     getLocation(): Promise<{ latitude: number; longitude: number; accuracy: number; mocked: boolean }>
     requestAttestation(options: { text: string; purpose: "REGISTER" | "CHECK_IN" }): Promise<{ token?: string | null }>
+    /** Capacitor's own, on every Android plugin that names its permissions: granted only when all of them are. */
+    checkPermissions?(): Promise<{ location?: string }>
 }
 
 type CapacitorGlobal = {
@@ -66,6 +73,13 @@ export function inNativeApp(): boolean {
 export function inIphoneApp(): boolean {
     const cap = capacitor()
     return !!cap?.isNativePlatform?.() && cap.getPlatform?.() === "ios"
+}
+
+/** Which of the two apps this page is in, a build from before the check-in plugin included; null in a browser. */
+export function appPlatform(): Platform | null {
+    const cap = capacitor()
+    if (!cap?.isNativePlatform?.()) return null
+    return cap.getPlatform?.() === "ios" ? "IOS" : "ANDROID"
 }
 
 /** The phone, inside the app; null in a browser. */
@@ -93,6 +107,16 @@ export function checkInDevice(): CheckInDevice | null {
             } catch {
                 // Not proving it is not a failure here: the server flags or refuses, and says why.
                 return null
+            }
+        },
+        mayLocate: async () => {
+            // An iPhone's question is the same for the page and the plugin: once the page has a reading, it's answered.
+            if (platform === "IOS") return true
+            // Android's plugin wants the precise location: a person who allowed only the approximate one would be asked again.
+            try {
+                return (await plugin.checkPermissions?.())?.location === "granted"
+            } catch {
+                return false
             }
         },
     }

@@ -395,6 +395,7 @@ model Company {
   biometricConsents        BiometricConsent[]
   faceReviews              FaceReview[]
   checkInRefusals          CheckInRefusal[]
+  taskLocationSigns        TaskLocationSign[]
   checkInReminders         CheckInReminder[]
   companyReportCopies      CompanyReportCopy[]
   companyHolidays      CompanyHoliday[]
@@ -522,6 +523,14 @@ model SystemSettings {
   /// Off, no high-risk action asks for a code, whatever a company's own
   /// switch says. A Super Admin's follow this one only.
   confirmHighRisk            Boolean  @default(true)
+  /// Google's and Apple's check that a task's location came from our genuine
+  /// app (LATER_CHANGES_PLAN.md §7.83). On; the Super Admin's to turn off,
+  /// when their service is down. It only watches, either way.
+  taskLocationAppCheck       Boolean  @default(true)
+  /// Whether a task's page shows each location's signs to others than the
+  /// Super Admin (§7.83). Off until the signs are trusted: off, the server
+  /// sends them to nobody else.
+  showTaskLocationSigns      Boolean  @default(false)
   /// Face verification for the whole system (ATTENDANCE_PLAN.md §9.5, §10.4).
   /// Only the protected Super Admin changes it. OFF until they decide; PAUSED
   /// stops it everywhere and keeps enrolments.
@@ -758,6 +767,7 @@ model User {
   /// The tabs they have open, for who's online (lib/presence.ts).
   openTabs                   OpenTab[]
   checkInRefusals            CheckInRefusal[]
+  taskLocationSigns          TaskLocationSign[]
   checkInReminders           CheckInReminder[]
   /// Whether their company's reports are emailed to them (LATER_CHANGES_PLAN.md
   /// §7.73). Off, the reports are still there to open.
@@ -796,6 +806,7 @@ model Task {
   nestedFinishedAt    DateTime?
   nestedUnder         Task?             @relation("NestedTaskMembers", fields: [nestedUnderTaskId], references: [id], onDelete: NoAction)
   nestedTasks         Task[]            @relation("NestedTaskMembers")
+  locationSigns       TaskLocationSign[]
   sourceRequest       TaskRequest?
   totalCost           Decimal           @default(0) @db.Decimal(12, 2)
   createdBy           String?
@@ -4075,6 +4086,45 @@ model CheckInRefusal {
 
   @@index([companyId, at])
   @@index([at])
+}
+
+/// The signs of a fake location sent from a task (LATER_CHANGES_PLAN.md
+/// §7.83), a trial that only watches: nothing decides anything by them. Here
+/// and not on the location itself, which the sender, the reviewers and the
+/// live updates read. A row for each new location an employee sends, from the
+/// Nizmo app or a browser; what a browser's shows is filled by a later release.
+model TaskLocationSign {
+  id             String           @id @default(uuid())
+  companyId      String
+  taskId         String
+  userId         String
+  /// The location's own time, which names it among the task's (its `date`).
+  sentAt         DateTime
+  /// Where it came from: which app, or null for a browser.
+  platform       PhonePlatform?
+  /// The phone's own word that its location was simulated; null when the app couldn't ask it.
+  mocked         Boolean?
+  /// Whether Google or Apple vouched for the app; null when it wasn't checked, as a browser's never is.
+  verified       Boolean?
+  /// Why it wasn't vouched for: OFF (the switch), WAITING (asked, no answer
+  /// yet), CHALLENGE_INVALID, or verifyAttestation's own reason. Null once verified.
+  proofReason    String?
+  /// For a browser's signs: the reading as sent, kept though its sender takes
+  /// the location off the task; the request's address; and what was found.
+  /// Nothing writes them yet.
+  latitude       Float?
+  longitude      Float?
+  accuracyMeters Float?
+  ip             String?
+  browserSigns   Json?
+  createdAt      DateTime         @default(now())
+  company        Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  task           Task             @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user           User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([taskId, userId, sentAt])
+  @@index([companyId, sentAt])
+  @@index([userId])
 }
 
 /// One open claim on the Tax Authority's portal, for one client

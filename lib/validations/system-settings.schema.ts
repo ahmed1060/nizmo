@@ -30,6 +30,10 @@ export const updateSystemSettingsSchema = z.object({
     stepUpMinutes: z.number().int().min(5).max(480).optional(),
     // The high-risk confirmation for every company (ROLES_PLAN.md §6.15).
     confirmHighRisk: z.boolean().optional(),
+    // Google's and Apple's check of the app with a task's location (LATER_CHANGES_PLAN.md §7.83).
+    taskLocationAppCheck: z.boolean().optional(),
+    // Each task location's signs on the task's page, for others than the Super Admin (§7.83).
+    showTaskLocationSigns: z.boolean().optional(),
     // The default brand colour (UI_PLAN.md §4.6). Never empty: the default
     // is always a colour, so the sign-in page always has one.
     brandColour: brandColourSchema.optional(),

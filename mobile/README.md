@@ -318,6 +318,13 @@ Super Admin, with the reason, for example `NOT_CONFIGURED`, `APP_NOT_RECOGNIZED`
 or `BAD_COUNTER`. Once real phones pass, set `ATTENDANCE_ATTESTATION=required`
 and unverified phones are refused.
 
+A task's location sent from the app carries the same proof, with the purpose
+`TASK_LOCATION` and the location itself in the text, and the phone's own word on
+whether it was simulated (LATER_CHANGES_PLAN.md §7.83). It only watches: nothing
+is refused or flagged for it, `ATTENDANCE_ATTESTATION` doesn't reach it, and the
+Super Admin's `taskLocationAppCheck` setting turns it off. The plugin needs no
+change for it. An iPhone not registered for attendance has no key to prove with.
+
 ### Android: Play Integrity
 
 1. In Play Console → your app → App integrity, link a Google Cloud project,
