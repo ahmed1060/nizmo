@@ -7868,6 +7868,11 @@ export const ar = {
         app_file_saved: "تم حفظ الملف.",
         app_file_failed: "تعذّر فتح هذا الملف أو تحميله. يُرجى المحاولة مرة أخرى.",
         app_file_no_viewer: "لا يوجد على هذا الهاتف تطبيق لفتح ملفات PDF. يُرجى الضغط على «تحميل» لحفظ الملف بدلًا من ذلك.",
+        // The window for a file on an iPhone's home screen (components/ui/FileComing.tsx).
+        file_coming: "جارٍ تجهيز الملف",
+        file_ready: "الملف جاهز",
+        file_not_had: "تعذّر تجهيز الملف",
+        file_not_had_hint: "يُرجى التحقق من الاتصال بالإنترنت، ثم إعادة المحاولة.",
         ui_expired: "منتهٍ",
         ui_expires_soon: "ينتهي قريبًا",
         count_statements_zero: "{n} كشف",

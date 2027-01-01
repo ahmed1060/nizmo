@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { readFileSync } from "node:fs"
-import { filesPlugin, giveToApp, handOver, phoneFileName, pressedFile, sentName, type FilesPlugin, type LinkLike } from "./files"
+import { filesPlugin, fileToShare, giveToApp, handOver, homeShareSheet, phoneFileName, pressedFile, saveMade, sentName, shareFile, type FilesPlugin, type LinkLike } from "./files"
 
 /**
  * Files inside the app (LATER_CHANGES_PLAN.md §7.77): which pressed links are
@@ -126,6 +126,91 @@ describe("where there's no plugin", () => {
         const NizmoFiles = {}
         vi.stubGlobal("window", { Capacitor: { isNativePlatform: () => true, Plugins: { NizmoFiles } } })
         expect(filesPlugin()).toBe(NizmoFiles)
+    })
+})
+
+describe("the site on an iPhone's home screen", () => {
+    afterEach(() => { vi.unstubAllGlobals() })
+
+    const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    const MAC = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.4 Safari/605.1.15"
+    const ANDROID = "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36"
+    const on = (browser: object, more: { installed?: boolean; window?: object } = {}) => {
+        const handed: unknown[] = []
+        vi.stubGlobal("navigator", { maxTouchPoints: 5, share: async () => { }, canShare: () => true, ...browser })
+        vi.stubGlobal("window", { matchMedia: () => ({ matches: more.installed ?? false }), dispatchEvent: (e: CustomEvent) => handed.push(e.detail), ...more.window })
+        return handed
+    }
+
+    it("hands its files to the share sheet, on an iPad too", () => {
+        on({ userAgent: IPHONE, standalone: true })
+        expect(homeShareSheet()).toBe(navigator)
+        on({ userAgent: IPHONE }, { installed: true })
+        expect(homeShareSheet()).toBe(navigator)
+        on({ userAgent: MAC, standalone: true })
+        expect(homeShareSheet()).toBe(navigator)
+    })
+
+    it("nowhere else: a tab, Android, a Mac, the app, or an iPhone that can't share a file", () => {
+        const none = () => {
+            expect(homeShareSheet()).toBeNull()
+            expect(giveToApp({ from: "https://nizmo.example.com/api/files/a/b/c", save: true })).toBe(false)
+        }
+        on({ userAgent: IPHONE, standalone: false }); none()
+        on({ userAgent: ANDROID }, { installed: true }); none()
+        on({ userAgent: MAC, maxTouchPoints: 0 }, { installed: true }); none()
+        on({ userAgent: IPHONE, standalone: true }, { window: { Capacitor: { isNativePlatform: () => true, Plugins: { NizmoCheckIn: {} } } } }); none()
+        on({ userAgent: IPHONE, standalone: true, canShare: undefined }); none()
+        on({ userAgent: IPHONE, standalone: true, share: undefined }); none()
+        on({ userAgent: IPHONE, standalone: true, canShare: () => false }); none()
+    })
+
+    it("takes what the page makes itself too, such as the usernames, before it's made", async () => {
+        const handed = on({ userAgent: IPHONE, standalone: true })
+        const make = async () => new Blob(["file"])
+        await saveMade(make, "names.xlsx")
+        expect(handed).toEqual([{ from: make, name: "names.xlsx", save: true }])
+    })
+
+    it("in the app, it's made first, for the page to say if it couldn't be", async () => {
+        const made = new Blob(["file"])
+        const handed = on({ userAgent: IPHONE }, { window: { Capacitor: { isNativePlatform: () => true, Plugins: { NizmoFiles: {} } } } })
+        await saveMade(async () => made, "names.xlsx")
+        expect(handed).toEqual([{ from: made, name: "names.xlsx", save: true }])
+        await expect(saveMade(async () => { throw new Error("No memory.") }, "names.xlsx")).rejects.toThrow("No memory.")
+        expect(handed).toHaveLength(1)
+    })
+
+    const url = "https://nizmo.example.com/api/payroll/2026/12/export"
+    const sends = (type: string, disposition?: string, status = 200) =>
+        async () => new Response("file", { status, headers: { "Content-Type": type, ...(disposition ? { "Content-Disposition": disposition } : {}) } })
+
+    it("gives the sheet the file under its own name and type", async () => {
+        const xlsx = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        const file = await fileToShare({ from: url, save: true }, { get: sends(xlsx, 'attachment; filename="payroll_2026-12_approved_en.xlsx"') })
+        expect([file.name, file.type, await file.text()]).toEqual(["payroll_2026-12_approved_en.xlsx", xlsx, "file"])
+        expect((await fileToShare({ from: url, name: "إيصال", save: false }, { get: sends("application/pdf") })).name).toBe("إيصال.pdf")
+    })
+
+    it("gives it nothing that isn't the file: a refusal, or a page sent in its place", async () => {
+        await expect(fileToShare({ from: url, save: true }, { get: sends("application/pdf", undefined, 403) })).rejects.toThrow()
+        await expect(fileToShare({ from: url, save: true }, { get: sends("text/html; charset=utf-8") })).rejects.toThrow()
+        await expect(fileToShare({ from: url, save: true }, { get: sends("application/json") })).rejects.toThrow()
+    })
+
+    it("says how the sheet ended: shared, closed, or opened too long after the press", async () => {
+        const file = new File(["file"], "a.pdf", { type: "application/pdf" })
+        const given: unknown[] = []
+        const ends = (name?: string) => shareFile({
+            canShare: () => true,
+            share: async data => { given.push(data); if (name) throw Object.assign(new Error(name), { name }) },
+        }, file)
+        expect(await ends()).toBe("shared")
+        expect(await ends("AbortError")).toBe("closed")
+        expect(await ends("NotAllowedError")).toBe("press-again")
+        await expect(ends("InvalidStateError")).rejects.toThrow()
+        // The file alone: with words beside it, an app may take the words and leave the file.
+        expect(given[0]).toEqual({ files: [file] })
     })
 })
 

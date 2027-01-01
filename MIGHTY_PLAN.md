@@ -5,8 +5,8 @@ word, with a status for each point. New plans go in it too. It was put together
 on 31 December 2026, from `main` at `4b57c297`, and the 14 files it came from
 were then deleted.
 
-It holds 1808 points: 1404 done, and 152 pieces of work still open (§2).
-Of the ones done, 70 are verified and 1334 aren't yet.
+It holds 1815 points: 1410 done, and 152 pieces of work still open (§2).
+Of the ones done, 70 are verified and 1340 aren't yet.
 
 ## 1. How to read it
 
@@ -62,7 +62,7 @@ View raw, or in an editor.
 
 | Plan | Points | Done | In progress | Not started | Dropped | Info | Done and verified |
 |---|---|---|---|---|---|---|---|
-| `LATER_CHANGES_PLAN.md` | 488 | 394 | 6 | 41 | 37 | 10 | 37 |
+| `LATER_CHANGES_PLAN.md` | 489 | 395 | 6 | 41 | 37 | 10 | 37 |
 | `THIRD_CHANGES_PLAN.md` | 38 | 22 | 2 | 7 | 3 | 4 | 0 |
 | `TAX_SERVER_PLAN.md` | 38 | 27 | 2 | 7 | 1 | 1 | 0 |
 | `TAX_SERVER_BUILD_PLAN.md` | 31 | 20 | 2 | 8 | 0 | 1 | 0 |
@@ -77,7 +77,7 @@ View raw, or in an editor.
 | `UI_PLAN.md` | 420 | 389 | 1 | 0 | 10 | 20 | 7 |
 | `mobile/RELEASE_PLAN.md` | 52 | 4 | 5 | 41 | 0 | 2 | 0 |
 | Everything else (§5.15) | 35 | 27 | 2 | 2 | 2 | 2 | 1 |
-| **All** | 1814 | 1409 | 31 | 168 | 122 | 84 | 70 |
+| **All** | 1815 | 1410 | 31 | 168 | 122 | 84 | 70 |
 
 ## 2. What's open now
 
@@ -324,6 +324,9 @@ their own tries until they ask for this list, then to go through it one by one.
 **On a phone or another device:**
 
 - A PDF opened and a file saved inside the check-in app (§7.77, #631).
+- From Nizmo on an iPhone's home screen, a file of each kind opened, saved and
+  closed back to its page: the payroll file, a PDF, an attachment, and one that's
+  slow to come (§7.77, #684).
 - The camera button, a photo and a scanned PDF made smaller (§7.77, #620, #621).
 - The company's name as a notification's title (§7.76, #632).
 - The side bar under the finger from the first third of the screen, in both
@@ -959,6 +962,7 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | §7.77 · pr-622 | Done | Yes | PR 5: the tool that makes stored files smaller, trial first | #622 merged; the owner ran its trial on the stored files (6237, 8022, 27 Dec). only the trial was run; replacing has its own row |
 | §7.77 · pr-631 | Done | No | PR 6: PDFs and downloads inside the check-in app | #631 merged; NizmoFiles plugin in mobile/. not tried on a phone yet |
 | §7.77 · pr-634 | Done | No | PR 7: a button that says why stored PDFs stay as they are | #634 merged; lib/pdf-stays.ts. the owner hasn't sent its result yet |
+| §7.77 · pr-684 | Done | No | PR 8: a file opened from an iPhone's home screen closes back to its page | #684; lib/mobile/home-files.ts, components/ui/FileComing.tsx. not tried on an iPhone yet |
 | §7.77 · bucket-private | Done | Yes | The storage bucket made private (outside the code) | private since 26 Dec 22:54 on the owner's word, after three files were opened on the live site (7993-7996) |
 | §7.77 · app-builds | Done | No | Both check-in apps built again with the camera button, then with PDFs and downloads | 8012-8014 (after #622) and 8022-8023 (after #631). built, but installing and trying them on a phone is not recorded |
 | §7.77 · pdf-reasons-run | Not started | No | Press "why PDFs stay as they are" and read its numbers (outside the code) | 6246: what to do for each reason waits for the numbers; none recorded. paused by the owner until the tax server is finished |
@@ -8890,6 +8894,32 @@ they noticed that it opens at the storage's own address.
    made smaller, and how, stays as it was. What to do for each reason is decided
    once the numbers are known. No migration.
 
+8. **Files on an iPhone's home screen (#684)**, on the owner's word (1 January
+   2027). Opened from the icon there, Nizmo got stuck on any file it downloaded
+   or opened in a tab, such as the payroll file: iOS shows the file over the whole
+   page, with nothing that closes it or goes back, and only quitting Nizmo helps.
+   That's iOS's own fault, reported to WebKit and still open (bugs 236943 and
+   290847). So there the page fetches the file itself, from Nizmo's own address
+   with the person's session, and hands it to the phone's share sheet, which
+   opens it in another app or saves it, and closes back to the same page. It
+   covers every file Nizmo sends and the two Excel files pages make themselves, in
+   the client's area too, through the same code as the check-in app's (PR 6).
+   - While a file comes there's a small window where its own page is written,
+     the one the owner picked of three on 2 January. It's written as far as the
+     file has come where its size is known, which is an attachment's; what Nizmo
+     makes as it's asked for, such as the payroll file, has no size until it's
+     made, so its page is written over and over, with no number. A file that's
+     there at once has no window.
+   - The phone opens the sheet only within seconds of a press. A file that comes
+     in time opens by itself; for one that comes later, the window has Open file.
+     One that couldn't be had has Try again.
+   - Opening it in Safari was left out: Safari has a sign-in of its own, apart
+     from the home screen's, so it would ask the person to sign in again.
+   - A photo still opens in Nizmo's window. A PDF there has the same Open file
+     button, which now opens the sheet: reading one inside the window would need
+     a PDF reader of Nizmo's own.
+   - A browser's tab, Android and the check-in app are as they were. No migration.
+
 **Outside the code:** once PR 1 was live, the bucket was made private, on the
 owner's own yes (26 December). Both apps were built after PR 5, with
 the camera's button (27 December). Running PR 5's tool on the stored files waits
@@ -11174,6 +11204,10 @@ in the bell and on their devices, and the notice opens it. Never the amount.
   marked paid, and the latest month's approval, from the audit log.
 - **2027-01-01:** §7.85's third part built, and with it the whole of it: each
   employee is told their payslip is ready, or was amended.
+- **2027-01-01:** §7.77's PR 8 built (#684), on the owner's word: on an iPhone's home
+  screen, a file is handed to the phone's share sheet, which closes back to the
+  page, where iOS left no way back. A window shows the file being written while it
+  comes (2 January). No migration.
 <!-- END LATER_CHANGES_PLAN.md -->
 
 <!-- BEGIN THIRD_CHANGES_PLAN.md -->

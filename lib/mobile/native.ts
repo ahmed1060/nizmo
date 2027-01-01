@@ -69,6 +69,15 @@ export function inNativeApp(): boolean {
     return !!cap?.isNativePlatform?.() && !!cap.Plugins?.NizmoCheckIn
 }
 
+/** An iPhone or an iPad, which says it's a Mac but takes more than one finger. */
+export const isAppleTouch = (userAgent: string, touchPoints: number): boolean =>
+    /iPhone|iPad|iPod/.test(userAgent) || (/Macintosh/.test(userAgent) && touchPoints > 1)
+
+/** Whether this is the site opened from its icon on an iPhone's or an iPad's home screen. */
+export const onAppleHomeScreen = (): boolean =>
+    isAppleTouch(navigator.userAgent, navigator.maxTouchPoints ?? 0)
+    && ((navigator as { standalone?: boolean }).standalone === true || window.matchMedia("(display-mode: standalone)").matches)
+
 /** Whether it's the app on an iPhone or an iPad, a build from before the check-in plugin included. */
 export function inIphoneApp(): boolean {
     const cap = capacitor()

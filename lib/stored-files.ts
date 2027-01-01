@@ -12,6 +12,13 @@ const STORED = "/storage/v1/object/public/app-assets/"
 /** Nizmo's own address for the company's people (app/api/files/[...path]/route.ts). */
 export const FILES_ROUTE = "/api/files/"
 
+/**
+ * How many bytes a stored file has, said as it's sent, so a phone's page can
+ * show how much of it has come. A header of Nizmo's own: what's between the
+ * server and the phone may drop or change Content-Length.
+ */
+export const FILE_SIZE_HEADER = "X-File-Size"
+
 /** The client's area's address for its company's logo (app/api/portal/logo/[name]/route.ts). */
 export const PORTAL_LOGO_ROUTE = "/api/portal/logo/"
 

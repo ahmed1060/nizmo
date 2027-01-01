@@ -9121,6 +9121,213 @@ a.ui-notice:focus-visible {
   }
 }
 
+/* ── A file on its way, on an iPhone's home screen (§5.5; the owner's mockup
+   of 2026-01-02) ──
+   A dialog whose top is the file's own page, written as the file comes. The
+   page is paper, white in dark mode too. */
+.ui-dialog.ui-coming {
+  gap: 0;
+  width: min(100%, 330px);
+  padding: 0;
+  overflow-x: hidden;
+  border: 0;
+  border-radius: 28px;
+}
+.ui-coming-stage {
+  flex: none;
+  position: relative;
+  height: 214px;
+  background: var(--brand-tint-strong);
+  transition: background-color 300ms ease-out;
+}
+.ui-coming-page {
+  position: absolute;
+  inset: 12px 0 0;
+  width: 112px;
+  height: 144px;
+  margin: auto;
+  border-radius: 12px;
+  background: var(--light-panel);
+  box-shadow: 0 14px 28px -10px color-mix(in srgb, var(--brand) 55%, transparent), 0 1px 3px color-mix(in srgb, var(--light-ink) 14%, transparent);
+  transform: rotate(3deg);
+  transition: transform 480ms cubic-bezier(0.34, 1.45, 0.5, 1);
+}
+.ui-coming-page.is-under {
+  opacity: 0.6;
+  transform: rotate(-9deg) translate(-9px, 3px);
+}
+.ui-coming-cells {
+  position: absolute;
+  inset: 16px 14px;
+  display: grid;
+  grid-template-rows: repeat(9, 1fr);
+  gap: 7px;
+}
+.ui-coming-cells.is-sheet {
+  grid-template-rows: repeat(8, 1fr);
+  grid-template-columns: 1.7fr 1fr 1fr;
+  gap: 6px;
+}
+.ui-coming-cells > i {
+  position: relative;
+  overflow: hidden;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--brand) 14%, var(--light-panel));
+}
+/* What's written: a heading's line, or a row's first cell, in full colour. */
+.ui-coming-cells > i::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--brand) 62%, var(--light-panel));
+  transform-origin: 0 50%;
+  transition: transform 380ms var(--ease-out);
+}
+[dir="rtl"] .ui-coming-cells > i::after {
+  transform-origin: 100% 50%;
+}
+.ui-coming-cells:not(.is-sheet) > i:first-child::after,
+.ui-coming-cells.is-sheet > i:nth-child(-n + 3)::after,
+.ui-coming-cells.is-sheet > i:nth-child(3n + 1)::after {
+  background: var(--brand);
+}
+.ui-coming-cells:not(.is-sheet) > i:first-child {
+  width: 48%;
+}
+.ui-coming-cells:not(.is-sheet) > i:nth-child(4n) {
+  width: 62%;
+}
+/* Its size known: as much of it as has come, row by row. */
+.ui-coming[data-state="sized"] .ui-coming-cells > i::after {
+  transform: scaleX(clamp(0, var(--written) - var(--at), 1));
+}
+/* Not known: written, and written again. */
+.ui-coming[data-state="coming"] .ui-coming-cells > i::after {
+  animation: ui-coming-write 2.9s calc(var(--at) * 70ms) infinite backwards var(--ease-out);
+}
+@keyframes ui-coming-write {
+  0% {
+    transform: scaleX(0);
+  }
+  14%,
+  72% {
+    opacity: 1;
+    transform: none;
+  }
+  88%,
+  100% {
+    opacity: 0;
+    transform: none;
+  }
+}
+/* Come, the page straightens up; not had, it's blank and sinks. */
+.ui-coming[data-state="ready"] .ui-coming-page:not(.is-under) {
+  transform: translateY(-6px) scale(1.07);
+}
+.ui-coming[data-state="ready"] .ui-coming-page.is-under {
+  transform: rotate(-13deg) translate(-16px, 4px);
+}
+.ui-coming[data-state="failed"] .ui-coming-stage {
+  background: var(--status-problem-bg);
+}
+.ui-coming[data-state="failed"] .ui-coming-page:not(.is-under) {
+  transform: rotate(-4deg) translateY(4px);
+}
+.ui-coming[data-state="failed"] .ui-coming-cells > i::after {
+  transform: scaleX(0);
+}
+.ui-coming-seal {
+  position: absolute;
+  top: 140px;
+  inset-inline-end: calc(50% - 76px);
+  box-sizing: content-box;
+  display: grid;
+  width: 46px;
+  height: 46px;
+  place-items: center;
+  border: 4px solid var(--brand-tint-strong);
+  border-radius: 50%;
+  background: var(--brand);
+  color: var(--on-brand);
+  opacity: 0;
+  transform: scale(0.3);
+  transition: transform 420ms 140ms cubic-bezier(0.34, 1.45, 0.5, 1), opacity 120ms 140ms ease-out;
+}
+.ui-coming[data-state="ready"] .ui-coming-seal,
+.ui-coming[data-state="failed"] .ui-coming-seal {
+  opacity: 1;
+  transform: none;
+}
+.ui-coming[data-state="failed"] .ui-coming-seal {
+  border-color: var(--status-problem-bg);
+  background: var(--problem-fill);
+  color: var(--on-problem);
+}
+.ui-coming-seal > svg {
+  width: 34px;
+  height: 34px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* Its name and its size keep their lines before they're known, so nothing moves as they come. */
+.ui-coming-words {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-5) var(--space-5) 0;
+  text-align: center;
+}
+.ui-coming-words > .ui-dialog-title {
+  font-size: var(--text-2xl);
+  line-height: 32px;
+  font-weight: 600;
+}
+.ui-coming-words > p {
+  max-width: 100%;
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
+  overflow-wrap: anywhere;
+}
+.ui-coming-words > .ui-coming-name {
+  min-height: var(--leading-md);
+}
+.ui-coming[data-state="failed"] .ui-coming-name:empty {
+  display: none;
+}
+.ui-coming-words > .ui-coming-detail {
+  min-height: var(--leading-lg);
+  color: var(--muted);
+  line-height: var(--leading-lg);
+  font-variant-numeric: tabular-nums;
+  text-wrap: balance;
+}
+.ui-coming-actions {
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-5) var(--space-5);
+}
+.ui-coming-actions > .ui-btn {
+  flex: 1;
+  height: auto;
+  min-height: 50px;
+  padding: var(--space-1) var(--space-3);
+  border-radius: 14px;
+  font-size: var(--text-lg);
+  font-weight: 600;
+  line-height: var(--leading-lg);
+  white-space: normal;
+}
+.ui-coming-actions > .ui-btn-secondary {
+  border-color: transparent;
+  background: var(--brand-tint-strong);
+}
 /* ── Motion (§8): what opens from a button, and dialogs ──
    Each is put on the page as it opens and taken off as it closes, so it
    comes in from its keyframes every time, and goes at once. What comes in
@@ -9272,6 +9479,17 @@ a.ui-notice:focus-visible {
     transform: none;
     animation: none;
     transition: none;
+  }
+  .ui-coming-stage,
+  .ui-coming-page,
+  .ui-coming-seal,
+  .ui-coming-cells > i::after {
+    transition: none;
+  }
+  /* A page that's being written stays half there. */
+  .ui-coming[data-state="coming"] .ui-coming-cells > i::after {
+    opacity: 0.4;
+    animation: none;
   }
 }
 /* end of the motion */

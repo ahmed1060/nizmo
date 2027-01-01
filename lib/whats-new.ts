@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2027-01-02",
+        en: "On an iPhone or iPad with Nizmo on its home screen, a file such as an Excel sheet or a PDF no longer leaves you stuck on it. It opens the phone's own menu, where you pick an app to open it in or save it, and closing that brings you back to the page you were on. While the file is prepared, a small window shows its page being written, and one that takes long has an Open the file button.",
+        ar: "على iPhone أو iPad مضاف Nizmo إلى شاشته الرئيسية، لم يعد فتح ملف مثل Excel أو PDF يوقفك عنده دون رجوع. تظهر قائمة الهاتف نفسه لاختيار تطبيق يفتحه أو لحفظه، وعند إغلاقها تعود إلى الصفحة التي كنت فيها. وأثناء تجهيز الملف تظهر نافذة صغيرة تُكتب فيها صفحته، وإن تأخر ظهر فيها زر «فتح الملف».",
+    },
+    {
+        on: "2027-01-02",
         en: "Where employees can see their payslips, a notification now says when yours is ready, and opens it. If the month is corrected and approved again, only those whose payslip changed are notified. The amount is never in the notification, and it can be turned off for your devices in Notification settings.",
         ar: "حين تكون القسائم ظاهرة للموظفين، أصبح تنبيه يصل إليك عند جاهزية قسيمة راتبك، ويفتحها عند الضغط عليه. وإذا صُحّح الشهر واعتُمد مرة أخرى، يصل التنبيه فقط إلى من تغيّرت قسيمته. ولا يظهر المبلغ في التنبيه، ويمكن إيقافه على أجهزتك من إعدادات التنبيهات.",
     },

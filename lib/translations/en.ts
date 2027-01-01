@@ -7904,6 +7904,11 @@ export const en = {
         app_file_saved: "File saved.",
         app_file_failed: "This file didn't open or download. Try again.",
         app_file_no_viewer: "This phone has no app that opens PDFs. Use Download to save the file instead.",
+        // The window for a file on an iPhone's home screen (components/ui/FileComing.tsx).
+        file_coming: "Preparing the file",
+        file_ready: "The file is ready",
+        file_not_had: "The file couldn't be prepared",
+        file_not_had_hint: "Check your internet connection, then try again.",
         ui_expired: "Expired",
         ui_expires_soon: "Expires soon",
         count_statements_zero: "{n} statements",
