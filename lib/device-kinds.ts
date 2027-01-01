@@ -22,8 +22,10 @@ const RUNS: readonly Permission[] = ["attendance.manage_terminals", "tax.manage_
  * to list and no others (LATER_CHANGES_PLAN.md §7.76). Only what's shown:
  * which notices reach them is decided where each is made.
  */
-export function deviceKindsFor({ superAdmin, reports, can, has }: {
+export function deviceKindsFor({ superAdmin, payslips, reports, can, has }: {
     superAdmin: boolean
+    /** Whether their company shows its employees their payslips (§7.85). */
+    payslips: boolean
     /** Whether the company reports go to them (§7.73). */
     reports: boolean
     can: (permission: Permission) => boolean
@@ -35,6 +37,7 @@ export function deviceKindsFor({ superAdmin, reports, can, has }: {
         ["DECISIONS", DECIDES.some(can)],
         ["RESULTS", true],
         ["ATTENDANCE", has("ATTENDANCE")],
+        ["PAYROLL", payslips && has("PAYROLL")],
         ["REPORTS", reports],
         ["SYSTEM", RUNS.some(can)],
     ]

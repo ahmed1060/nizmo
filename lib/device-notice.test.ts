@@ -55,8 +55,9 @@ describe("what a lock screen says", () => {
         }
     })
 
-    it("doesn't speak of an absence, an advance or pay", () => {
-        for (const key of pushKeys) {
+    // A payslip is named, as the owner approved it (§7.85): that there is one, never what's in it.
+    it("doesn't speak of an absence, an advance or pay, but for there being a payslip", () => {
+        for (const key of pushKeys.filter(key => !/^push_(payslip|many_payroll)_/.test(key))) {
             expect(EN[key], key).not.toMatch(/absen|advance|salary|bonus|deduction/i)
             expect(AR[key], key).not.toMatch(/غياب|سلفة|راتب|مكافأة|خصم/)
         }

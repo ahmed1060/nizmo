@@ -5,8 +5,8 @@ word, with a status for each point. New plans go in it too. It was put together
 on 31 December 2026, from `main` at `4b57c297`, and the 14 files it came from
 were then deleted.
 
-It holds 1815 points: 1408 done, and 152 pieces of work still open (§2).
-Of the ones done, 70 are verified and 1338 aren't yet.
+It holds 1815 points: 1410 done, and 152 pieces of work still open (§2).
+Of the ones done, 70 are verified and 1340 aren't yet.
 
 ## 1. How to read it
 
@@ -62,7 +62,7 @@ View raw, or in an editor.
 
 | Plan | Points | Done | In progress | Not started | Dropped | Info | Done and verified |
 |---|---|---|---|---|---|---|---|
-| `LATER_CHANGES_PLAN.md` | 489 | 393 | 7 | 42 | 37 | 10 | 37 |
+| `LATER_CHANGES_PLAN.md` | 489 | 395 | 6 | 41 | 37 | 10 | 37 |
 | `THIRD_CHANGES_PLAN.md` | 38 | 22 | 2 | 7 | 3 | 4 | 0 |
 | `TAX_SERVER_PLAN.md` | 38 | 27 | 2 | 7 | 1 | 1 | 0 |
 | `TAX_SERVER_BUILD_PLAN.md` | 31 | 20 | 2 | 8 | 0 | 1 | 0 |
@@ -77,7 +77,7 @@ View raw, or in an editor.
 | `UI_PLAN.md` | 420 | 389 | 1 | 0 | 10 | 20 | 7 |
 | `mobile/RELEASE_PLAN.md` | 52 | 4 | 5 | 41 | 0 | 2 | 0 |
 | Everything else (§5.15) | 35 | 27 | 2 | 2 | 2 | 2 | 1 |
-| **All** | 1815 | 1408 | 32 | 169 | 122 | 84 | 70 |
+| **All** | 1815 | 1410 | 31 | 168 | 122 | 84 | 70 |
 
 ## 2. What's open now
 
@@ -116,11 +116,6 @@ is listed once. The first groups are in the owner's order.
 - **Not started** · THIRD_CHANGES_PLAN.md §1.6 · try-chrome-offer: Try on a preview: Chrome offers to install after a sign-in that doesn't reload the page
 - **Not started** · THIRD_CHANGES_PLAN.md §1.6 · try-other-sign-in: Try on a preview: another sign-in, or signing out, leaves an installed copy working
 - **Not started** · THIRD_CHANGES_PLAN.md §1.6 · notification-icon: A notification's own icon on Android and computers becomes the company's. "Found, not in this work"; nobody asked for it yet
-
-### Payroll's approval, and taking it back (2)
-
-- **In progress** · LATER_CHANGES_PLAN.md §7.85: Payroll approval decides nothing by itself, and both its steps can be rolled back. In three parts, two built
-- **Not started** · LATER_CHANGES_PLAN.md §7.85 · payslip-notices: Employees are told their payslip is ready, or amended. The third part; needs a column, and its own yes
 
 ### Fake locations (a trial that only watches came first; the rest waits for what it shows) (15)
 
@@ -313,6 +308,8 @@ their own tries until they ask for this list, then to go through it one by one.
   decided, and Deduct all per policy on Exceptions (§7.85).
 - Rolling back a month marked paid, then its approval, from the audit log, and
   approving it again (§7.85).
+- An employee's notices of their payslip, in the bell and on a phone, as its
+  month is approved and after one is approved again (§7.85).
 - Leave deducted in its own month, and leave after a contract's end (§7.68 and
   §7.70, #590, #592).
 - Moving a task to other people, and a removed person's part (§7.63).
@@ -1003,12 +1000,12 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | §7.83 · show-the-mark | Not started | No | Turning the mark on, once the signs are trusted | the owner's switch, on the trial's page. whether someone sees their own location's mark isn't settled |
 | §7.83 · unregistered-iphone | Not started | No | Apple's check for an iPhone not registered for attendance | it's NO_ATTESTED_KEY or MISSING today. needs a key of its own in the app, so a new build |
 | §7.84 | Done | No | A month's payroll downloads as an Excel file, in the page's language, with each person's deductions on a second sheet | #680; lib/payroll-file.ts, PayrollDeliveryService.exportFile. in place of the CSV file |
-| §7.85 | In progress | No | Payroll approval decides nothing by itself, and both its steps can be rolled back | in three parts: what it waits on and the rollbacks (built), the payslip notices. the mockup approved on 1 January 2027 |
+| §7.85 | Done | No | Payroll approval decides nothing by itself, and both its steps can be rolled back | in three parts: what it waits on, the rollbacks, the payslip notices. the mockup approved on 1 January 2027 |
 | §7.85 · waits | Done | No | Approval is refused while anything of the month waits for a decision, and says what | lib/payroll-waits.ts, lib/services/payroll-waits.ts, SettleFirst.tsx. in place of ATTENDANCE_PLAN §6.4's rejecting and decision 24's warning; not seen in a browser |
 | §7.85 · deduct-all | Done | No | Exceptions' Deduct all per policy takes everything nobody reviewed at once | AttendanceExceptionService.acceptAll, POST /api/attendance/decisions/all. not seen in a browser |
 | §7.85 · spent-month | Done | No | An expense paid on a payslip goes to the payroll month it was spent in | lib/expense-payslip.ts, ExpenseService.payslipMonthOf. one already on a payslip month stays on it |
 | §7.85 · rollbacks | Done | No | The Super Admin rolls back an approval or a Mark as paid, from the audit log | lib/services/rollback-payroll.ts, EntryRollback.tsx. no database change; not seen in a browser |
-| §7.85 · payslip-notices | Not started | No | Employees are told their payslip is ready, or amended | the third part. needs a column, and its own yes |
+| §7.85 · payslip-notices | Done | No | Employees are told their payslip is ready, or amended | lib/services/payslip-notices.ts; a column, PayrollRun.payslipsBefore. not seen in a browser or on a phone |
 | Not here | Info | - | The client portal's later ideas are kept in the client portal plan | 6370 points to CLIENT_PORTAL_PLAN.md section 13. its five ideas get their rows there |
 | Change log | Info | - | Change log of the later changes, 21 November to 28 December | 6374-8185, read in full; entries on numbered sections are covered by those sections' rows. last entry is #646 (28 Dec). #647 to #652 aren't in it |
 | log 2026-11-22 #368 | Done | No | The person filter on four lists asks for names only when the viewer may see employees | #368 merged 22 Nov; components/filters/useEmployeeOptions.ts, lib/person-filter.test.ts. also written in UI_PLAN.md 6857. Found by the builder's walk-through, not by a user |
@@ -8695,8 +8692,8 @@ attendance; this uses the same outbox for the rest, on any browser.
 **How it works:**
 
 - **Kinds a person can turn off:** assigned work, waiting for a decision,
-  answers to requests, attendance, company reports (owners), and running the
-  system. A client's people turn a device on or off instead.
+  answers to requests, attendance, payroll (where payslips are shown, §7.85),
+  company reports (owners), and running the system. A client's people turn a device on or off instead.
 - **Grouping:** the first of a kind goes within about five minutes, on the
   job that already runs. The ones after it in the same hour go as one.
 - **Not held for quiet hours:** the reminder to check in, and a client
@@ -9231,7 +9228,7 @@ download the CSV.
 
 ### LATER_CHANGES_PLAN.md §7.85 Approving a payroll decides nothing by itself, and can be taken back
 
-> **Status: In progress** · **Verified: No**
+> **Status: Done** · **Verified: No**
 
 The owner, on a call on 1 January 2027: "nothing of these decisions should be
 made automatically when you approve". The mockup was approved the same day.
@@ -9316,11 +9313,25 @@ lists what goes back with the month, only what it has, with how many.
 - Ending a contract reads what the month paid them again as it saves, so a
   payment rolled back meanwhile is never taken off the final settlement.
 
-**3. Payslip notices (next).** Each employee is told their payslip is
-ready when its month is first approved, never the amount, and where the company
-shows payslips. A rollback tells them nothing, and a later approval tells only
-those whose payslip changed. Mark as paid tells employees nothing. Needs a
-column, with its own yes.
+**3. Payslip notices (built).** Each employee is told about their own payslip,
+in the bell and on their devices, and the notice opens it. Never the amount.
+
+- **The first approval** of a month: their payslip is ready.
+- **A rollback** tells them nothing.
+- **An approval after one** tells only those whose payslip changed, that it was
+  amended, and that it's ready to whoever had none before. Changed means what
+  it says: a line, a figure, the days paid, or the days of leave or attendance
+  it shows. The rollback keeps each payslip's id and a mark of it on the month
+  (`PayrollRun.payslipsBefore`), a hash with no figure in it, which the next
+  approval reads and clears. Each payslip keeps its id as the draft is written
+  again, so an older notice still opens it once approved.
+- **Nobody is told** where the company doesn't show payslips to its employees,
+  nor somebody who has left. Mark as paid tells employees nothing.
+- **A month approved before this** sent nothing. Rolled back and approved
+  again, it tells only those whose payslip changed.
+- **Payroll** is a kind of its own in Notification settings, shown where the
+  company shows payslips. The lock screen says a payslip is ready or was
+  amended, without its month.
 
 ## LATER_CHANGES_PLAN.md: Not here
 
@@ -11191,6 +11202,8 @@ column, with its own yes.
   the month it was spent in.
 - **2027-01-01:** §7.85's second part built: the Super Admin rolls back a month
   marked paid, and the latest month's approval, from the audit log.
+- **2027-01-01:** §7.85's third part built, and with it the whole of it: each
+  employee is told their payslip is ready, or was amended.
 - **2027-01-01:** §7.77's PR 8 built (#684), on the owner's word: on an iPhone's home
   screen, a file is handed to the phone's share sheet, which closes back to the
   page, where iOS left no way back. A window shows the file being written while it

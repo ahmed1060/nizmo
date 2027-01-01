@@ -111,7 +111,7 @@ describe("the bell, opened from a device", () => {
 })
 
 describe("the kinds on somebody's settings", () => {
-    const all = { superAdmin: false, reports: false, can: () => true, has: () => true }
+    const all = { superAdmin: false, payslips: false, reports: false, can: () => true, has: () => true }
     it("are the ones they can get", () => {
         expect(deviceKindsFor(all)).toEqual(["ASSIGNED_WORK", "DECISIONS", "RESULTS", "ATTENDANCE", "SYSTEM"])
         expect(deviceKindsFor({ ...all, can: () => false })).toEqual(["ASSIGNED_WORK", "RESULTS", "ATTENDANCE"])
@@ -119,6 +119,10 @@ describe("the kinds on somebody's settings", () => {
         expect(deviceKindsFor({ ...all, can: p => p === "expenses.approve", has: () => false })).toEqual(["DECISIONS", "RESULTS"])
         expect(deviceKindsFor({ ...all, superAdmin: true })).toEqual(["DECISIONS", "SYSTEM"])
         // For whoever the company reports go to.
+        // Their payslips, where the company shows them and has Payroll (§7.85).
+        expect(deviceKindsFor({ ...all, can: () => false, payslips: true })).toEqual(["ASSIGNED_WORK", "RESULTS", "ATTENDANCE", "PAYROLL"])
+        expect(deviceKindsFor({ ...all, can: () => false, payslips: true, has: () => false })).toEqual(["RESULTS"])
+        expect(deviceKindsFor({ ...all, superAdmin: true, payslips: true })).toEqual(["DECISIONS", "SYSTEM"])
         expect(deviceKindsFor({ ...all, reports: true })).toEqual(["ASSIGNED_WORK", "DECISIONS", "RESULTS", "ATTENDANCE", "REPORTS", "SYSTEM"])
     })
 

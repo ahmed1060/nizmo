@@ -21,13 +21,14 @@ import { ThisDeviceCard } from './ThisDeviceCard'
 export const DEVICES_API = '/api/notice-devices'
 
 type Device = { id: string; label: string | null; lastUsedAt: string }
-type Settings = { data: { offered: false } | { offered: true; publicKey: string; devices: Device[]; choices: DeviceChoices; reports: boolean } }
+type Settings = { data: { offered: false } | { offered: true; publicKey: string; devices: Device[]; choices: DeviceChoices; payslips: boolean; reports: boolean } }
 
 const KIND: Record<(typeof DEVICE_KINDS)[number], { label: TranslationKey; hint: TranslationKey }> = {
     ASSIGNED_WORK: { label: 'device_kind_assigned', hint: 'device_kind_assigned_hint' },
     DECISIONS: { label: 'device_kind_decisions', hint: 'device_kind_decisions_hint' },
     RESULTS: { label: 'device_kind_results', hint: 'device_kind_results_hint' },
     ATTENDANCE: { label: 'device_kind_attendance', hint: 'device_kind_attendance_hint' },
+    PAYROLL: { label: 'device_kind_payroll', hint: 'device_kind_payroll_hint' },
     REPORTS: { label: 'device_kind_reports', hint: 'device_kind_reports_hint' },
     SYSTEM: { label: 'device_kind_system', hint: 'device_kind_system_hint' },
 }
@@ -106,7 +107,7 @@ export default function DeviceNoticeSettings() {
             <ThisDeviceCard api={DEVICES_API} publicKey={settings.publicKey} onChanged={() => { void mutate() }} />
             <Card title={t('device_notices_kinds')}>
                 <fieldset className="ui-choices" aria-label={t('device_notices_kinds')}>
-                    {deviceKindsFor({ superAdmin: viewer?.role === 'SUPER_ADMIN', reports: settings.reports, can, has }).map(kind => (
+                    {deviceKindsFor({ superAdmin: viewer?.role === 'SUPER_ADMIN', payslips: settings.payslips, reports: settings.reports, can, has }).map(kind => (
                         <label key={kind} className="ui-choice ui-choice-top">
                             <input className="ui-check" type="checkbox" checked={!choices.kindsOff.includes(kind)} disabled={action.running}
                                 onChange={e => { void save({ ...choices, kindsOff: e.target.checked ? choices.kindsOff.filter(k => k !== kind) : [...choices.kindsOff, kind] }) }} />

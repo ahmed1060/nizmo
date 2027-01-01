@@ -48,13 +48,15 @@ export class NoticeDeviceService {
         const owner = deviceOwner(who)
         const offered = await this.offered(who)
         if (!owner || !offered) return { offered: false as const }
-        const [devices, choices, reports] = await Promise.all([
+        const [devices, choices, payslips, reports] = await Promise.all([
             prisma.noticeDevice.findMany({ where: owner, orderBy: { lastUsedAt: "desc" }, select: { id: true, label: true, lastUsedAt: true } }),
             this.choices(owner),
-            // One more kind to turn off, for whoever the company reports go to (§7.73).
+            // Two more kinds to turn off: their payslips, where the company shows them (§7.85),
+            "userId" in owner && !!who.companyId && prisma.company.findUnique({ where: { id: who.companyId }, select: { payslipsVisible: true } }).then(c => !!c?.payslipsVisible),
+            // and for whoever the company reports go to (§7.73).
             "userId" in owner && CompanyReportService.reads(who as { id?: string; role?: string; companyId?: string | null }),
         ])
-        return { offered: true as const, publicKey: webPushAccount()!.publicKey, devices, choices, reports }
+        return { offered: true as const, publicKey: webPushAccount()!.publicKey, devices, choices, payslips, reports }
     }
 
     private static async choices(owner: DeviceOwner): Promise<DeviceChoices> {
