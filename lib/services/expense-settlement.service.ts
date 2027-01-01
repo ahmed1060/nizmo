@@ -6,6 +6,7 @@ import { ExpensePayslipService } from "./expense-payslip.service"
 import { AuditLogService } from "./audit-log.service"
 import { updateReimbursedTaskShares } from "./task-cost-payment-state"
 import type { Mover } from "./cash-advance.service"
+import { tellPaidBack } from "./expense-paid-notice"
 
 export class ExpenseSettlementService {
     static async current(companyId: string, userId: string, db: Prisma.TransactionClient = prisma) {
@@ -65,9 +66,6 @@ export class ExpenseSettlementService {
         if (!paid.length) return
         // A task cost the settlement paid back closes its share, as a payslip's does (Codex on PR 524).
         await updateReimbursedTaskShares(tx, paid.flatMap(e => e.taskCost ? [{ taskId: e.taskCost.taskId, userId: e.userId }] : []), payer)
-        const { NotificationService } = await import("./notification.service")
-        for (const { id, userId } of paid) {
-            await NotificationService.notifyMany([userId], "EXPENSE_RESULT", { key: "notice_expense_paid" }, id, tx)
-        }
+        await tellPaidBack(tx, paid)
     }
 }

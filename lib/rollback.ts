@@ -14,6 +14,7 @@ export const ROLLBACK_ACTIONS = [
     "APPROVE_DAY_OFF_REQUEST", "REJECT_DAY_OFF_REQUEST", "REEVALUATE_DAY_OFF_REQUEST",
     "APPROVE_SALARY_ADVANCE", "REJECT_SALARY_ADVANCE", "SETTLE_SALARY_ADVANCE", "MOVE_SALARY_ADVANCE_INSTALLMENT", "WAIVE_DEBT",
     "TRANSFER_TASK", "UPDATE_USER", "UPDATE_COMPANY", "UPDATE_SALARY_ADVANCE_POLICY",
+    "APPROVE_PAYROLL", "MARK_PAYROLL_PAID",
 ] as const
 export type RollbackAction = typeof ROLLBACK_ACTIONS[number]
 export const isRollbackAction = (action: string): action is RollbackAction => (ROLLBACK_ACTIONS as readonly string[]).includes(action)
@@ -31,7 +32,11 @@ export const isRollbackAction = (action: string): action is RollbackAction => (R
  * year. A salary advance: an installment of it was taken, or they've another
  * open where each may have one. A task's transfer: who it went to has worked on
  * it, someone it goes back to can't be given tasks now, or the
- * custody passed on with it can't go back by itself.
+ * custody passed on with it can't go back by itself. A month's payroll (§7.85):
+ * it's marked paid, a later month is approved, its payslips were sent, a final
+ * settlement counted it, a debt or a salary advance it took from has changed,
+ * a difference in its attendance was settled by hand, or its scans are too old
+ * to be worked out again.
  */
 export const ROLLBACK_CLOSED = [
     "GONE", "CHANGED", "PAID", "PAYSLIP", "SETTLEMENT", "ISSUED",
@@ -39,6 +44,7 @@ export const ROLLBACK_CLOSED = [
     "COSTS_PAID", "RATED", "GROUP_FINISHED", "MONTH_PAID",
     "SPENT", "LEFT", "CUSTODY_OFF",
     "OVERLAPS", "NO_CREDIT", "CREDIT_RENEWED", "INSTALLMENT_TAKEN", "ADVANCE_OPEN", "WORKED", "UNASSIGNABLE", "CUSTODY_PASSED",
+    "PAYROLL_PAID", "PAYROLL_LATER", "PAYROLL_SENT", "PAYROLL_SETTLED", "PAYROLL_MOVED", "PAYROLL_DIFFERENCE", "PAYROLL_SCANS",
 ] as const
 export type RollbackClosed = typeof ROLLBACK_CLOSED[number]
 
@@ -56,8 +62,15 @@ export const ROLLBACK_WILL = [
     "APPROVE_DAY_OFF_REQUEST", "REJECT_DAY_OFF_REQUEST", "REEVALUATE_DAY_OFF_REQUEST",
     "APPROVE_SALARY_ADVANCE", "REJECT_SALARY_ADVANCE", "SETTLE_SALARY_ADVANCE", "MOVE_SALARY_ADVANCE_INSTALLMENT", "WAIVE_DEBT",
     "TRANSFER_TASK", "TRANSFER_TASK_ADDED", "UPDATE_SALARY", "UPDATE_COMPANY", "UPDATE_SALARY_ADVANCE_POLICY",
+    "APPROVE_PAYROLL", "MARK_PAYROLL_PAID",
 ] as const
 export type RollbackWill = typeof ROLLBACK_WILL[number]
+
+/** What goes back with a month's payroll, each a line of its own in the dialog, with how many (§7.85). */
+export const ROLLBACK_BACK = [
+    "PAYSLIPS", "INSTALLMENTS", "DEBTS", "DEBTS_LEFT", "EXPENSES", "SETTLEMENTS", "DAYS", "OVERTIME", "SETTLEMENTS_PAID", "EXPENSES_PAID",
+] as const
+export type RollbackBack = { what: typeof ROLLBACK_BACK[number]; n: number }
 
 /** What the dialog says it's about, and how the item was as it's shown, which rolling back sends. */
 export type RollbackItem = {
@@ -73,6 +86,12 @@ export type RollbackItem = {
     /** How many charges, or punches, it's on. */
     charges?: number
     punches?: number
+    payslips?: number
+    /** The day a month's payroll was paid. */
+    paidOn?: string | null
+    back?: RollbackBack[]
+    /** Whether whoever did it is told. */
+    told?: boolean
     /** Its day, or its first and last. */
     date?: string | null
     dateTo?: string | null

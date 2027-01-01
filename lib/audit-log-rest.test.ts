@@ -77,6 +77,7 @@ describe("obligations", () => {
 
 describe("payslips sent", () => {
     const slip = (id: string, email: string) => ({ id, emailedAt: null, excluded: false, netAmount: 100, user: { firstName: "P", lastName: id, firstNameAr: null, lastNameAr: null, email } })
+    beforeEach(() => { found["$queryRaw"] = [{ status: "APPROVED" }]; found["payslip.findUnique"] = { id: "p" } })
     const send = async () => (await import("./services/payroll-delivery.service")).PayrollDeliveryService.issueBatch("c1", 2026, 12, superAdmin)
 
     it("keep who sent them, and which went", async () => {
@@ -86,6 +87,19 @@ describe("payslips sent", () => {
             action: "ISSUE_PAYSLIPS", entityType: "PAYROLL", entityId: "r1", inTx: false, userId: null, superAdminId: "sa1",
             links: [{ type: "PAYSLIP", id: "p1" }], details: { companyId: "c1", month: 12, year: 2026, sent: 1, skipped: 1, failed: 0 },
         }])
+    })
+
+    it("stop where the month's approval is rolled back while they go, and keep those that went", async () => {
+        found["payrollRun.findUnique"] = { id: "r1", status: "APPROVED", company: { name: "Acme" }, payslips: [slip("p1", "a@x.co"), slip("p2", "b@x.co")] }
+        // Its payslips are made again with the draft, so the second isn't there any more.
+        found["payslip.findUnique"] = ({ where }: Row) => (where.id === "p1" ? { id: "p1" } : null)
+        await expect(send()).rejects.toThrow("RUN_IS_DRAFT")
+        expect(mail).toEqual(["a@x.co"])
+        expect(logged).toMatchObject([{ action: "ISSUE_PAYSLIPS", links: [{ type: "PAYSLIP", id: "p1" }], details: { sent: 1 } }])
+        logged.length = mail.length = 0
+        found["$queryRaw"] = [{ status: "DRAFT" }]
+        await expect(send()).rejects.toThrow("RUN_IS_DRAFT")
+        expect([mail, logged]).toEqual([[], []])
     })
 
     it("keep nothing where none went", async () => {

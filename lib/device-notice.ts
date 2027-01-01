@@ -125,6 +125,9 @@ export const DEVICE_RULES: Record<NoticeKey, DeviceRule | typeof BELL | typeof P
     notice_expense_rolled_back: result("push_expense_waiting_again"),
     notice_expense_payment_rolled_back: result("push_expense_due_again"),
     notice_expense_added: result("push_expense_added"),
+    // A month they approved, or marked paid: theirs to do again.
+    notice_payroll_approval_rolled_back: work("push_payroll_rolled_back"),
+    notice_payroll_paid_rolled_back: work("push_payroll_rolled_back"),
     notice_task_request_approved: result("push_task_request_answered"),
     notice_task_request_rejected: result("push_task_request_answered"),
     notice_task_request_not_created: result("push_task_request_answered"),

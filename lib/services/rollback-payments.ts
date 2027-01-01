@@ -54,6 +54,22 @@ async function decidedAs(db: Db, taskId: string, ratingDue: boolean): Promise<"A
     return last && detailsOf(last).newStatus === "REJECTED" ? "REJECTED" : "APPROVED"
 }
 
+/** A paid person's share of a task is due again, and the task with it where that was the last of it. */
+export async function shareDueAgain(
+    tx: Prisma.TransactionClient, taskId: string,
+    task: Pick<Prisma.TaskGetPayload<object>, "status" | "paymentStatus" | "ratingDue" | "memberPaymentStatus">, userId: string,
+) {
+    const shares = asRecord(task.memberPaymentStatus)
+    if (shares[userId] !== "PAID" && task.paymentStatus !== "PAID") return
+    await tx.task.update({
+        where: { id: taskId },
+        data: {
+            memberPaymentStatus: { ...shares, [userId]: "PENDING_PAYMENT" } as Prisma.InputJsonObject,
+            ...(task.paymentStatus === "PAID" && { paymentStatus: "PENDING_PAYMENT" as const, ...(isReviewed(task.status) && { status: await decidedAs(tx, taskId, task.ratingDue), completedUnratedAt: null }) }),
+        },
+    })
+}
+
 export const PAYMENTS: RollbackKind<Payment> = {
     actions: ["PAY_EXPENSE"],
     offered: entry => !!wayOf(entry),
@@ -101,14 +117,7 @@ export const PAYMENTS: RollbackKind<Payment> = {
             await tx.cashAdvanceEntry.updateMany({ where: { expenseId: row.id }, data: { taskId } })
             const { count } = await tx.expense.deleteMany({ where: asRead })
             if (count === 0) throw new Error("ROLLBACK_CHANGED")
-            const { task } = row.taskCost, shares = asRecord(task.memberPaymentStatus)
-            if (paid && (shares[row.userId] === "PAID" || task.paymentStatus === "PAID")) await tx.task.update({
-                where: { id: taskId },
-                data: {
-                    memberPaymentStatus: { ...shares, [row.userId]: "PENDING_PAYMENT" } as Prisma.InputJsonObject,
-                    ...(task.paymentStatus === "PAID" && { paymentStatus: "PENDING_PAYMENT" as const, ...(isReviewed(task.status) && { status: await decidedAs(tx, taskId, task.ratingDue), completedUnratedAt: null }) }),
-                },
-            })
+            if (paid) await shareDueAgain(tx, taskId, row.taskCost.task, row.userId)
             // Off a payslip, nothing of the task's own changed to say so.
             await tx.$queryRaw`SELECT live_company_signal('costs', ARRAY[${row.companyId}]::text[])::text`
         } else {

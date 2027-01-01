@@ -62,7 +62,7 @@ View raw, or in an editor.
 
 | Plan | Points | Done | In progress | Not started | Dropped | Info | Done and verified |
 |---|---|---|---|---|---|---|---|
-| `LATER_CHANGES_PLAN.md` | 488 | 391 | 7 | 43 | 37 | 10 | 37 |
+| `LATER_CHANGES_PLAN.md` | 488 | 392 | 7 | 42 | 37 | 10 | 37 |
 | `THIRD_CHANGES_PLAN.md` | 38 | 22 | 2 | 7 | 3 | 4 | 0 |
 | `TAX_SERVER_PLAN.md` | 38 | 27 | 2 | 7 | 1 | 1 | 0 |
 | `TAX_SERVER_BUILD_PLAN.md` | 31 | 20 | 2 | 8 | 0 | 1 | 0 |
@@ -77,7 +77,7 @@ View raw, or in an editor.
 | `UI_PLAN.md` | 420 | 389 | 1 | 0 | 10 | 20 | 7 |
 | `mobile/RELEASE_PLAN.md` | 52 | 4 | 5 | 41 | 0 | 2 | 0 |
 | Everything else (§5.15) | 35 | 27 | 2 | 2 | 2 | 2 | 1 |
-| **All** | 1814 | 1406 | 32 | 170 | 122 | 84 | 70 |
+| **All** | 1814 | 1407 | 32 | 169 | 122 | 84 | 70 |
 
 ## 2. What's open now
 
@@ -117,10 +117,9 @@ is listed once. The first groups are in the owner's order.
 - **Not started** · THIRD_CHANGES_PLAN.md §1.6 · try-other-sign-in: Try on a preview: another sign-in, or signing out, leaves an installed copy working
 - **Not started** · THIRD_CHANGES_PLAN.md §1.6 · notification-icon: A notification's own icon on Android and computers becomes the company's. "Found, not in this work"; nobody asked for it yet
 
-### Payroll's approval, and taking it back (3)
+### Payroll's approval, and taking it back (2)
 
-- **In progress** · LATER_CHANGES_PLAN.md §7.85: Payroll approval decides nothing by itself, and both its steps can be rolled back. In three parts, the first built
-- **Not started** · LATER_CHANGES_PLAN.md §7.85 · rollbacks: The Super Admin rolls back an approval or a Mark as paid, from the audit log. The second part
+- **In progress** · LATER_CHANGES_PLAN.md §7.85: Payroll approval decides nothing by itself, and both its steps can be rolled back. In three parts, two built
 - **Not started** · LATER_CHANGES_PLAN.md §7.85 · payslip-notices: Employees are told their payslip is ready, or amended. The third part; needs a column, and its own yes
 
 ### Fake locations (a trial that only watches came first; the rest waits for what it shows) (15)
@@ -312,6 +311,8 @@ their own tries until they ask for this list, then to go through it one by one.
   from the app (§7.84, #680).
 - Approving a month while something of it waits, each row opening where it's
   decided, and Deduct all per policy on Exceptions (§7.85).
+- Rolling back a month marked paid, then its approval, from the audit log, and
+  approving it again (§7.85).
 - Leave deducted in its own month, and leave after a contract's end (§7.68 and
   §7.70, #590, #592).
 - Moving a task to other people, and a removed person's part (§7.63).
@@ -912,7 +913,7 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | §7.66 · pr-599 | Done | No | PR 9: rollback of payments, custody and cash accounts | #599; rollback-payments.ts, rollback-custody.ts. no real use recorded |
 | §7.66 · pr-600 | Done | Yes | PR 10: rollback of leave, advances, debts, transfers, settings | #600; rollback-requests.ts, rollback-transfer.ts, rollback-settings.ts. The owner rolled back a day-off approval on the live site between 28 and 31 December 2026: the request went back to Pending, the audit log has it, and its deductions were cleared in both months (our records). tried for a day off only; not for advances, debts, transfers or settings |
 | §7.66 · recycle-bin | Dropped | - | A recycle bin for deleted things | 5211: not in this plan. could be raised again later |
-| §7.66 · never-rolled-back | Dropped | - | Rolling back an approved payroll, an ended contract or a deletion | 5233 says these can't be rolled back. by design |
+| §7.66 · never-rolled-back | Dropped | - | Rolling back an ended contract or a deletion | 5233 says these can't be rolled back. by design. an approved payroll was one until §7.85 |
 | §7.66 · no-button-money | Dropped | - | Rollback of settlement payments, custody moved by itself, opening an account | 5419: no button on these. by design |
 | §7.66 · no-button-rest | Dropped | - | Rollback of attendance requests decided, payroll deductions, some settings, name edits | 5455: no button on these. by design |
 | §7.66 · keep-90-days | Done | No | Audit log kept 90 days for everything | 5269; app/api/cron/prune. no real use recorded |
@@ -998,11 +999,11 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | §7.83 · show-the-mark | Not started | No | Turning the mark on, once the signs are trusted | the owner's switch, on the trial's page. whether someone sees their own location's mark isn't settled |
 | §7.83 · unregistered-iphone | Not started | No | Apple's check for an iPhone not registered for attendance | it's NO_ATTESTED_KEY or MISSING today. needs a key of its own in the app, so a new build |
 | §7.84 | Done | No | A month's payroll downloads as an Excel file, in the page's language, with each person's deductions on a second sheet | #680; lib/payroll-file.ts, PayrollDeliveryService.exportFile. in place of the CSV file |
-| §7.85 | In progress | No | Payroll approval decides nothing by itself, and both its steps can be rolled back | in three parts: what it waits on (built), the rollbacks, the payslip notices. the mockup approved on 1 January 2027 |
+| §7.85 | In progress | No | Payroll approval decides nothing by itself, and both its steps can be rolled back | in three parts: what it waits on and the rollbacks (built), the payslip notices. the mockup approved on 1 January 2027 |
 | §7.85 · waits | Done | No | Approval is refused while anything of the month waits for a decision, and says what | lib/payroll-waits.ts, lib/services/payroll-waits.ts, SettleFirst.tsx. in place of ATTENDANCE_PLAN §6.4's rejecting and decision 24's warning; not seen in a browser |
 | §7.85 · deduct-all | Done | No | Exceptions' Deduct all per policy takes everything nobody reviewed at once | AttendanceExceptionService.acceptAll, POST /api/attendance/decisions/all. not seen in a browser |
 | §7.85 · spent-month | Done | No | An expense paid on a payslip goes to the payroll month it was spent in | lib/expense-payslip.ts, ExpenseService.payslipMonthOf. one already on a payslip month stays on it |
-| §7.85 · rollbacks | Not started | No | The Super Admin rolls back an approval or a Mark as paid, from the audit log | the second part. no database change |
+| §7.85 · rollbacks | Done | No | The Super Admin rolls back an approval or a Mark as paid, from the audit log | lib/services/rollback-payroll.ts, EntryRollback.tsx. no database change; not seen in a browser |
 | §7.85 · payslip-notices | Not started | No | Employees are told their payslip is ready, or amended | the third part. needs a column, and its own yes |
 | Not here | Info | - | The client portal's later ideas are kept in the client portal plan | 6370 points to CLIENT_PORTAL_PLAN.md section 13. its five ideas get their rows there |
 | Change log | Info | - | Change log of the later changes, 21 November to 28 December | 6374-8185, read in full; entries on numbered sections are covered by those sections' rows. last entry is #646 (28 Dec). #647 to #652 aren't in it |
@@ -7853,8 +7854,8 @@ copy is doc 3TZLLFpRCAoKUdT7XJdNAa.
   item has changed since. The rollback gets a line of its own, linked to the
   first. Money goes back as a reversing movement, never by erasing one. It
   can be done for 90 days from the act, and closes earlier once a payroll is
-  approved or a statement issued. Approving a payroll, ending a contract and
-  deleting can't be rolled back.
+  approved or a statement issued. Ending a contract and deleting can't be
+  rolled back. Approving a payroll couldn't either until §7.85.
 - **A client's page.** Tax position, portal accounts, locations, charges,
   records and sections show 5 to a page, and issued statements too, inside
   the account statement. The same lists' own pages don't change.
@@ -9254,17 +9255,39 @@ in December, and never for one spent in January. Once its month is approved it
 goes to the first after the latest approved. A task's cost goes by the day it
 was added. One already on a payslip month stays on it.
 
-**2. The rollbacks (next).** From the audit log only, and for the Super Admin
-only, with a reason and a two-factor code as any rollback (§7.66): a Mark as
-paid goes back to Approved, and the latest approved month back to a draft,
-while none of its payslips were emailed. Overtime an older approval rejected
-by itself waits again. Only whoever approved, or marked it paid, is told.
+**2. The rollbacks (built).** From the audit log only, and for the Super Admin
+only, with a reason and a two-factor code as any rollback (§7.66). The dialog
+lists what goes back with the month, only what it has, with how many.
 
-**3. Payslip notices (after that).** Each employee is told their payslip is
+- **Mark as paid** goes back to Approved, with the final settlements the month
+  carried and the expenses paid with them. Nizmo takes back no money already
+  transferred, and the dialog says so. A later month approved, or payslips
+  sent, don't stop it: it touches neither.
+- **The approval** goes back to a draft, to be changed and approved again. With
+  it, as its own payslips say they were: installments of salary advances and
+  what was taken of debts are due again, debts the month left are cancelled,
+  expenses are due again on the same month's payslip, final settlements wait
+  for payroll again, and its attendance days open and are worked out again.
+  Overtime an older approval rejected by itself waits again; what somebody
+  rejected stays. Its payslips leave their employees' pages until it's
+  approved again. A payday changed by hand, and a close of its own, stay.
+- **It's closed, with why:** marked paid (that goes back first), a later month
+  approved, a payslip emailed, a final settlement worked out since from it, a
+  debt, salary advance or expense of it changed since, a task it paid rated
+  since, a difference in its attendance settled by hand, or its punches
+  deleted for their age. Payslips seen on employees' own pages don't close it.
+- **Only whoever approved the month, or marked it paid, is told.** An employee
+  whose expense is due again isn't, and its "paid" notice isn't sent a second
+  time when the month is approved again.
+- Each payslip is emailed with its month held as approved, so a rollback waits for
+  it and finds it sent, and the rest stay unsent once it's a draft. A month is
+  marked paid only while it's still approved.
+
+**3. Payslip notices (next).** Each employee is told their payslip is
 ready when its month is first approved, never the amount, and where the company
 shows payslips. A rollback tells them nothing, and a later approval tells only
-those whose payslip changed. An expense's "paid" notice isn't sent twice, and
-Mark as paid tells employees nothing. Needs a column, with its own yes.
+those whose payslip changed. Mark as paid tells employees nothing. Needs a
+column, with its own yes.
 
 ## LATER_CHANGES_PLAN.md: Not here
 
@@ -11133,6 +11156,8 @@ Mark as paid tells employees nothing. Needs a column, with its own yes.
   month's payroll can't be approved while anything of it waits for a decision,
   Exceptions' Deduct all per policy, and an expense paid on a payslip goes to
   the month it was spent in.
+- **2027-01-01:** §7.85's second part built: the Super Admin rolls back a month
+  marked paid, and the latest month's approval, from the audit log.
 <!-- END LATER_CHANGES_PLAN.md -->
 
 <!-- BEGIN THIRD_CHANGES_PLAN.md -->

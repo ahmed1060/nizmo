@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2027-01-01",
+        prs: [683],
+        en: "Approving a month's payroll, and marking it paid, can now be rolled back from their entries in the audit log, by a Super Admin only. A month marked paid goes back to Approved; the latest approved month goes back to a draft, with the debts, salary advances, expenses, final settlements and attendance days its approval touched. An approval is closed once a later month is approved, a payslip is emailed, or something it took from has changed. Only whoever approved it, or marked it paid, is notified. Payslips aren't shown to employees while their month is a draft. No migration, no new permission.",
+        ar: "أصبح التراجع عن اعتماد رواتب الشهر، وعن تسجيل صرفها، ممكنًا من سجل المراجعة للمسؤول العام فقط. يعود الشهر المسجّل صرفه إلى حالة «معتمد»، ويعود آخر شهر معتمد إلى مسودة، ومعه ما شمله الاعتماد من ديون وسلف ومصروفات وتسويات نهائية وأيام حضور. ولا يمكن التراجع عن الاعتماد بعد اعتماد شهر أحدث، أو إرسال قسيمة بالبريد الإلكتروني، أو تغيّر شيء خُصم منه. ويصل الإشعار فقط إلى من قام بالاعتماد أو بتسجيل الصرف. ولا تظهر القسائم للموظفين ما دام شهرها مسودة. بلا ترحيل ولا صلاحية جديدة.",
+    },
+    {
+        on: "2027-01-01",
         prs: [682],
         en: "POST /api/payroll/{year}/{month}/approve is refused with DAYS_TO_SETTLE while anything of the month waits for a decision, and no longer rejects overtime. Expenses count only where the company's reimbursement methods include the payslip, or none is chosen. Months already approved, and expenses already on a payslip month, stay as they are. POST /api/attendance/decisions/all accepts every day nobody reviewed, under attendance.correct at its reach, with an audit entry for each. No migration, no new permission.",
         ar: "أصبح POST /api/payroll/{year}/{month}/approve يُرفض برمز DAYS_TO_SETTLE ما دام في الشهر ما ينتظر قرارًا، ولم يعد يرفض العمل الإضافي. وتُحسب المصروفات فقط حيث تشمل طرق السداد في الشركة قسيمة الراتب، أو لم تُحدَّد أي طريقة. وتبقى الشهور المعتمدة، والمصروفات المضافة بالفعل إلى قسيمة شهر، كما هي. ويقبل POST /api/attendance/decisions/all كل يوم لم تتم مراجعته بصلاحية attendance.correct وفي نطاقها، مع سجل تدقيق لكل يوم. بلا ترحيل ولا صلاحية جديدة.",
