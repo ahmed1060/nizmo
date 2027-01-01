@@ -7,6 +7,7 @@ import { useLanguage } from '@/context/LanguageContext'
 import { googleMapsLink } from '@/lib/attendance/geo'
 import { companyNameIn } from '@/lib/company-name'
 import { personName } from '@/lib/names'
+import { DEFAULT_TIME_ZONE } from '@/lib/time'
 import { checkState, LEAST_ACCURACY_METERS, type CheckState, type ListedLocation, type LocationCheck } from '@/lib/task-location-flags'
 import type { TranslationKey } from '@/lib/translations'
 
@@ -40,8 +41,9 @@ export function useLocationWords() {
     const intl = locale === 'ar' ? 'ar-EG' : 'en-GB'
     // Under a metre, as many places as it takes to say how far under.
     const metres = (n: number, whole = false) => t('tloc_metres').replace('{n}', n.toLocaleString(intl, Math.abs(n) < 1 && n !== 0 ? { maximumSignificantDigits: 2 } : { maximumFractionDigits: whole ? 0 : 2 }))
-    const day = (iso: string) => new Intl.DateTimeFormat(intl, { dateStyle: 'long' }).format(new Date(iso))
-    const clock = (iso: string) => new Intl.DateTimeFormat(intl, { timeStyle: 'short' }).format(new Date(iso))
+    // In Cairo's time, as the list's days are: in the reader's own, a day it showed wasn't the day that found it (Codex on PR 679).
+    const day = (iso: string) => new Intl.DateTimeFormat(intl, { dateStyle: 'long', timeZone: DEFAULT_TIME_ZONE }).format(new Date(iso))
+    const clock = (iso: string) => new Intl.DateTimeFormat(intl, { timeStyle: 'short', timeZone: DEFAULT_TIME_ZONE }).format(new Date(iso))
     const mark = (check: LocationCheck, l: ListedLocation) => {
         const state = checkState(check, l)
         // The accuracy says itself how good it is.

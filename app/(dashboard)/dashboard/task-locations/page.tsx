@@ -80,6 +80,9 @@ function TaskLocations() {
     useEffect(() => {
         if (pastTheEnd) go({ page: String(listed.totalPages) })
     }, [pastTheEnd, listed?.totalPages, go])
+    // The one open follows the list as it's asked again: opened before its checks were done, it said no data until it was closed (Codex on PR 679).
+    const openedNow = opened ? listed?.data.find(l => l.id === opened.id) : undefined
+    useAdjustOnChange([openedNow], () => { if (openedNow) setOpened(openedNow) })
     useAdjustOnChange([selectedCompanyId], () => { if (page !== 1) go({ page: '1' }) })
 
     const filtersOn = (filters.from ? 1 : 0) + (filters.startDate || filters.endDate ? 1 : 0)

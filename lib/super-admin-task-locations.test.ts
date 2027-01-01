@@ -1,6 +1,7 @@
 import { beforeAll, describe, it, expect, vi } from "vitest"
 import { createElement as h } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
+import { readFileSync } from "node:fs"
 import { ar } from "./translations/ar"
 import { en } from "./translations/en"
 import type { ListedLocation, LocationFindings, LocationsListed } from "./task-location-flags"
@@ -105,6 +106,22 @@ describe("the page", () => {
         expect(state.keys).toContain(asked)
         expect(html).toContain("Karim Adel")
         expect(html).not.toContain("Nile Audit")
+    })
+
+    it("shows each time in Cairo, where its days are picked, wherever the reader is", async () => {
+        // 22:30 UTC on the 10th: half past midnight on the 11th there, the day the filter finds it under.
+        const late = sent({ sentAt: "2027-01-10T22:30:00.000Z" })
+        for (const html of [await render({ [LIST]: listed([late]) }), await detail(late)]) {
+            expect(html).toContain("11 January 2027")
+            expect(html).toContain("00:30")
+            expect(html).not.toContain("10 January 2027")
+        }
+    })
+
+    it("keeps the detail open on the location as the list last had it", () => {
+        const page = readFileSync("app/(dashboard)/dashboard/task-locations/page.tsx", "utf8")
+        expect(page).toContain("const openedNow = opened ? listed?.data.find(l => l.id === opened.id) : undefined")
+        expect(page).toContain("useAdjustOnChange([openedNow], () => { if (openedNow) setOpened(openedNow) })")
     })
 
     it("starts empty, with nothing to narrow and its switches still there", async () => {
