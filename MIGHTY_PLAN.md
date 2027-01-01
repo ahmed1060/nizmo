@@ -5,8 +5,8 @@ word, with a status for each point. New plans go in it too. It was put together
 on 31 December 2026, from `main` at `4b57c297`, and the 14 files it came from
 were then deleted.
 
-It holds 1809 points: 1405 done, and 152 pieces of work still open (§2).
-Of the ones done, 70 are verified and 1335 aren't yet.
+It holds 1815 points: 1407 done, and 152 pieces of work still open (§2).
+Of the ones done, 70 are verified and 1337 aren't yet.
 
 ## 1. How to read it
 
