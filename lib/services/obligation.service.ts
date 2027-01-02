@@ -742,11 +742,13 @@ export class ObligationService {
         if (!can(session.user, "obligations.delete")) throw new Error("ACCESS_DENIED")
 
         return await prisma.$transaction(async (tx) => {
-            // The one it was made from first, the older before the newer, then it:
-            // held until it's gone, so its entry keeps it as it was last saved.
+            // The one it was made from first, the older before the newer, then it, then
+            // the one made from it: held until it's gone, so its entry keeps it as it
+            // was last saved, and an edit of either other isn't passed over below.
             const before = (await tx.obligation.findUnique({ where: { id }, select: { repeatOfId: true } }))?.repeatOfId
             if (before) await tx.$queryRaw`SELECT id FROM "Obligation" WHERE id = ${before} FOR UPDATE`
             await tx.$queryRaw`SELECT id FROM "Obligation" WHERE id = ${id} FOR UPDATE`
+            await tx.$queryRaw`SELECT id FROM "Obligation" WHERE "repeatOfId" = ${id} FOR UPDATE`
             const obligation = await tx.obligation.findUnique({
                 where: { id },
                 select: { status: true, difficulty: true, ratingDue: true, assignees: { select: { id: true, teamLeaderId: true } }, attachments: true, companyId: true, title: true, description: true, deadline: true, extendedTo: true, recurrence: true, clientId: true, repeatStoppedAt: true, repeatOf: { select: { id: true, updatedAt: true } }, repeatedAs: { select: { id: true, updatedAt: true } } }
