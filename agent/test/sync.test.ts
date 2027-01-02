@@ -168,18 +168,18 @@ describe("a round of the agent", () => {
     })
 
     // 31 December 2026: a record with no employee number had its whole batch refused, every round, and nothing behind it was sent.
-    it("delivers every scan around a record with no employee number, and keeps that one (PR 686)", async () => {
+    it("delivers every scan around a record with no employee number, and drops that one, which Nizmo lists (§17.15)", async () => {
         await agent().enrol("K7QD-2MXP")
         device.scan("7", at(today, "09:00:00"))
         device.scan("", at(today, "09:01:00"))
         device.scan("8", at(today, "09:02:00"))
-        expect(await agent().round()).toMatchObject({ queued: 3, delivered: 2, refused: 0, stopped: null })
+        expect(await agent().round()).toMatchObject({ queued: 3, delivered: 2, refused: 1, stopped: null })
         expect([...server.stored.values()].map(p => p.userNumber)).toEqual(["7", "8"])
-        expect(loadState(statePath()).queue).toEqual([{ serialNumber: "ZK-A1", userNumber: "", at: at(today, "09:01:00") }])
+        expect(loadState(statePath()).queue).toEqual([])
         // Later scans go on arriving past it.
         device.scan("7", at(today, "17:00:00"))
         expect(await agent().round()).toMatchObject({ queued: 1, delivered: 1, stopped: null })
-        expect(state.queue).toHaveLength(1)
+        expect(state.queue).toEqual([])
     })
 
     it("gets past more damaged records than a batch holds (PR 686)", async () => {
@@ -189,10 +189,10 @@ describe("a round of the agent", () => {
         device.scan("7", at(today, "21:00:00"))
         for (let round = 0; round < 2; round++) await agent().round()
         expect(server.stored.size).toBe(1)
-        expect(state.queue).toHaveLength(700)
+        expect(state.queue).toEqual([])
         device.scan("8", at(today, "21:05:00"))
         expect(await agent().round()).toMatchObject({ delivered: 1, stopped: null })
-        expect(state.queue).toHaveLength(700)
+        expect(state.queue).toEqual([])
     })
 
     it("stops, and says so, once the server no longer accepts its token", async () => {

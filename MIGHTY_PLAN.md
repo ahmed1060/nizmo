@@ -5,8 +5,8 @@ word, with a status for each point. New plans go in it too. It was put together
 on 31 December 2026, from `main` at `4b57c297`, and the 14 files it came from
 were then deleted.
 
-It holds 1821 points: 1412 done, and 156 pieces of work still open (§2).
-Of the ones done, 70 are verified and 1342 aren't yet.
+It holds 1821 points: 1413 done, and 155 pieces of work still open (§2).
+Of the ones done, 71 are verified and 1342 aren't yet.
 
 ## 1. How to read it
 
@@ -67,7 +67,7 @@ View raw, or in an editor.
 | `TAX_SERVER_PLAN.md` | 38 | 27 | 2 | 7 | 1 | 1 | 0 |
 | `TAX_SERVER_BUILD_PLAN.md` | 31 | 20 | 2 | 8 | 0 | 1 | 0 |
 | `FIRST_CHANGES_PLAN.md` | 12 | 10 | 0 | 0 | 1 | 1 | 0 |
-| `ATTENDANCE_PLAN.md` | 250 | 164 | 10 | 45 | 15 | 16 | 14 |
+| `ATTENDANCE_PLAN.md` | 250 | 165 | 10 | 44 | 15 | 16 | 15 |
 | `CLIENTS_PLAN.md` | 159 | 134 | 0 | 0 | 19 | 6 | 8 |
 | `CLIENT_PORTAL_PLAN.md` | 112 | 84 | 1 | 10 | 13 | 4 | 0 |
 | `CLIENT_PORTAL_ROUND_2_PLAN.md` | 70 | 64 | 0 | 2 | 1 | 3 | 0 |
@@ -77,7 +77,7 @@ View raw, or in an editor.
 | `UI_PLAN.md` | 420 | 389 | 1 | 0 | 10 | 20 | 7 |
 | `mobile/RELEASE_PLAN.md` | 52 | 4 | 5 | 41 | 0 | 2 | 0 |
 | Everything else (§5.15) | 35 | 27 | 2 | 2 | 2 | 2 | 1 |
-| **All** | 1821 | 1412 | 32 | 171 | 122 | 84 | 70 |
+| **All** | 1821 | 1413 | 32 | 170 | 122 | 84 | 71 |
 
 ## 2. What's open now
 
@@ -190,7 +190,7 @@ is listed once. The first groups are in the owner's order.
 - **Not started** · mobile/RELEASE_PLAN.md §4 · attestation-required: Refuse check-ins from an app that can't be verified. Outside the code, the owner's to confirm; only once real phones of both kinds pass
 - **Not started** · mobile/RELEASE_PLAN.md §4 · integrity-quota: Watch Google's limit of 10,000 checks a day. Outside the code, the owner's to confirm; matters only before a large rollout
 
-### Fingerprint terminals (25)
+### Fingerprint terminals (24)
 
 - **In progress** · ATTENDANCE_PLAN.md §17.13 · match-numbers: The office matches the rest of the terminal's numbers to people. Done in the office, outside the code
 - **Not started** · ATTENDANCE_PLAN.md Round 11 · direct-switch-on: Straight to Nizmo switched on for the first company that needs it. A step in the settings, when such a terminal comes
@@ -205,8 +205,7 @@ is listed once. The first groups are in the owner's order.
 - **Not started** · ATTENDANCE_PLAN.md §17.12 · real-try: Real try: a terminal that sends its scans to the agent. Waits for a customer's terminal
 - **Not started** · ATTENDANCE_PLAN.md §17.12 · hikvision-push-only: A Hikvision model that only sends and can't be read. Added only if one is seen
 - **Not started** · ATTENDANCE_PLAN.md §17.13 · terminal-clock: Set the terminal's clock right: it is 8 minutes fast. Until then every scan is recorded 8 minutes late; nothing later says it was set
-- **Not started** · ATTENDANCE_PLAN.md §17.15 · refused-list: How many scans were refused, on the agent's card, and a list of them with each one's reason. Asked for by the owner on 2 January 2027; its mockup first, then a database addition with a yes of its own
-- **Not started** · ATTENDANCE_PLAN.md §17.15 · read-again: Why the agent read the terminal's whole log again about five times on 31 December. Its log on the office PC would say; a fix needs a new agent release
+- **Not started** · ATTENDANCE_PLAN.md §17.15 · read-again: The agent takes a misread of the terminal's memory as its log, as on 31 December. It should check what it read before it queues it; a fix needs a new agent release
 - **Not started** · ATTENDANCE_PLAN.md §18 · 2-zkteco-secret: Does a ZKTeco terminal send anything secret? Open question
 - **Not started** · ATTENDANCE_PLAN.md §18 · 3-https: Do the terminals accept Nizmo's HTTPS? Open question
 - **Not started** · ATTENDANCE_PLAN.md §18 · 4-hikvision-events: Which events does a Hikvision model send, and does it send heartbeats? Open question; unknown events are counted as EVENT_NOT_KNOWN
@@ -361,8 +360,8 @@ their own tries until they ask for this list, then to go through it one by one.
   two-factor, notifications (CLIENT_PORTAL_PLAN.md,
   CLIENT_PORTAL_ROUND_2_PLAN.md).
 - Restoring a real backup (§7.54). Each run tests its own copy of the database.
-- The office's scans arriving again after they stopped on 31 December 2026
-  (ATTENDANCE_PLAN.md §17.15, #686).
+- The scans refused from an office's agent, each with why, and the damaged
+  ones' file (ATTENDANCE_PLAN.md §17.15, #689).
 - Each other way a fingerprint terminal can connect (ATTENDANCE_PLAN.md §17.8).
 
 ## 4. Where the old texts disagree, and what holds today
@@ -1361,9 +1360,9 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | §17.14 | Info | - | What each way costs to run | worked out from the code on 16 November 2026, not from bills |
 | §17.14 · vercel-pro | Done | Yes | Move to Vercel Pro before the first customer pays | the owner renewed Vercel Pro on 14 December 2026 (our records). preview builds for agents' branches stay on, by the owner's word. TECH_STACK.md and this section still say Hobby |
 | §17.14 · supabase-pro | Not started | No | Move to Supabase Pro once a paying customer's payroll is there | proposed; docs still say the Free plan. the owner's decision; adds downloadable backups |
-| §17.15 | Done | No | A damaged scan is refused alone, not with the batch it came in | #686; readPunch in lib/attendance/agent-payloads.ts, attendance-ingest.service.ts. the cause at the office isn't confirmed: it shows once it's live |
-| §17.15 · refused-list | Not started | No | The number refused on the agent's card, and a list of them with their reasons | the owner asked on 2 January 2027. mockup first; a new table, with its own yes |
-| §17.15 · read-again | Not started | No | Why the agent read the whole log again about five times | agent/src/sync.ts newRecords, agent/src/zk/client.ts. needs the office PC's log, then a new agent release |
+| §17.15 | Done | Yes | A damaged scan is refused alone, not with the batch it came in | #686; readPunch in lib/attendance/agent-payloads.ts, attendance-ingest.service.ts. the first delivery after it went live, on 2 January 2027, stored the 18 scans that were waiting |
+| §17.15 · refused-list | Done | No | The number refused on the agent's card, a list of them with their reasons, and the damaged ones in one line with their file | #689; refused-scan.service.ts, components/RefusedScansDialog.tsx. the owner approved the mockup on 2 January 2027 |
+| §17.15 · read-again | Not started | No | The agent checks what it read of a terminal's memory before it queues it | agent/src/zk/client.ts readBuffer, agent/src/zk/protocol.ts parseAttendance. needs a new agent release |
 | §18 | In progress | No | Open questions, seven | only the address question is answered. each has its own row |
 | §18 · 1-face-sdk | Not started | No | Which commercial face SDK? | mobile/RELEASE_PLAN.md: 'Choose the SDK' unticked. open question; paused with face checks |
 | §18 · 2-zkteco-secret | Not started | No | Does a ZKTeco terminal send anything secret? | no such terminal seen. open question |
@@ -16472,8 +16471,8 @@ Vercel's usage by route needs its Pro plan.
 
 ### ATTENDANCE_PLAN.md §17.15 The office's scans stopped (31 December 2026)
 
-Status: **Done** · Verified: **No** (#686). The list of what was refused, and
-the log read again, are open.
+Status: **Done** · Verified: **Yes** for the scans arriving again (#686), **No**
+for the list of what was refused (#689). The agent's misread is open.
 
 **What happened.** From 15:28 on 31 December nothing the office's agent sent was
 stored, while its heartbeats went on arriving. Its queue stood at 7,803 on 2
@@ -16486,8 +16485,9 @@ the agent, which sends the same batch first each round, stopped there every
 time. What fits: the heartbeat works with the same token and the same limits, a
 batch that got as far as the database would have moved the agent's last sync or
 left an error, and the agent's own simulated terminal shows the same stop with
-one such record. It isn't confirmed: the agent's log on the office PC, which
-would say INVALID_BODY, hasn't been read.
+one such record. It was confirmed on 2 January, by the first delivery after #686
+went live: 18 waiting scans were stored at once, and 6,233 damaged records were
+refused, 6,010 for their employee number and 223 for their time.
 
 **Built in #686:**
 
@@ -16495,24 +16495,46 @@ would say INVALID_BODY, hasn't been read.
   stored; a damaged one is refused alone, by what's wrong with it:
   `INVALID_NUMBER` (the employee number is missing, too long, or holds what is
   no text), `INVALID_TIME` (a time no calendar has) or `UNREADABLE` (the rest).
-- Until Nizmo keeps a list of them, the agent is told to hold on to a damaged
-  one, so it isn't lost before anyone can see it. That covers a time no calendar
-  has too, which the agent used to drop. What's held counts as waiting on the
-  agent's card, stands in nobody's way however many there are, and keeps a
-  terminal from being cleared where clearing is turned on.
+- Until Nizmo kept a list of them (#689), the agent was told to hold on to a
+  damaged one, so it wasn't lost before anyone could see it. That covered a time no
+  calendar has too. What was held counted as waiting on the agent's card.
 - What Nizmo turns away is said in its log: a request refused whole, with its
   code and which fields were wrong, and how many scans of a batch were refused,
   by reason. No employee number and no time is written there.
 - Nothing changes in the agent, so it needs no new release. No migration.
 
-**Still to look at: the log read again.** The queue was about five times what the
-terminal held since 1 November, 1,552 scans, so the agent read the whole log
-again about five times that afternoon. It does that when the last record it
-remembers isn't where it was (`newRecords`). A record read while the terminal
-was still writing it, its number not there yet, would do both: be refused, and
-on the next round, now with its number, no longer match. The agent also takes a
-log that came back shorter than it should without a word. Both are to be checked
-against its log, and a fix belongs in the agent.
+**Built in #689, the list of what was refused** (its mockup approved by the owner
+on 2 January 2027):
+
+- Beside what an agent has waiting to send, its row says how many of its scans
+  were refused, where there are any. Pressed, it opens them, the newest first,
+  each with whose it is, when, on which terminal and why. 500 are shown, and it
+  says so where there are more.
+- Damaged records nobody can be named for are one line, first: how many, from
+  when to when they came, and how many of each fault. Beside it, Download Excel
+  gives a row for each, as it came. One with an employee's number stays a row of
+  its own.
+- Kept in a table of its own, `AttendanceRefusedScan`, which nothing in
+  attendance or pay reads. The same scan sent again is the same row, so records
+  alike in everything count once. One that's taken in the end loses its row.
+  Each goes 60 days after it last came, in the nightly job.
+- Whoever reaches the Fingerprint terminals card sees it (§17.10), and nobody
+  else.
+- The agent is told again that a damaged record is refused for good, so the ones
+  it held move to the list on its next delivery, and stop counting as waiting.
+  They show as having come then. No new agent release. One migration, which adds
+  the empty table.
+
+**Still open: the agent's misread.** The queue of 7,803 was one misread of the
+terminal's memory, 6,233 records, and one good read after it, 1,570: the 1,552
+scans already stored and the 18 waiting. Read on made-up records, a memory that
+loses 12 or 13 bytes part way gives the same thousands with no number and the
+odd impossible time. The agent takes what came as it is: `readBuffer` and
+`readChunk` never compare its length with what the terminal said, and a later
+good read no longer matches the record it remembers, so it sends the whole log
+again. Some misreads could also give believable scans that never happened. The
+fix is to refuse a read that doesn't add up and try again next round. It belongs
+in the agent, so it needs a new release on the office PC.
 
 ## ATTENDANCE_PLAN.md §18. Open questions
 

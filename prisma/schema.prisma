@@ -384,6 +384,7 @@ model Company {
   attendancePayrollEntries AttendancePayrollEntry[]
   attendanceDiscrepancies  AttendanceDiscrepancy[]
   attendanceAgents         AttendanceAgent[]
+  attendanceRefusedScans   AttendanceRefusedScan[]
   taxServers               TaxServer[]
   attendanceDevices        AttendanceDevice[]
   workLocations            WorkLocation[]
@@ -3284,6 +3285,7 @@ model AttendanceAgent {
   company           Company            @relation(fields: [companyId], references: [id], onDelete: Cascade)
   devices           AttendanceDevice[]
   pendingTokens     AttendanceAgentPendingToken[]
+  refusedScans      AttendanceRefusedScan[]
 
   @@index([companyId])
 }
@@ -3494,6 +3496,7 @@ model AttendanceDevice {
   brand             TerminalBrand?    @relation(fields: [brandId], references: [id], onDelete: Restrict)
   punches           AttendancePunch[]
   firstContacts     TerminalFirstContact[]
+  refusedScans      AttendanceRefusedScan[]
 
   @@unique([companyId, serialNumber])
   @@index([agentId])
@@ -3527,6 +3530,45 @@ model TerminalFirstContact {
 
   @@index([deviceId, receivedAt])
   @@index([receivedAt])
+}
+
+/// A scan refused from an office's agent, with why (ATTENDANCE_PLAN.md
+/// §17.15): it counts nowhere, and is kept only to be seen on the agent's
+/// card. The same scan sent again is the same row; one taken later loses its
+/// row; each goes 60 days after it last came, by the nightly job.
+model AttendanceRefusedScan {
+  id           String            @id @default(uuid())
+  companyId    String
+  /// The agent that last sent it.
+  agentId      String
+  /// The terminal it came from, where it's the company's.
+  deviceId     String?
+  /// A hash of what was sent: the same record again is the same scan.
+  scanKey      String
+  /// What could be read of it: the terminal's serial number, its employee
+  /// number as it came, and its wall-clock time.
+  serialNumber String?
+  userNumber   String?
+  punchAtLocal DateTime?
+  /// A RefusedReason (lib/attendance/refused-scans.ts).
+  reason       String
+  /// For MONTH_LOCKED, the month whose payroll is approved, 'YYYY-MM';
+  /// empty where a final settlement counted its day.
+  lockedMonth  String?
+  /// A damaged record as it came, for the file of them: its serial number,
+  /// employee number and time, as JSON, whatever was in them.
+  sent         String?
+  firstAt      DateTime
+  /// When it last came, to the hour: it's kept from then.
+  lastAt       DateTime
+  company      Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  agent        AttendanceAgent   @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  device       AttendanceDevice? @relation(fields: [deviceId], references: [id], onDelete: SetNull)
+
+  @@unique([companyId, scanKey])
+  @@index([agentId, lastAt])
+  @@index([deviceId])
+  @@index([lastAt])
 }
 
 /// The protocols Nizmo and the agent speak to a terminal (ATTENDANCE_PLAN.md

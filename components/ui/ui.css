@@ -981,6 +981,24 @@
   padding: var(--space-1);
   overflow-y: auto;
 }
+/* An agent's refused scans: as many as there are, scrolling in the window,
+   with why each was refused as plain as whose it is. */
+.ui-dialog.ui-refused-dialog {
+  width: min(100%, 560px);
+}
+.ui-refused-list {
+  max-block-size: min(480px, 56vh);
+  margin: calc(-1 * var(--space-1));
+  padding: var(--space-1);
+  overflow-y: auto;
+}
+.ui-refused-list:focus-visible {
+  outline: 2px solid var(--brand-text);
+  outline-offset: -2px;
+}
+.ui-refused-list .ui-item-note {
+  color: var(--ink);
+}
 .ui-reports-pick {
   margin-block-end: var(--space-4);
 }
@@ -4182,6 +4200,21 @@ tbody + tbody .ui-doc-group-row th {
 .ui-badge-link:focus-visible {
   outline: 2px solid var(--brand-text);
   outline-offset: 2px;
+}
+/* One that opens a window instead of a page, such as how many of an agent's
+   scans were refused (ATTENDANCE_PLAN.md §17.15): a button with no look of
+   its own around its badge. */
+button.ui-badge-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  vertical-align: middle;
+  margin-inline-start: var(--space-2);
+}
+button.ui-badge-link:hover > .ui-badge {
+  text-decoration: underline;
 }
 
 /* ── A note above the page (§5.5) ── */

@@ -6,7 +6,7 @@ import { heartbeatSchema, punchBatchSchema, readPunch } from "../../lib/attendan
  * real one does where the agent can tell: one code enrols once, a punch is
  * stored once by its terminal, number and time, a terminal must be reported
  * in a heartbeat before its punches are taken, one set straight to Nizmo is
- * answered `DIRECT`, a damaged record is refused alone and kept by the agent
+ * answered `DIRECT`, a damaged record is refused alone, for good
  * (PR 686), and a rotated token replaces the old one once used.
  * What the agent sends is checked against the website's own schemas, so a
  * field the website would refuse fails here too (PR 302).
@@ -97,7 +97,7 @@ export class FakeServer {
             const refused: { index: number; reason: string; retry: boolean }[] = []
             body.punches.forEach((sent: unknown, index: number) => {
                 const read = readPunch(sent)
-                if ("fault" in read) return refused.push({ index, reason: read.fault, retry: true })
+                if ("fault" in read) return refused.push({ index, reason: read.fault, retry: false })
                 const p = read.punch
                 const d = this.devices.get(p.serialNumber)
                 if (!d) return refused.push({ index, reason: "UNKNOWN_DEVICE", retry: true })
