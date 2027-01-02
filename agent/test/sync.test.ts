@@ -167,6 +167,34 @@ describe("a round of the agent", () => {
         expect(state.queue).toEqual([])
     })
 
+    // 31 December 2026: a record with no employee number had its whole batch refused, every round, and nothing behind it was sent.
+    it("delivers every scan around a record with no employee number, and keeps that one (PR 686)", async () => {
+        await agent().enrol("K7QD-2MXP")
+        device.scan("7", at(today, "09:00:00"))
+        device.scan("", at(today, "09:01:00"))
+        device.scan("8", at(today, "09:02:00"))
+        expect(await agent().round()).toMatchObject({ queued: 3, delivered: 2, refused: 0, stopped: null })
+        expect([...server.stored.values()].map(p => p.userNumber)).toEqual(["7", "8"])
+        expect(loadState(statePath()).queue).toEqual([{ serialNumber: "ZK-A1", userNumber: "", at: at(today, "09:01:00") }])
+        // Later scans go on arriving past it.
+        device.scan("7", at(today, "17:00:00"))
+        expect(await agent().round()).toMatchObject({ queued: 1, delivered: 1, stopped: null })
+        expect(state.queue).toHaveLength(1)
+    })
+
+    it("gets past more damaged records than a batch holds (PR 686)", async () => {
+        await agent().enrol("K7QD-2MXP")
+        const minute = (i: number) => `${String(8 + Math.floor(i / 60)).padStart(2, "0")}:${String(i % 60).padStart(2, "0")}:00`
+        for (let i = 0; i < 700; i++) device.scan("", at(today, minute(i)))
+        device.scan("7", at(today, "21:00:00"))
+        for (let round = 0; round < 2; round++) await agent().round()
+        expect(server.stored.size).toBe(1)
+        expect(state.queue).toHaveLength(700)
+        device.scan("8", at(today, "21:05:00"))
+        expect(await agent().round()).toMatchObject({ delivered: 1, stopped: null })
+        expect(state.queue).toHaveLength(700)
+    })
+
     it("stops, and says so, once the server no longer accepts its token", async () => {
         await agent().enrol("K7QD-2MXP")
         server.tokens.clear()

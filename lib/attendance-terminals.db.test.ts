@@ -360,6 +360,10 @@ describe.skipIf(!ADMIN_URL)("attendance agents, in Postgres", () => {
             { serialNumber: "R-1", userNumber: "7", at: "2026-09-15T09:00:00" },
             // A damaged record (a terminal packs months of 31 days): Date would make it 2 March (review on #17).
             { serialNumber: "R-1", userNumber: "7", at: "2026-02-30T09:00:00" },
+            // No employee number: it used to have the whole batch refused (PR 686).
+            { serialNumber: "R-1", userNumber: "", at: "2026-09-15T09:01:00" },
+            { serialNumber: "R-1", userNumber: "7\u0000", at: "2026-09-15T09:02:00" },
+            null,
         ] })
         expect(result).toEqual({
             accepted: 1, duplicates: 0,
@@ -368,7 +372,11 @@ describe.skipIf(!ADMIN_URL)("attendance agents, in Postgres", () => {
                 { index: 1, reason: "DEVICE_RETIRED", retry: false },
                 { index: 2, reason: "MONTH_LOCKED", retry: false },
                 { index: 3, reason: "IN_FUTURE", retry: false },
-                { index: 5, reason: "INVALID_TIME", retry: false },
+                // Damaged: held by the agent until Nizmo keeps a list of what it refused.
+                { index: 5, reason: "INVALID_TIME", retry: true },
+                { index: 6, reason: "INVALID_NUMBER", retry: true },
+                { index: 7, reason: "INVALID_NUMBER", retry: true },
+                { index: 8, reason: "UNREADABLE", retry: true },
             ],
         })
         // A check-out just after midnight on 1 September closes 31 August's night: August is locked, so it is refused too.
@@ -390,7 +398,8 @@ describe.skipIf(!ADMIN_URL)("attendance agents, in Postgres", () => {
             { serialNumber: "Q-1", userNumber: "7", at: "2026-09-21T09:00:00" },
             { serialNumber: "Q-1", userNumber: "7", at: "2026-09-21T09:00:00" },  // the same record twice
             { serialNumber: "Q-NEW", userNumber: "7", at: "2026-09-21T09:01:00" }, // a terminal not reported yet: kept to retry
-            { serialNumber: "Q-1", userNumber: "7", at: "2026-02-30T09:00:00" },  // damaged: refused for good
+            { serialNumber: "Q-1", userNumber: "7", at: "2099-01-01T09:00:00" },  // years ahead: refused for good
+            { serialNumber: "Q-1", userNumber: "", at: "2026-09-21T09:02:00" },   // damaged: kept too (PR 686)
         ] })
         expect((await row(agent.id)).queueDepth).toBe(3)
 

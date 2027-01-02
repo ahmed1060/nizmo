@@ -28,6 +28,21 @@ const REFUSED = {
     TERMINALS_NOT_INCLUDED: [403, "Attendance terminals aren't included in this company's package."],
 } as const
 
+/**
+ * An enrolled agent's request turned away, said in the log: it tries the
+ * same one again each round, and on 31 December 2026 an office's scans
+ * stopped for two days with nothing here to show it (§17.15, PR 686). The
+ * code, and which fields were wrong; never what was in them. A fault of
+ * ours is logged by `failed` already.
+ */
+async function said(req: Request, agentId: string, res: NextResponse): Promise<NextResponse> {
+    if (res.status < 400 || res.status >= 500) return res
+    const body = await res.clone().json().catch(() => null) as { code?: string; details?: { path?: unknown[]; code?: string }[] } | null
+    const fields = (body?.details ?? []).map(d => `${(d.path ?? []).join(".")} ${d.code ?? ""}`.trim()).join("; ")
+    console.warn(`[AGENT] ${new URL(req.url).pathname} from agent ${agentId} refused: ${res.status} ${body?.code ?? ""}${fields ? ` (${fields})` : ""}`)
+    return res
+}
+
 /** A route an enrolled agent calls with its token. */
 export function withAgentHandler(handler: (req: Request, agent: AuthenticatedAgent, body: Record<string, unknown>) => Promise<NextResponse>) {
     return async (req: Request) => {
@@ -40,12 +55,13 @@ export function withAgentHandler(handler: (req: Request, agent: AuthenticatedAge
             if ("refused" in agent) return refuse(REFUSED[agent.refused][0], agent.refused, REFUSED[agent.refused][1])
             agentId = agent.id
             const { limited } = await RateLimiter.getLimitData(`agent:${agent.id}`, PER_MINUTE, 60_000)
-            if (limited) return refuse(429, "RATE_LIMITED", "Too many requests from this agent. Wait a minute and try again.")
+            if (limited) return await said(req, agent.id, refuse(429, "RATE_LIMITED", "Too many requests from this agent. Wait a minute and try again."))
             const read = await readBody(req)
-            if ("refused" in read) return read.refused
-            return await handler(req, agent, read.body)
+            if ("refused" in read) return await said(req, agent.id, read.refused)
+            return await said(req, agent.id, await handler(req, agent, read.body))
         } catch (error) {
-            return failed(req, error, agentId)
+            const res = await failed(req, error, agentId)
+            return agentId ? await said(req, agentId, res) : res
         }
     }
 }
