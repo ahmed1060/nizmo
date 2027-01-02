@@ -61,7 +61,7 @@ const base: Row = {
     updatedAt: new Date("2027-01-01T00:00:00Z"), assignees: [{ id: "e1", teamLeaderId: null }],
 }
 const at = (day: string) => new Date(`${day}T10:00:00.000Z`)
-const row = (id: string, deadline: string, fields: Row = {}) => { const made = { ...base, id, deadline: at(deadline), ...fields }; state.rows.push(made); return made }
+const row = (id: string, deadline: string, fields: Row = {}): Row => { const made = { ...base, id, deadline: at(deadline), ...fields }; state.rows.push(made); return made }
 const admin = { user: { id: "sa", role: "SUPER_ADMIN", name: "Root", companyId: null } } as any
 const service = async () => import("./services/obligation.service")
 /** The overnight run, early on that day, and what there is of the series then, by deadline. */
