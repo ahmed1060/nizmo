@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2027-01-02",
+        prs: [690],
+        en: "The office agent 0.4.1 reads a ZKTeco terminal's log again when it doesn't carry on from where the agent stopped or doesn't add up, and takes it only once two reads agree or one is clearly right. Before, one misread queued thousands of damaged records. A record damaged in the terminal's own memory is still sent and listed as refused. It takes effect once the new package is installed on the office PC. No migration, no new permission.",
+        ar: "أصبح برنامج المزامنة في المكتب، بإصداره ٠٫٤٫١، يعيد قراءة سجل جهاز ZKTeco إذا لم يُكمل من حيث توقف البرنامج أو لم تكن القراءة سليمة، ولا يعتمدها إلا إذا تطابقت قراءتان أو جاءت إحداهما سليمة بوضوح. وكانت قراءة خاطئة واحدة تضيف آلاف السجلات التالفة. ويظل السجل التالف في ذاكرة الجهاز نفسه يُرسل ويظهر ضمن المرفوض. ويبدأ العمل بذلك بعد تثبيت الحزمة الجديدة على جهاز المكتب. بلا ترحيل ولا صلاحية جديدة.",
+    },
+    {
+        on: "2027-01-02",
         prs: [689],
         en: "In Fingerprint terminals, an agent's row now says how many of its scans were refused. Pressing it lists them, each with its reason; damaged records with no known owner are one line with Download Excel, which has a row for each as it came. Each is kept for 60 days and counts nowhere. Damaged records no longer count as waiting to send. Whoever reaches the card sees it. One migration adds an empty table; no new permission, and the agent needs no update.",
         ar: "في أجهزة البصمة، أصبح سطر برنامج المزامنة يعرض عدد بصماته المرفوضة. وبالضغط عليه تظهر كل بصمة وسبب رفضها، أما السجلات التالفة التي لا يُعرف صاحبها فتظهر في سطر واحد معه تنزيل ملف Excel، وفيه صف لكل سجل كما وصل. ويبقى كل منها ٦٠ يومًا ولا يُحسب في أي مكان. ولم تعد السجلات التالفة محسوبة ضمن ما ينتظر الإرسال. ويراها من يصل إلى هذه البطاقة. ترحيل واحد يضيف جدولًا فارغًا، بلا صلاحية جديدة، ولا يحتاج البرنامج إلى تحديث.",

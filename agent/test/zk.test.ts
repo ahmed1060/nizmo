@@ -66,13 +66,13 @@ describe("talking to a terminal", () => {
         device = new FakeZkDevice()
         for (let i = 0; i < 3; i++) device.scan(String(100 + i), at(i))
         const port = await device.start()
-        const small = await withDevice({ host: "127.0.0.1", port }, zk => zk.attendance())
+        const { records: small } = await withDevice({ host: "127.0.0.1", port }, zk => zk.attendance())
         expect(small.map(r => [r.userNumber, r.at])).toEqual([["100", at(0)], ["101", at(1)], ["102", at(2)]])
 
         // 5,000 records of 40 bytes: more than three chunks, each sent as several packets.
         device.state.records = []
         for (let i = 0; i < 5000; i++) device.scan(String(i % 300), at(i))
-        const large = await withDevice({ host: "127.0.0.1", port }, zk => zk.attendance())
+        const { records: large } = await withDevice({ host: "127.0.0.1", port }, zk => zk.attendance())
         expect(large).toHaveLength(5000)
         expect(large[0]).toMatchObject({ userNumber: "0", at: at(0) })
         expect(large[4999]).toMatchObject({ userNumber: String(4999 % 300), at: at(4999) })
@@ -85,7 +85,7 @@ describe("talking to a terminal", () => {
         device = new FakeZkDevice({ dribble: true, directLimit: 64, packetLimit: 50 })
         for (let i = 0; i < 20; i++) device.scan(String(i), at(i))
         const port = await device.start()
-        const records = await withDevice({ host: "127.0.0.1", port }, zk => zk.attendance())
+        const { records } = await withDevice({ host: "127.0.0.1", port }, zk => zk.attendance())
         expect(records.map(r => r.userNumber)).toEqual(Array.from({ length: 20 }, (_, i) => String(i)))
     })
 
@@ -93,15 +93,36 @@ describe("talking to a terminal", () => {
         device = new FakeZkDevice({ recordSize: 16 })
         device.scan("40123", at(0))
         let port = await device.start()
-        expect((await withDevice({ host: "127.0.0.1", port }, zk => zk.attendance()))[0]).toMatchObject({ userNumber: "40123", at: at(0) })
+        expect((await withDevice({ host: "127.0.0.1", port }, zk => zk.attendance())).records[0]).toMatchObject({ userNumber: "40123", at: at(0) })
         await device.stop()
 
         device = new FakeZkDevice({ recordSize: 8, users: [{ uid: 3, userNumber: "E-17", name: "Omar" }] })
         device.scan("E-17", at(1), 3)
         device.scan("?", at(2), 9) // a slot with no user: its number is the slot
         port = await device.start()
-        const records = await withDevice({ host: "127.0.0.1", port }, zk => zk.attendance())
+        const { records } = await withDevice({ host: "127.0.0.1", port }, zk => zk.attendance())
         expect(records.map(r => [r.userNumber, r.at])).toEqual([["E-17", at(1)], ["9", at(2)]])
+    })
+
+    it("says when a read of the log doesn't add up: a chunk of another length, or records missing (§17.15)", async () => {
+        device = new FakeZkDevice()
+        for (let i = 0; i < 3000; i++) device.scan(String(i % 90 + 1), at(i), i + 1)
+        const port = await device.start()
+        const read = () => withDevice({ host: "127.0.0.1", port }, zk => zk.attendance())
+        expect((await read()).odd).toEqual([])
+        device.state.cutNextChunk = 12
+        const cut = await read()
+        expect(cut.odd).toEqual(["65460 bytes for the 65472 asked for at 0", "119988 bytes of a log of 120000", "2999 records of the 3000 it holds"])
+        // What the office's terminal gave on 31 December 2026: no employee number on any, and times made of other fields.
+        expect(cut.records.every(r => r.userNumber === "")).toBe(true)
+        expect((await read()).odd).toEqual([])
+    })
+
+    it("refuses a log whose total is misread as next to nothing, rather than read it for ever", async () => {
+        device = new FakeZkDevice({ misreads: [log => Buffer.concat([Buffer.alloc(4), log.subarray(4)])] })
+        for (let i = 0; i < 3; i++) device.scan("7", at(i))
+        const port = await device.start()
+        await expect(withDevice({ host: "127.0.0.1", port }, zk => zk.attendance())).rejects.toThrow("ZK_BAD_TOTAL")
     })
 
     it("signs in to a terminal with a comm password, and says plainly when it is wrong", async () => {

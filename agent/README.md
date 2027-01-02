@@ -7,6 +7,8 @@ the agent only connects out. It reads Hikvision terminals from version 0.3.0.
 From version 0.4.0 it also takes the scans of a ZKTeco terminal that pushes
 them to the agent's PC over the office network. See
 [A terminal that pushes to the agent](#a-terminal-that-pushes-to-the-agent).
+From version 0.4.1 it reads a ZKTeco terminal's log again when what it read
+doesn't add up, so that a misread isn't sent as scans.
 
 ## What you need
 
@@ -178,6 +180,10 @@ memory, and never sends it commands.
 - Only scans from the month the agent was enrolled onwards are sent. To send
   older ones, set `"sendFrom": "YYYY-MM-DD"` in `agent.json` and restart the
   service. Months whose payroll is already approved are refused.
+- A terminal's log that doesn't carry on from where the agent stopped, or
+  doesn't add up, is read again before anything in it is sent. The log says so
+  when a read was wrong and wasn't used. A record that is damaged in the
+  terminal's own memory is still sent, and Nizmo lists it as refused.
 - The log is in `logs\agent.log`.
 
 ## Clearing a terminal's memory
@@ -228,6 +234,7 @@ as the new one is enrolled.
 | **Not heard from** in Nizmo | Is the PC on, and is the service running (`nizmo-agent-service.exe status`)? Check `logs\agent.log`. |
 | **Agent can't reach it** on a terminal | Check its IP address and network cable. Run `nizmo-agent.exe probe <address>`. |
 | `ZK_AUTH_FAILED` | The terminal has a comm password. Add `"password"` for it in `agent.json`. |
+| `ZK_LOG_UNSTEADY` | The terminal gave a different log each time it was read, so nothing was taken from it. The agent tries again every round, and no scan is lost. If it goes on, close any other program that reads the terminal, then restart the terminal. |
 | `HIK_AUTH_FAILED` | The Hikvision terminal refused the agent's user or password. Check both in `agent.json` and on the terminal. |
 | `HIK_CERTIFICATE_CHANGED` | The Hikvision terminal shows another certificate than before. If it's the same terminal, run `nizmo-agent.exe trust <address>` with the service stopped. See [A Hikvision terminal](#a-hikvision-terminal). |
 | `HIK_UNREACHABLE` | Check the terminal's address, and that its HTTPS is on, or that `agent.json` says `"https": false`. Run `nizmo-agent.exe probe hikvision <address> <user>`. |
