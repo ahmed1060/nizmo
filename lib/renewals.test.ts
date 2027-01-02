@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { firstDayForAll, firstRenewalDay, isDay, keptOn, onCompanyDay, renewalDayFits, renewalDayText, renewalOn, renewalsAhead } from "./renewals"
+import { nextRepeat, type Repeating } from "./recurrence"
+import { calendarDateStr } from "./time"
 
 /** The renewals register's days (LATER_CHANGES_PLAN.md §7.86): which may be picked, and what follows one. */
 
@@ -55,21 +57,41 @@ describe("the day picked, as it's kept", () => {
 })
 
 describe("the dates a pick brings", () => {
-    const monthly = { recurrence: "MONTHLY", current: "2027-01-20", usual: "2027-02-20", keeps: 20 }
+    const of = (recurrence: string, deadline: string, kept: object = {}) => ({ zone: CAIRO, series: { recurrence, deadline: at(deadline), nextDeadline: null, repeatBase: null, repeatDay: null, ...kept } })
+    const monthly = of("MONTHLY", "2027-01-20T10:00:00Z")
 
     it("goes on from the day, or back to the usual one", () => {
         expect(renewalsAhead(monthly, "2027-02-25", false)).toEqual(["2027-02-25", "2027-03-25", "2027-04-25"])
         expect(renewalsAhead(monthly, "2027-02-25", true)).toEqual(["2027-02-25", "2027-03-20", "2027-04-20"])
     })
 
+    it("starts from what was picked before", () => {
+        const moved = of("MONTHLY", "2027-01-20T10:00:00Z", { nextDeadline: at("2027-02-25T10:00:00Z"), repeatBase: at("2027-02-20T10:00:00Z"), repeatDay: 20 })
+        expect(renewalsAhead(moved, "2027-02-25", true)).toEqual(["2027-02-25", "2027-03-20", "2027-04-20"])
+        expect(renewalsAhead(moved, "2027-02-20", false)).toEqual(["2027-02-20", "2027-03-20", "2027-04-20"])
+    })
+
     it("is back on the 30th after February", () => {
-        expect(renewalsAhead({ recurrence: "MONTHLY", current: "2027-01-30", usual: "2027-02-28", keeps: 30 }, "2027-02-28", false)).toEqual(["2027-02-28", "2027-03-30", "2027-04-30"])
+        expect(renewalsAhead(of("MONTHLY", "2027-01-30T10:00:00Z"), "2027-02-28", false)).toEqual(["2027-02-28", "2027-03-30", "2027-04-30"])
+    })
+
+    it("is the overnight run's for one due at midnight, which is the day before in UTC (found by Codex on #688)", () => {
+        const midnight = of("MONTHLY", "2027-01-30T22:00:00Z")
+        const made: string[] = []
+        let last: Repeating = { ...midnight.series, ...renewalOn(midnight.series, "2027-03-01", false, CAIRO) }
+        for (let i = 0; i < 3; i++) {
+            const next = nextRepeat(last)!
+            made.push(calendarDateStr(next.deadline, CAIRO))
+            last = { ...next, recurrence: "MONTHLY" }
+        }
+        expect(made).toEqual(["2027-03-01", "2027-03-31", "2027-05-01"])
+        expect(renewalsAhead(midnight, "2027-03-01", false)).toEqual(made)
     })
 
     it("reads the other ones by their own step", () => {
-        expect(renewalsAhead({ recurrence: "DAILY", current: "2027-01-20", usual: "2027-01-21", keeps: 20 }, "2027-02-01", true)).toEqual(["2027-02-01", "2027-02-02", "2027-02-03"])
-        expect(renewalsAhead({ recurrence: "WEEKLY", current: "2027-01-20", usual: "2027-01-27", keeps: 20 }, "2027-01-28", true)).toEqual(["2027-01-28", "2027-02-03", "2027-02-10"])
-        expect(renewalsAhead({ recurrence: "YEARLY", current: "2027-01-20", usual: "2028-01-20", keeps: 20 }, "2028-02-01", false)).toEqual(["2028-02-01", "2029-02-01", "2030-02-01"])
+        expect(renewalsAhead(of("DAILY", "2027-01-20T10:00:00Z"), "2027-02-01", true)).toEqual(["2027-02-01", "2027-02-02", "2027-02-03"])
+        expect(renewalsAhead(of("WEEKLY", "2027-01-20T10:00:00Z"), "2027-01-28", true)).toEqual(["2027-01-28", "2027-02-03", "2027-02-10"])
+        expect(renewalsAhead(of("YEARLY", "2027-01-20T10:00:00Z"), "2028-02-01", false)).toEqual(["2028-02-01", "2029-02-01", "2030-02-01"])
     })
 
     it("writes a day without this year, and with another", () => {

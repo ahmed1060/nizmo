@@ -24,7 +24,8 @@ vi.mock("@/lib/useHydrated", () => ({ useHydrated: () => true }))
 
 const renewal = (fields: Partial<Renewal> = {}): Renewal => ({
     id: "o1", title: "VAT return", client: { name: "Nile Foods", nameAr: null }, recurrence: "MONTHLY", current: "2027-01-20", next: "2027-02-20", usual: "2027-02-20",
-    once: false, keeps: 20, from: "2027-01-21", then: null, mayChange: true, ...fields,
+    once: false, keeps: 20, from: "2027-01-21", then: null, mayChange: true, zone: "Africa/Cairo",
+    series: { deadline: new Date("2027-01-20T10:00:00Z"), recurrence: "MONTHLY" }, ...fields,
 })
 async function page(rows: Renewal[], query = "") {
     address.query = query

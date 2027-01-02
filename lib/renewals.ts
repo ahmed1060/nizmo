@@ -31,7 +31,13 @@ export type RenewalPick = {
     keeps: number | null
     /** The first day its next renewal may be on. */
     from: string
+    /** What it keeps of its series, and its company's timezone: the dates to come are worked out from these. */
+    series: Series
+    zone: string
 }
+
+/** What an obligation keeps of its series, as it's read. */
+type Series = Repeating & { deadline: Date }
 
 /** One of the register's rows, for somebody looking at it. */
 export type Renewal = RenewalPick & {
@@ -86,22 +92,26 @@ export function keptOn(item: { deadline: Date; repeatDay?: number | null }, time
 }
 
 /** What an obligation keeps once that day is picked for its next one: its usual date as it is, when that's the day. */
-export function renewalOn(item: Repeating & { deadline: Date }, day: string, once: boolean, timeZone: string) {
+export function renewalOn(item: Series, day: string, once: boolean, timeZone: string) {
     const usual = usualNext(item)
     const to = usual && calendarDateStr(usual, timeZone) === day ? usual : onCompanyDay(day, item.deadline, timeZone)
     return pickNext(item, to, once)
 }
 
-/** The next `count` renewals once `day` is picked for the first of them, as the overnight run would make them. */
-export function renewalsAhead(item: Pick<RenewalPick, "recurrence" | "current" | "usual" | "keeps">, day: string, once: boolean, count = 3): string[] {
-    const series = { recurrence: item.recurrence, deadline: noon(item.current), nextDeadline: noon(item.usual), repeatDay: item.keeps }
+/**
+ * The next `count` renewals once `day` is picked for the first of them, as the
+ * overnight run makes them: from what the obligation itself keeps, each then
+ * read on the company's calendar. Counted from the days shown instead, one due
+ * at midnight in Cairo came out on others (found by Codex on #688).
+ */
+export function renewalsAhead({ series, zone }: Pick<RenewalPick, "series" | "zone">, day: string, once: boolean, count = 3): string[] {
     const days: string[] = []
-    let last: Repeating = { ...series, ...pickNext(series, noon(day), once) }
+    let last: Repeating = { ...series, ...renewalOn(series, day, once, zone) }
     while (days.length < count) {
         const next = nextRepeat(last)
         if (!next) break
-        days.push(dayOf(next.deadline))
-        last = { ...next, recurrence: item.recurrence }
+        days.push(calendarDateStr(next.deadline, zone))
+        last = { ...next, recurrence: series.recurrence }
     }
     return days
 }

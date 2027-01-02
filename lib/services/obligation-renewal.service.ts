@@ -68,7 +68,8 @@ export class ObligationRenewalService {
                 id: obl.id, title: obl.title, client: (obl.clientId && clientOf.get(obl.clientId)) || null, recurrence: obl.recurrence,
                 current: day(obl.deadline), next: day(next.deadline), usual: day(usualNext(obl) ?? next.deadline), once,
                 keeps: keptOn(obl, zone), from: firstRenewalDay(obl, zone, now),
-                then: after && day(after),
+                then: after && day(after), zone,
+                series: { deadline: obl.deadline, recurrence: obl.recurrence, nextDeadline: obl.nextDeadline, repeatBase: obl.repeatBase, repeatDay: obl.repeatDay },
                 mayChange: canEditObligationDetails(actor, obl),
             }
         }).sort((a, b) => a.next.localeCompare(b.next) || a.title.localeCompare(b.title) || a.id.localeCompare(b.id))
