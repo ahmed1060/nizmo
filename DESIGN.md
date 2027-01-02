@@ -3238,6 +3238,13 @@ These are built once, in the building-blocks PR, and every page uses them
     §7.39): the same night, each missed one is made, Pending, until the
     newest is still ahead, at most 31 a night. Its people are told once,
     of the newest.
+  - **Its day of the month** (`LATER_CHANGES_PLAN.md` §7.86): a monthly one
+    of the 30th or 31st is on February's last day, then back on its own.
+  - **One whose renewal was stopped** has no next one. Recurrence on its
+    page reads "Monthly, renewal stopped" («شهرياً، وتوقف تجديده»), and on
+    Edit its options are off, as it was, with "This obligation's renewal
+    was stopped, so how often it repeats can't be changed." («توقف تجديد
+    هذا الالتزام، فلا يمكن تغيير تكراره.») under them.
   - **Who's told,** each a notification opening the obligation:
     - given one, made or repeated: "You've been given a new obligation:
       {title}." («أُسند إليك التزام جديد: {title}»); repeated, as now:
@@ -3374,7 +3381,8 @@ These are built once, in the building-blocks PR, and every page uses them
   - **How it reads:** the deadline as set stays, and Deadline reads "{date},
     extended to {new}" («{date}، ومُدّد إلى {new}»). Overdue, the lock on
     adding and handing in, and its live clock read the extension; the next
-    repeat is worked out from the deadline as set, never the extension.
+    repeat is worked out from the deadline as set, or is the date picked
+    for it, never the extension; one whose renewal was stopped has none.
   - **Who's told,** opening the obligation: its people, never whoever
     extended it: "The deadline for {title} was extended to {date}."
     («مُدّد الموعد النهائي لـ {title} إلى {date}.»).
@@ -5695,3 +5703,4 @@ changed:
 - **2026-12-31:** Home's links open what they say, and each number of Attendance today opens a dialog with its names (§5.5, `LATER_CHANGES_PLAN.md` §7.74), as the approved mockup draws it. A filter a link alone puts on, Waiting for your decision, the month work was due in or the archive with the list, is in the bar only while it's on (§5.4).
 - **2027-01-01:** A check's mark, and the Super Admin's trial page of task locations, with the one mark it can show on a task's page (§5.5, `LATER_CHANGES_PLAN.md` §7.83), as the approved mockup draws them.
 - **2027-01-02:** On an iPhone's home screen, a file opens the phone's share sheet, which closes back to the page, and a window shows the file's page being written while it comes, as the approved mockup draws it (§5.5, `LATER_CHANGES_PLAN.md` §7.77).
+- **2027-01-02:** An obligation whose renewal was stopped, on its page and on Edit, and the day of the month a monthly one keeps (§5.5, `LATER_CHANGES_PLAN.md` §7.86).
