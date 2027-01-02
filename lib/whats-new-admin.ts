@@ -17,7 +17,7 @@ export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
         on: "2027-01-02",
         prs: [686],
         en: "A fingerprint scan an office's agent sends is now checked on its own. One with no employee number, or that can't be read, is refused alone and stays on the office PC, still counted as waiting to send; before, every scan sent with it was refused too, and the agent's sending stopped there. What Nizmo refuses from an agent is now in the site's log, by reason and with no employee number. The agent needs no update. No migration, no new permission.",
-        ar: "أصبحت كل بصمة يرسلها وكيل المزامنة في المكتب تُفحص وحدها. والبصمة التي بلا رقم موظف، أو التي تتعذر قراءتها، تُرفض وحدها وتبقى على جهاز المكتب، وتظل محسوبة ضمن ما ينتظر الإرسال؛ وكان رفضها من قبل يشمل كل ما أُرسل معها ويوقف الإرسال عندها. وأصبح ما يرفضه Nizmo من الوكيل مسجَّلًا في سجل الموقع بسببه ودون رقم أي موظف. ولا يحتاج الوكيل إلى تحديث. بلا ترحيل ولا صلاحية جديدة.",
+        ar: "أصبحت كل بصمة يرسلها برنامج المزامنة في المكتب تُفحص وحدها. والبصمة التي بلا رقم موظف، أو التي تتعذر قراءتها، تُرفض وحدها وتبقى على جهاز المكتب، وتظل محسوبة ضمن ما ينتظر الإرسال؛ وكان رفضها من قبل يشمل كل ما أُرسل معها ويوقف الإرسال عندها. وأصبح ما يرفضه Nizmo مما يرسله البرنامج مسجَّلًا في سجل الموقع بسببه ودون رقم أي موظف. ولا يحتاج البرنامج إلى تحديث. بلا ترحيل ولا صلاحية جديدة.",
     },
     {
         on: "2027-01-02",
