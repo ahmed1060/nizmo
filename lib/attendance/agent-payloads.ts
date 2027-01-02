@@ -59,13 +59,31 @@ export const heartbeatSchema = z.object({
 })
 export type Heartbeat = z.infer<typeof heartbeatSchema>
 
-export const punchBatchSchema = z.object({
-    punches: z.array(z.object({
-        serialNumber: serial,
-        /** The terminal's user number: the employee number mapped to a person here. */
-        userNumber: z.string().trim().min(1).max(32),
-        /** One no calendar has is refused on its own, for good (INVALID_TIME), not with the batch. */
-        at: wallClock,
-    })).min(1).max(MAX_PUNCHES_PER_BATCH),
-})
+/**
+ * Punches are read one at a time (§17.15, PR 686): a terminal can hold a
+ * record with no employee number in it, and the whole batch refused for that
+ * one would come back every round, with every scan behind it waiting.
+ */
+export const punchBatchSchema = z.object({ punches: z.array(z.unknown()).min(1).max(MAX_PUNCHES_PER_BATCH) })
 export type PunchBatch = z.infer<typeof punchBatchSchema>
+
+/** No control character, and nothing that stands for a byte that couldn't be read: neither is part of a number, and a null can't be stored. */
+const legible = (text: string) => !/[\p{Cc}\p{Cs}\uFFFD]/u.test(text)
+const punchPlace = z.object({ serialNumber: serial.refine(legible), at: wallClock })
+/** The terminal's user number: the employee number mapped to a person here. */
+const punchNumber = z.object({ userNumber: z.string().trim().min(1).max(32).refine(legible) })
+
+export type SentPunch = { serialNumber: string; userNumber: string; at: string }
+/** Why a record can't be read as a punch: its employee number is missing or can't be read, its time is one no calendar has, or the rest of it isn't a punch. */
+export type PunchFault = "INVALID_NUMBER" | "INVALID_TIME" | "UNREADABLE"
+
+/** One record of a batch, or what's wrong with it. Nothing else in the record is kept. */
+export function readPunch(sent: unknown): { punch: SentPunch } | { fault: PunchFault } {
+    const place = punchPlace.safeParse(sent)
+    if (!place.success) return { fault: "UNREADABLE" }
+    // A damaged record: stored, it would land on another day, in a month its own lock doesn't cover.
+    if (!isRealWallClock(place.data.at)) return { fault: "INVALID_TIME" }
+    const number = punchNumber.safeParse(sent)
+    if (!number.success) return { fault: "INVALID_NUMBER" }
+    return { punch: { serialNumber: place.data.serialNumber, userNumber: number.data.userNumber, at: place.data.at } }
+}

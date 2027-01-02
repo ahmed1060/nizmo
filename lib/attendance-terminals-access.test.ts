@@ -422,9 +422,18 @@ describe("on the agent's side: the token is the identity", () => {
         const punch = { serialNumber: "SN1", userNumber: "7", at: "2026-09-14T09:05:00" }
         expect((await deliver("mka_good", { punches: [punch], companyId: "c2" })).status).toBe(200)
         expect((await deliver("mka_good", { punches: [] })).status).toBe(400)
-        expect((await deliver("mka_good", { punches: [{ ...punch, at: "14/09/2026 09:05" }] })).status).toBe(400)
+        // What's no batch at all is refused whole, and said in the log with no more than its code and the field (PR 686).
+        const warned = vi.spyOn(console, "warn").mockImplementation(() => {})
+        try {
+            expect((await deliver("mka_good", { punches: punch })).status).toBe(400)
+            expect(warned.mock.calls.map(c => String(c[0]))).toEqual([expect.stringContaining("/api/agent/punches from agent ag1 refused: 400 INVALID_BODY (punches ")])
+        } finally {
+            warned.mockRestore()
+        }
+        // A damaged record is no reason to refuse the scans it came with: the service refuses it alone.
+        expect((await deliver("mka_good", { punches: [punch, { ...punch, userNumber: "" }, { ...punch, at: "14/09/2026 09:05" }] })).status).toBe(200)
         expect((await deliver("mka_revoked", { punches: [punch] })).status).toBe(401)
-        expect(reached).toEqual(["punches:c1:1"])
+        expect(reached).toEqual(["punches:c1:1", "punches:c1:3"])
     })
 
     it("holds every agent while maintenance mode is on, to try again later (review on #17)", async () => {

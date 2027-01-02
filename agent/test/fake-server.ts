@@ -1,12 +1,13 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http"
-import { heartbeatSchema, punchBatchSchema } from "../../lib/attendance/agent-payloads"
+import { heartbeatSchema, punchBatchSchema, readPunch } from "../../lib/attendance/agent-payloads"
 
 /**
  * A stand-in for the website's agent API (/api/agent/*), behaving as the
  * real one does where the agent can tell: one code enrols once, a punch is
  * stored once by its terminal, number and time, a terminal must be reported
  * in a heartbeat before its punches are taken, one set straight to Nizmo is
- * answered `DIRECT`, and a rotated token replaces the old one once used.
+ * answered `DIRECT`, a damaged record is refused alone and kept by the agent
+ * (PR 686), and a rotated token replaces the old one once used.
  * What the agent sends is checked against the website's own schemas, so a
  * field the website would refuse fails here too (PR 302).
  * Failures can be switched on to test the agent's patience.
@@ -94,7 +95,10 @@ export class FakeServer {
             this.batches.push(body.punches.length)
             let accepted = 0, duplicates = 0
             const refused: { index: number; reason: string; retry: boolean }[] = []
-            body.punches.forEach((p: any, index: number) => {
+            body.punches.forEach((sent: unknown, index: number) => {
+                const read = readPunch(sent)
+                if ("fault" in read) return refused.push({ index, reason: read.fault, retry: true })
+                const p = read.punch
                 const d = this.devices.get(p.serialNumber)
                 if (!d) return refused.push({ index, reason: "UNKNOWN_DEVICE", retry: true })
                 // One set straight to Nizmo still has the agent's punches taken, each stored once (PR 290).

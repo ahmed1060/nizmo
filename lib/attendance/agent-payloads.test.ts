@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { heartbeatSchema, punchBatchSchema, isRealWallClock, MAX_PUNCHES_PER_BATCH } from "./agent-payloads"
+import { heartbeatSchema, punchBatchSchema, readPunch, isRealWallClock, MAX_PUNCHES_PER_BATCH } from "./agent-payloads"
 import { wallClockDrift } from "@/lib/services/attendance-device.service"
 
 describe("what an agent sends (ATTENDANCE_PLAN.md §17)", () => {
@@ -38,8 +38,7 @@ describe("what an agent sends (ATTENDANCE_PLAN.md §17)", () => {
     it("keeps nothing it does not know, so a company or person id sent along goes nowhere", () => {
         const parsed = heartbeatSchema.parse({ ...beat, companyId: "c2" })
         expect(parsed).not.toHaveProperty("companyId")
-        const batch = punchBatchSchema.parse({ punches: [{ serialNumber: "SN1", userNumber: "7", at: "2026-10-01T08:00:00", userId: "u1" }] })
-        expect(batch.punches[0]).not.toHaveProperty("userId")
+        expect(readPunch({ serialNumber: "SN1", userNumber: "7", at: "2026-10-01T08:00:00", userId: "u1" })).toEqual({ punch: { serialNumber: "SN1", userNumber: "7", at: "2026-10-01T08:00:00" } })
     })
 
     it("takes between one and a thousand punches at a time", () => {
@@ -47,6 +46,20 @@ describe("what an agent sends (ATTENDANCE_PLAN.md §17)", () => {
         expect(punchBatchSchema.safeParse({ punches: [] }).success).toBe(false)
         expect(punchBatchSchema.safeParse({ punches: Array(MAX_PUNCHES_PER_BATCH).fill(p) }).success).toBe(true)
         expect(punchBatchSchema.safeParse({ punches: Array(MAX_PUNCHES_PER_BATCH + 1).fill(p) }).success).toBe(false)
+    })
+
+    it("says what's wrong with a damaged record, and takes the batch it came in (PR 686)", () => {
+        const good = { serialNumber: "SN1", userNumber: " 7 ", at: "2026-10-01T08:00:00" }
+        expect(readPunch(good)).toEqual({ punch: { ...good, userNumber: "7" } })
+        // No number, one too long for a terminal, or one with bytes that are no text: a null couldn't be stored at all.
+        for (const userNumber of ["", "   ", undefined, 7, "9".repeat(33), "7\u0000", "\u0001\u0002", "7\uFFFD"]) {
+            expect(readPunch({ ...good, userNumber }), JSON.stringify(userNumber)).toEqual({ fault: "INVALID_NUMBER" })
+        }
+        expect(readPunch({ ...good, at: "2026-02-30T09:00:00" })).toEqual({ fault: "INVALID_TIME" })
+        for (const bad of [null, "7", [], { ...good, at: "yesterday" }, { ...good, serialNumber: " " }, { ...good, serialNumber: "SN\u0000" }]) {
+            expect(readPunch(bad), JSON.stringify(bad)).toEqual({ fault: "UNREADABLE" })
+        }
+        expect(punchBatchSchema.safeParse({ punches: [good, { ...good, userNumber: "" }, null] }).success).toBe(true)
     })
 
     it("measures a terminal's clock against the company's wall clock", () => {
