@@ -115,6 +115,20 @@ export function nextRepeat(item: Repeating): NextRepeat | null {
 }
 
 /**
+ * What an obligation keeps once `to` is picked for its next one
+ * (LATER_CHANGES_PLAN.md §7.86): from then on, the series goes on from it;
+ * `once`, for the next one only, it keeps the usual date that one replaced. A
+ * daily one just waits until the date, either way, and the usual date itself
+ * is the series' own. The next one must be there to move (nextRepeat).
+ */
+export function pickNext(item: Repeating, to: Date, once: boolean): { nextDeadline: Date; repeatBase: Date | null; repeatDay: number | null } {
+    const usual = usualNext(item)
+    if (usual && usual.getTime() === to.getTime()) return { nextDeadline: to, repeatBase: null, repeatDay: dayKept(item) }
+    if (once && item.recurrence !== 'DAILY') return { nextDeadline: to, repeatBase: usual, repeatDay: dayKept(item) }
+    return { nextDeadline: to, repeatBase: null, repeatDay: keepsDay(item.recurrence) ? to.getUTCDate() : null }
+}
+
+/**
  * What an obligation keeps about its series once its own deadline or how
  * often it repeats is edited (LATER_CHANGES_PLAN.md §7.86). Repeating
  * differently, it starts over from its deadline. Only the time changed, the

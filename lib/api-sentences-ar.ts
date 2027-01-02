@@ -368,6 +368,7 @@ export const SENTENCES_AR: Record<string, string> = {
     "Unauthorized to transfer this task": "لا صلاحية لتحويل هذه المهمة.",
     "Unknown action": "إجراء غير معروف.",
     "Invalid obligation details": "تفاصيل الالتزام غير صالحة.",
+    "Invalid renewal": "بيانات التجديد غير صحيحة.",
     "This obligation is closed to edits": "لا يمكن تعديل هذا الالتزام بعد البتّ فيه.",
     "Its repeating was stopped, so how often it repeats can't be changed": "توقف تجديد هذا الالتزام، فلا يمكن تغيير تكراره.",
     "This client cannot be used": "لا يمكن اختيار هذا العميل.",

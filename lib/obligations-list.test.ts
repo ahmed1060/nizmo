@@ -66,6 +66,11 @@ describe("the Obligations list", () => {
         expect(await obligationsList([obligation()], { manages: false })).not.toContain("add_obligation")
     })
 
+    it("opens the renewals register for whoever adds or edits obligations (LATER_CHANGES_PLAN.md §7.86)", async () => {
+        expect(await obligationsList([obligation()])).toContain('href="/dashboard/obligations/renewals"')
+        expect(await obligationsList([obligation()], { manages: false })).not.toContain("/obligations/renewals")
+    })
+
     it("lists each obligation as a table row and a phone card, its title linking to it, with how often it recurs", async () => {
         const html = await obligationsList([obligation()])
         expect(html).toContain('<table class="ui-table">')

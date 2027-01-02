@@ -304,6 +304,7 @@ describe("a round of the agent", () => {
             }
             expect(await agent(busy).round()).toMatchObject({ cleared: [] })
             expect(device.state.records).toHaveLength(2001)
+            expect(log.lines.some(l => l.includes("wasn't cleared") && l.includes("of a log of"))).toBe(true)
             expect(await agent().round()).toMatchObject({ delivered: 1, cleared: [expect.any(String)] })
         })
     })

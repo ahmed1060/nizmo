@@ -528,7 +528,11 @@ export class SyncAgent {
                     const { fresh } = newRecords(records, remembered.cursor)
                     // Scanned since the round's read: deliver those first, clear another time. Nor on a read that
                     // doesn't add up: what it left out would be erased unseen.
-                    if (fresh.length > 0 || odd.length > 0) return
+                    if (fresh.length > 0) return
+                    if (odd.length > 0) {
+                        this.log.warn(`Terminal ${d.name ?? key} wasn't cleared: the read of its log before it doesn't add up (${odd.join("; ")}).`)
+                        return
+                    }
                     await zk.clearAttendance()
                     remembered.cursor = { count: 0, lastKey: null }
                     this.save()

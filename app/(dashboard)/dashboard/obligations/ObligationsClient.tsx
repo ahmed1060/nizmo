@@ -229,6 +229,8 @@ export default function ObligationsClient({ obligations, total, inOtherView = 0,
                 action={<>
                     {permissions.can('obligations.create') && <ButtonLink href="/dashboard/obligations/new" variant="primary" icon={PlusIcon}>{t('add_obligation')}</ButtonLink>}
                     <ArchiveButton on={archive} onPress={switchView} />
+                    {/* What repeats and when next, for whoever adds or edits obligations (LATER_CHANGES_PLAN.md §7.86). */}
+                    {(permissions.can('obligations.create') || permissions.can('obligations.edit_details')) && <ButtonLink href="/dashboard/obligations/renewals" icon={RepeatIcon} className="ui-renewals-button">{t('renewals_title')}</ButtonLink>}
                 </>}
             />
 

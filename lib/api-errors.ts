@@ -51,6 +51,8 @@ export const KNOWN_REFUSALS: Record<string, { status: 400 | 403 | 404 | 409; mes
     DAY_OFF_CARRY_CLOSED: { status: 409, message: "Leave credit can only be carried over from the last year that ended, for someone who still works here." },
     DAY_OFF_CARRY_CHANGED: { status: 409, message: "A leave balance changed meanwhile, so nothing was saved. The page shows it as it is now." },
     DAY_OFF_CARRY_USED: { status: 409, message: "Some of the days carried over were already taken, so this can't be undone." },
+    // The renewals register (LATER_CHANGES_PLAN.md §7.86).
+    RENEWAL_CHANGED: { status: 409, message: "It changed meanwhile, or that date can no longer be picked, so nothing was saved. The page shows it as it is now." },
     ATTACHMENT_INVALID: { status: 400, message: "An attachment couldn't be saved. Attach the file again from your device." },
     ATTACHMENT_LIMIT_EXCEEDED: { status: 400, message: "A task or obligation can have at most 20 attachments." },
     COST_LIMIT_EXCEEDED: { status: 400, message: `Costs added at once can total at most ${TASK_COSTS_AT_ONCE_MAX.toLocaleString("en-US")}.` },

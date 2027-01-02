@@ -21,6 +21,12 @@ export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     },
     {
         on: "2027-01-02",
+        prs: [688],
+        en: "The renewals register's page, for whoever holds Add obligations or Edit obligations, as far as each reaches: the company's, or a leader's team. Changing a date and stopping a renewal need Edit obligations, and each is in the audit log, one line an obligation. Nobody is notified. No migration and no new permission.",
+        ar: "صفحة سجل التجديدات، لمن لديه صلاحية إضافة الالتزامات أو تعديل بياناتها، وبمدى كل صلاحية: الشركة كلها أو فريق قائده. ويتطلب تغيير الموعد وإيقاف التجديد صلاحية تعديل بيانات الالتزامات، ويُسجَّل كل منهما في سجل التدقيق، سطرًا لكل التزام. ولا يصل إشعار إلى أحد. بلا ترحيل ولا صلاحية جديدة.",
+    },
+    {
+        on: "2027-01-02",
         prs: [687],
         en: "The first part of the renewals register: a repeating obligation can now keep that its renewal was stopped, a date picked for its next one, and its day of the month. Nothing on screen sets the first two yet; the page that does comes next. Deleting one in the middle of a series no longer has it made again overnight, and two clients' obligations with the same title and date each get their next one. One migration adds four empty columns to obligations; no new permission.",
         ar: "الجزء الأول من سجل التجديدات: أصبح الالتزام المتكرر يحفظ توقف تجديده، وموعدًا يُحدَّد للتجديد القادم، ويومه من الشهر. ولا توجد شاشة تضبط الأول والثاني بعد، وصفحتهما هي الجزء التالي. ولم يعد حذف التزام من وسط سلسلة متكررة يعيد إنشاءه ليلًا، وأصبح التزاما عميلين بالعنوان والموعد نفسيهما يتجددان كلاهما. ترحيل واحد يضيف أربعة أعمدة فارغة إلى الالتزامات، بلا صلاحية جديدة.",

@@ -1374,6 +1374,11 @@ These are built once, in the building-blocks PR, and every page uses them
   checkboxes, a panel above the list says how many are picked and holds
   what can be done to all of them, with a quiet "Clear selection" on the
   end side. It's gone when nothing is picked.
+  Where a list selects across its pages, a checkbox in the table's header
+  selects every result, and on a phone a row above the cards does, its words
+  beside it; the panel then stays in view under the top bar, and on a phone
+  it's how many and Clear selection over its actions, two to a line. Another
+  search or filter starts the selection again.
 - **Status badge:** a pill, `--text-xs`, weight 500, with the background and
   text colours from §2.3.
 - **Tabs:** text tabs with a 2px `--brand` line under the selected one, and
@@ -3394,6 +3399,31 @@ These are built once, in the building-blocks PR, and every page uses them
     («مُدّد الموعد النهائي لـ {title} إلى {date}.»).
   - **History** (33d): "Deadline extended to {date}." («مُدّد الموعد إلى
     {date}.»), with "Reason: {reason}" when given.
+- **The renewals register** (`LATER_CHANGES_PLAN.md` §7.86): "Renewals
+  register" («سجل التجديدات»), opened from Obligations by a button with the
+  repeat icon after the archive's, for whoever adds or edits obligations. On a
+  phone Add is across, and the two share the line under it.
+  - **The list:** what repeats and will have a next one, the soonest first, ten
+    a page: the obligation with its client and how often it repeats, its
+    people, its deadline now and its next renewal, which reads "This once, then
+    {date}" («لمرة واحدة، ثم {date}») under it when that one alone was moved.
+    A date has its year only when it's another year's. Obligations' search, and
+    its filters by employee and client.
+  - **On each,** for whoever edits obligations: Change date («تغيير الموعد») and
+    a quiet Stop renewal («إيقاف التجديد»). On several, selected across pages,
+    the same two in the selection bar.
+  - **Change date:** a 480px dialog that names the obligation, or the first five
+    and how many more, and says the one there is now keeps its deadline; the
+    next renewal's date, from the day after that deadline; and "Applies to"
+    («يسري التغيير على»): the next renewal and those after it, or the next one
+    only, with what it goes back to. A daily one isn't asked, as it waits until
+    the date either way. For one, the three coming dates are under it, as they'd
+    be. Several share one date, with the first day available to all, and no
+    warning that theirs differ.
+  - **Stop renewal:** asks first, in the danger colour: it won't renew again, it
+    can't be undone, and what there is stays as it is.
+  - **After:** a toast says what was done to how many, and how many were left as
+    they changed meanwhile. The employee isn't told. Each is in the audit log.
 - **Extending a task's deadline** (`LATER_CHANGES_PLAN.md` §7.34, 34a-2),
   as an obligation's, with what's a task's own:
   - **Extend deadline** («تمديد الموعد»), the same quiet button in the
@@ -5710,3 +5740,4 @@ changed:
 - **2027-01-01:** A check's mark, and the Super Admin's trial page of task locations, with the one mark it can show on a task's page (§5.5, `LATER_CHANGES_PLAN.md` §7.83), as the approved mockup draws them.
 - **2027-01-02:** On an iPhone's home screen, a file opens the phone's share sheet, which closes back to the page, and a window shows the file's page being written while it comes, as the approved mockup draws it (§5.5, `LATER_CHANGES_PLAN.md` §7.77).
 - **2027-01-02:** An obligation whose renewal was stopped, on its page and on Edit, and the day of the month a monthly one keeps (§5.5, `LATER_CHANGES_PLAN.md` §7.86).
+- **2027-01-02:** The renewals register, its two dialogs, and a selection across a list's pages with its bar in view (§5.5, `LATER_CHANGES_PLAN.md` §7.86), as the approved mockup draws them.
