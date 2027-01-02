@@ -236,9 +236,15 @@ export type Tile = {
  * and Clear selection on the end side. The page shows it only while something
  * is picked.
  */
-export function SelectionBar({ count, children, clear }: { count: ReactNode; children: ReactNode; clear: ReactNode }) {
+export function SelectionBar({ count, children, clear, sticky = false }: {
+    count: ReactNode
+    children: ReactNode
+    clear: ReactNode
+    /** Kept in view under the top bar as the list scrolls, for one that selects across pages. */
+    sticky?: boolean
+}) {
     return (
-        <div className="ui-panel ui-selectionbar">
+        <div className="ui-panel ui-selectionbar" data-sticky={sticky || undefined}>
             <span className="ui-selectionbar-count" aria-live="polite">{count}</span>
             {children}
             <span className="ui-selectionbar-clear">{clear}</span>

@@ -247,6 +247,7 @@ const WITHOUT: Record<string, string> = {
     "lib/services/list.service.ts": "a saved name merged into another, wherever it's used",
     "lib/services/cost-receipts.ts": "whether a receipt is in use, answered yes or no",
     "lib/services/name-spelling.service.ts": "spellings learned from the company's names",
+    "lib/services/obligation-renewal.service.ts": "the client's name on obligations its viewer sees, as their list has it",
 }
 const READS = /\b(prisma|tx|db)\.(client|recordSection|clientRecord|clientAccount|clientFee|clientExpense|issuedClientStatement|clientStaff|taxPosition|taxClaim|taxNotice|location)\.(find|count|group|aggregate|update|delete|create|upsert)|(FROM|JOIN|UPDATE|INTO) "(Client|ClientNote|ClientSection|ClientExpense|ClientFee|Location)"/
 const ASKS = /\b(seesClient|seenClients|ofSeenClients|ofSeenClientsOrNone|andSeenClient|seesAllClients|seersOf|clientFor)\(/

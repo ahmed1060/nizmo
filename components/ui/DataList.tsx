@@ -36,6 +36,8 @@ export type Column<T> = {
     align?: 'start' | 'end'
     /** For an actions column: the header is read out but not shown. */
     hideHeader?: boolean
+    /** What its header holds in place of its words, such as the checkbox that selects every row. */
+    head?: ReactNode
 }
 
 /**
@@ -45,7 +47,7 @@ export type Column<T> = {
  */
 export type RowTone = 'overdue' | 'problem' | 'selected'
 
-export function DataList<T>({ caption, columns, rows, rowKey, card, wideRow, tone, arrived, footer, empty }: {
+export function DataList<T>({ caption, columns, rows, rowKey, card, cardsHead, wideRow, tone, arrived, footer, empty }: {
     /** What the list is, for screen readers ("Tasks"). */
     caption: string
     columns: Column<T>[]
@@ -53,6 +55,8 @@ export function DataList<T>({ caption, columns, rows, rowKey, card, wideRow, ton
     rowKey: (row: T) => string
     /** The item as a phone card, usually a ListCard. */
     card: (row: T) => ReactNode
+    /** Above the phone cards, where a table's header would be, such as what selects every one. */
+    cardsHead?: ReactNode
     /** An item with its own layout across the desktop table. */
     wideRow?: (row: T) => ReactNode
     tone?: (row: T) => RowTone | undefined
@@ -73,7 +77,7 @@ export function DataList<T>({ caption, columns, rows, rowKey, card, wideRow, ton
                         <tr>
                             {columns.map(c => (
                                 <th key={c.key} scope="col" className={c.align === 'end' ? 'ui-end' : undefined}>
-                                    {c.hideHeader ? <span className="ui-visually-hidden">{c.header}</span> : c.header}
+                                    {c.head ?? (c.hideHeader ? <span className="ui-visually-hidden">{c.header}</span> : c.header)}
                                 </th>
                             ))}
                         </tr>
@@ -90,6 +94,7 @@ export function DataList<T>({ caption, columns, rows, rowKey, card, wideRow, ton
                     </tbody>
                 </table>
             </div>
+            {cardsHead && <div className="ui-cards-head">{cardsHead}</div>}
             <ul className="ui-cards" aria-label={caption}>
                 {rows.map(row => <li key={rowKey(row)} data-key={rowKey(row)} data-tone={tone?.(row)} data-arrived={arrivedAs(arrived, rowKey(row))}>{card(row)}</li>)}
             </ul>
