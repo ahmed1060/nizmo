@@ -8,7 +8,7 @@ import { Button, Dialog, Field, TextArea, TextInput } from '@/components/ui'
 import { useBusyAction } from '@/lib/useBusyAction'
 import { SESSION_EXPIRED_MESSAGE, redirectAfterSessionExpiry } from '@/lib/session-expired'
 import { EXTEND_DAYS_MAX, EXTEND_REASON_MAX, extendDaysOf, extendedDeadline } from '@/lib/deadline-extension'
-import { nextOccurrence } from '@/lib/recurrence'
+import { nextRepeat, type Repeating } from '@/lib/recurrence'
 import { useNow } from '@/lib/useNow'
 
 /**
@@ -20,7 +20,7 @@ import { useNow } from '@/lib/useNow'
  * before it's saved; a task doesn't repeat.
  */
 export default function ExtendDeadlineDialog({ item, endpoint, timeZone, now, open, onClose }: {
-    item: { deadline: string | Date; extendedTo?: string | Date | null; recurrence?: string | null }
+    item: Repeating & { extendedTo?: string | Date | null }
     /** Where it's saved: the obligation's or the task's extend route. */
     endpoint: () => string
     timeZone: string
@@ -41,8 +41,9 @@ export default function ExtendDeadlineDialog({ item, endpoint, timeZone, now, op
     const today = Math.max(now, useNow())
     const counted = extendDaysOf(days)
     const to = counted === null ? null : extendedDeadline(item, counted, timeZone, new Date(today))
-    // Its next repeat is worked out from the deadline as set, never the extension.
-    const next = item.recurrence && item.recurrence !== 'ONE_TIME' ? nextOccurrence(new Date(item.deadline), item.recurrence) : null
+    // Its next repeat is worked out from the deadline as set, never the extension,
+    // or is the date picked for it; stopped, it has none (§7.86).
+    const next = nextRepeat(item)?.deadline ?? null
     const nextFirst = !!(to && next && next.getTime() < to.getTime())
 
     const extend = async () => {

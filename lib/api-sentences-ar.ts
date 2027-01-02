@@ -369,6 +369,7 @@ export const SENTENCES_AR: Record<string, string> = {
     "Unknown action": "إجراء غير معروف.",
     "Invalid obligation details": "تفاصيل الالتزام غير صالحة.",
     "This obligation is closed to edits": "لا يمكن تعديل هذا الالتزام بعد البتّ فيه.",
+    "Its repeating was stopped, so how often it repeats can't be changed": "توقف تجديد هذا الالتزام، فلا يمكن تغيير تكراره.",
     "This client cannot be used": "لا يمكن اختيار هذا العميل.",
     "Unknown obligation status": "حالة التزام غير معروفة.",
     "Unknown permission": "صلاحية غير معروفة.",

@@ -247,6 +247,33 @@ describe.skipIf(!ADMIN_URL)("obligations' repeats, who's told, and Home, in Post
         expect(await titled("old filing")).toBe(2)
     })
 
+    it("makes none of a stopped one, the next on the date picked for it, and keeps the series' day (§7.86)", async () => {
+        await clean()
+        const past = inDays(-1), picked = inDays(40)
+        await put("stopped", { recurrence: "MONTHLY", status: "APPROVED", deadline: past, people: ["e1"] })
+        await put("picked", { recurrence: "MONTHLY", status: "APPROVED", deadline: past, people: ["e1"] })
+        await db.query(`UPDATE "Obligation" SET "repeatStoppedAt" = now() WHERE id = 'stopped'`)
+        await db.query(`UPDATE "Obligation" SET "nextDeadline" = $1, "repeatBase" = $2, "repeatDay" = 31 WHERE id = 'picked'`, [picked, nextOccurrence(past, "MONTHLY")])
+        expect((await Obligations.processRecurrentObligations()).map(r => r.originalId)).toEqual(["picked"])
+        const [next] = await nextOf("picked")
+        expect(next.deadline.getTime()).toBe(picked.getTime())
+        const { rows: [kept] } = await db.query(`SELECT "repeatBase", "repeatDay", "nextDeadline" FROM "Obligation" WHERE id = $1`, [next.id])
+        expect(kept).toEqual({ repeatBase: nextOccurrence(past, "MONTHLY"), repeatDay: 31, nextDeadline: null })
+    })
+
+    it("stays stopped when its newest is deleted, and isn't made again in the middle (§7.86)", async () => {
+        await clean()
+        for (const [id, days] of [["first", -62], ["second", -31], ["third", -1]] as const) await put(id, { title: "series", recurrence: "MONTHLY", status: "APPROVED", deadline: inDays(days), people: ["e1"] })
+        await db.query(`UPDATE "Obligation" SET "repeatOfId" = 'first' WHERE id = 'second'`)
+        await db.query(`UPDATE "Obligation" SET "repeatOfId" = 'second', "repeatStoppedAt" = now() WHERE id = 'third'`)
+        await Obligations.delete("second", AMAL)
+        expect((await nextOf("first")).map(r => r.id)).toEqual(["third"])
+        expect(await Obligations.processRecurrentObligations()).toEqual([])
+        await Obligations.delete("third", AMAL)
+        expect(await Obligations.processRecurrentObligations()).toEqual([])
+        expect(await titled("series")).toBe(1)
+    })
+
     it("still waits for marking an owner on a repeating one finished early, until its next is made", async () => {
         await clean()
         const { stillToRecur } = await import("@/lib/services/obligation.service")

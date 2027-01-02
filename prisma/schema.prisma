@@ -1261,6 +1261,14 @@ model Obligation {
   repeatOfId         String?              @unique
   repeatOf           Obligation?          @relation("ObligationRepeats", fields: [repeatOfId], references: [id], onDelete: SetNull)
   repeatedAs         Obligation?          @relation("ObligationRepeats")
+  /// Its repeating was stopped for good, when: no next one is made (LATER_CHANGES_PLAN.md §7.86).
+  repeatStoppedAt    DateTime?
+  /// The next one's deadline, when it was picked by hand (§7.86; lib/recurrence.ts reads these three).
+  nextDeadline       DateTime?
+  /// The series' usual date, when only this one was moved off it: the next one's while `nextDeadline` is set, its own otherwise.
+  repeatBase         DateTime?
+  /// The day of the month the series keeps, 1 to 31, for a short month to go back from; none is its deadline's.
+  repeatDay          Int?
   /// Why it was last rejected, when and by whom, shown to its people until it's approved (LATER_CHANGES_PLAN.md §7.33, 33c-2).
   rejectionReason    String?
   rejectedAt         DateTime?

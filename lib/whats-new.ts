@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2027-01-02",
+        en: "A monthly obligation due on the 30th or 31st now goes back to its day after February. One due on January 30 comes on February 28, then on March 30, where it used to stay on the 28th.",
+        ar: "أصبح الالتزام الشهري الذي يحين يوم ٣٠ أو ٣١ يعود إلى يومه بعد فبراير. فالالتزام المستحق في ٣٠ يناير يأتي في ٢٨ فبراير ثم في ٣٠ مارس، بعد أن كان يبقى على يوم ٢٨.",
+    },
+    {
+        on: "2027-01-02",
         en: "On an iPhone or iPad with Nizmo on its home screen, a file such as an Excel sheet or a PDF no longer leaves you stuck on it. It opens the phone's own menu, where you pick an app to open it in or save it, and closing that brings you back to the page you were on. While the file is prepared, a small window shows its page being written, and one that takes long has an Open the file button.",
         ar: "على iPhone أو iPad مضاف Nizmo إلى شاشته الرئيسية، لم يعد فتح ملف مثل Excel أو PDF يوقفك عنده دون رجوع. تظهر قائمة الهاتف نفسه لاختيار تطبيق يفتحه أو لحفظه، وعند إغلاقها تعود إلى الصفحة التي كنت فيها. وأثناء تجهيز الملف تظهر نافذة صغيرة تُكتب فيها صفحته، وإن تأخر ظهر فيها زر «فتح الملف».",
     },
