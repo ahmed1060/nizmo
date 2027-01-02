@@ -17,7 +17,7 @@ import { checkAssignees } from "./assignee-guard"
 import { holdAssignees } from "./owner.service"
 import { clientFor, holdClientInUse } from "./client-in-use"
 import type { Prisma } from "@prisma/client"
-import { nextOccurrence } from "@/lib/recurrence"
+import { nextRepeat, seriesAfterEdit, type NextRepeat } from "@/lib/recurrence"
 import { canEditObligationDetails, obligationDetailsEditable } from "@/lib/obligation-edit"
 import { loggedAs } from "@/lib/client-session"
 import type { CreateObligationInput, EditObligationDetailsInput } from "../validations/obligation.schema"
@@ -67,8 +67,9 @@ export const CATCH_UP = 31
 const SETTLED_STATUSES = ['COMPLETED', 'APPROVED', 'AWAITING_RATING', 'REJECTED']
 
 /**
- * Repeating obligations whose next one isn't made yet, each with the deadline
- * it takes; `where` narrows which.
+ * Repeating obligations whose next one isn't made yet, each with what it
+ * takes, its deadline first (lib/recurrence.ts, nextRepeat); `where` narrows
+ * which. Never one whose repeating was stopped (§7.86).
  *
  * Overnight (`dueBy`, now): every one whose deadline has passed, whatever its
  * status, archived ones left out (LATER_CHANGES_PLAN.md §7.33, 33a): the
@@ -81,15 +82,19 @@ const SETTLED_STATUSES = ['COMPLETED', 'APPROVED', 'AWAITING_RATING', 'REJECTED'
  *
  * A next one keeps the one it was made from (`repeatOfId`), so it's made
  * once whatever its title becomes; one made before that link is matched by
- * its title, company and next deadline. nextOccurrence clamps months and
- * years instead of overflowing, and a recurrence with no next instance
- * yields null and is dropped rather than repeating its own deadline.
+ * its title, company, client and next deadline. Only one with no link of its
+ * own: another series' next of the same title and date, for another client,
+ * isn't this one's (§7.86). A date picked by hand is for one still to make,
+ * so it's matched with none. Months and years are clamped instead of
+ * overflowing, and a recurrence with no next instance yields null and is
+ * dropped rather than repeating its own deadline.
  */
 export async function stillToRecur(db: Prisma.TransactionClient, where: Prisma.ObligationWhereInput, dueBy?: Date) {
     const candidates = await db.obligation.findMany({
         where: {
             ...where,
             recurrence: { not: 'ONE_TIME' },
+            repeatStoppedAt: null,
             repeatedAs: { is: null },
             ...(dueBy ? { status: { not: 'ARCHIVED' }, deadline: { lte: dueBy } } : { status: { in: SETTLED_STATUSES } }),
         },
@@ -97,33 +102,37 @@ export async function stillToRecur(db: Prisma.TransactionClient, where: Prisma.O
         orderBy: { createdAt: 'asc' },
     })
     const due = candidates.flatMap(obl => {
-        const nextDeadline = nextOccurrence(new Date(obl.deadline), obl.recurrence)
-        return nextDeadline ? [{ obl, nextDeadline }] : []
+        const next = nextRepeat(obl)
+        return next ? [{ obl, next }] : []
     })
-    if (due.length === 0) return []
+    const usual = due.filter(({ obl }) => !obl.nextDeadline)
+    if (usual.length === 0) return due
     const made = await db.obligation.findMany({
-        where: { OR: due.map(p => ({ title: p.obl.title, companyId: p.obl.companyId, deadline: p.nextDeadline })) },
-        select: { title: true, companyId: true, deadline: true },
+        where: { repeatOfId: null, OR: usual.map(({ obl, next }) => ({ title: obl.title, companyId: obl.companyId, clientId: obl.clientId, deadline: next.deadline })) },
+        select: { title: true, companyId: true, clientId: true, deadline: true },
     })
-    return due.filter(({ obl, nextDeadline }) => !made.some(inst =>
-        inst.title === obl.title && inst.companyId === obl.companyId && inst.deadline.getTime() === nextDeadline.getTime()))
+    return due.filter(({ obl, next }) => !!obl.nextDeadline || !made.some(inst =>
+        inst.title === obl.title && inst.companyId === obl.companyId && inst.clientId === obl.clientId && inst.deadline.getTime() === next.deadline.getTime()))
 }
 
 type Db = Prisma.TransactionClient
 
 /**
  * A repeating obligation's next one, for these people: a new one made from
- * the last, its next deadline, Pending, linked to it so it's made once
- * (§7.33, 33a). By the overnight run, as the system's in the audit log, and
- * by marking someone an owner, who picks someone for their place in it.
+ * the last, its next deadline with what it keeps of the series (§7.86),
+ * Pending, linked to it so it's made once (§7.33, 33a). By the overnight run,
+ * as the system's in the audit log, and by marking someone an owner, who
+ * picks someone for their place in it.
  */
-export async function makeRepeat(db: Db, obl: { id: string; title: string; description: string; companyId: string | null; recurrence: Prisma.ObligationCreateInput['recurrence']; difficulty: number; clientId: string | null; createdById: string | null }, nextDeadline: Date, people: string[], by: { userId: string | null; superAdminId: string | null } = { userId: null, superAdminId: null }): Promise<string> {
+export async function makeRepeat(db: Db, obl: { id: string; title: string; description: string; companyId: string | null; recurrence: Prisma.ObligationCreateInput['recurrence']; difficulty: number; clientId: string | null; createdById: string | null }, next: NextRepeat, people: string[], by: { userId: string | null; superAdminId: string | null } = { userId: null, superAdminId: null }): Promise<string> {
     const created = await db.obligation.create({
         data: {
             title: obl.title,
             description: obl.description,
             companyId: obl.companyId,
-            deadline: nextDeadline,
+            deadline: next.deadline,
+            repeatBase: next.repeatBase,
+            repeatDay: next.repeatDay,
             recurrence: obl.recurrence,
             difficulty: obl.difficulty,
             // Its client, archived since or not, so it's still
@@ -141,7 +150,7 @@ export async function makeRepeat(db: Db, obl: { id: string; title: string; descr
     const { AuditLogService } = await import("./audit-log.service")
     await AuditLogService.log("CREATE_OBLIGATION", "OBLIGATION", created.id, {
         tx: db, ...by, companyId: obl.companyId,
-        ...changesOf(null, { title: obl.title, description: obl.description, deadline: nextDeadline, recurrence: obl.recurrence, difficulty: obl.difficulty, clientId: obl.clientId, assigneeIds: people }),
+        ...changesOf(null, { title: obl.title, description: obl.description, deadline: next.deadline, recurrence: obl.recurrence, difficulty: obl.difficulty, clientId: obl.clientId, assigneeIds: people }),
         links: [{ type: "OBLIGATION", id: obl.id }],
         details: { repeatOfId: obl.id },
     })
@@ -393,6 +402,8 @@ export class ObligationService {
             const deadline = new Date(input.deadline)
             const deadlineChanged = deadline.getTime() !== current.deadline.getTime()
             if (deadlineChanged && deadline < earliestDeadline()) throw new Error("DEADLINE_TOO_SOON")
+            // Stopped for good (§7.86): how often it repeats is no longer a choice.
+            if (current.repeatStoppedAt && input.recurrence !== current.recurrence) throw new Error("REPEAT_STOPPED")
             const clientId = input.clientId === undefined ? current.clientId : input.clientId
             if (clientId !== current.clientId) {
                 if (!can(session.user, "clients.view")) throw new Error("ACCESS_DENIED")
@@ -412,14 +423,17 @@ export class ObligationService {
                 return value(from) === value(to) ? [] : [[field, { from: value(from), to: value(to) }]]
             }))
             if (!Object.keys(changes).length) return { id, updatedAt: current.updatedAt }
+            // What it keeps of its series, and a next date picked by hand, as the edit leaves them (§7.86).
+            const series = seriesAfterEdit(current, { deadline, recurrence: input.recurrence })
+            const nextWas = current.nextDeadline?.toISOString() ?? null, nextIs = series.nextDeadline?.toISOString() ?? null
             const saved = await tx.obligation.update({
-                where: { id }, data: { ...data, ...(deadlineChanged && { remindedAt: null }),
+                where: { id }, data: { ...data, ...series, ...(deadlineChanged && { remindedAt: null }),
                     updatedAt: new Date(Math.max(Date.now(), current.updatedAt.getTime() + 1)) },
                 select: { id: true, updatedAt: true },
             })
             const { AuditLogService } = await import("./audit-log.service")
             await AuditLogService.log("UPDATE_OBLIGATION", "OBLIGATION", id, {
-                tx, ...loggedAs(session.user), details: { changes },
+                tx, ...loggedAs(session.user), details: { changes: { ...changes, ...(nextWas !== nextIs && { nextDeadline: { from: nextWas, to: nextIs } }) } },
             })
             const { NotificationService } = await import("./notification.service")
             await NotificationService.notifyMany(current.assignees.map(person => person.id), "OBLIGATION_EDITED",
@@ -720,11 +734,14 @@ export class ObligationService {
         if (!can(session.user, "obligations.delete")) throw new Error("ACCESS_DENIED")
 
         return await prisma.$transaction(async (tx) => {
-            // Held until it's gone, so its entry keeps it as it was last saved.
+            // The one it was made from first, the older before the newer, then it:
+            // held until it's gone, so its entry keeps it as it was last saved.
+            const before = (await tx.obligation.findUnique({ where: { id }, select: { repeatOfId: true } }))?.repeatOfId
+            if (before) await tx.$queryRaw`SELECT id FROM "Obligation" WHERE id = ${before} FOR UPDATE`
             await tx.$queryRaw`SELECT id FROM "Obligation" WHERE id = ${id} FOR UPDATE`
             const obligation = await tx.obligation.findUnique({
                 where: { id },
-                select: { status: true, difficulty: true, ratingDue: true, assignees: { select: { id: true, teamLeaderId: true } }, attachments: true, companyId: true, title: true, description: true, deadline: true, extendedTo: true, recurrence: true, clientId: true }
+                select: { status: true, difficulty: true, ratingDue: true, assignees: { select: { id: true, teamLeaderId: true } }, attachments: true, companyId: true, title: true, description: true, deadline: true, extendedTo: true, recurrence: true, clientId: true, repeatOfId: true, repeatStoppedAt: true, repeatedAs: { select: { id: true } } }
             })
 
             if (!obligation) throw new Error("OBLIGATION_NOT_FOUND")
@@ -772,6 +789,13 @@ export class ObligationService {
             }
 
             await tx.obligation.delete({ where: { id } })
+            // The one before it in its series takes its place (§7.86): linked to the
+            // next, so the overnight run doesn't make this one again in the middle,
+            // and stopped when this one was, so a stopped series never starts again.
+            if (obligation.repeatOfId) {
+                if (obligation.repeatedAs) await tx.obligation.update({ where: { id: obligation.repeatedAs.id }, data: { repeatOfId: obligation.repeatOfId } })
+                else if (obligation.repeatStoppedAt) await tx.obligation.update({ where: { id: obligation.repeatOfId }, data: { repeatStoppedAt: obligation.repeatStoppedAt } })
+            }
             // Its people are told, with nothing to open (§7.33, 33a).
             await tell(tx, obligation.assignees.map(a => a.id), userId, 'OBLIGATION_DELETED', 'notice_obligation_deleted', { title: obligation.title }, null)
 
@@ -879,20 +903,20 @@ export class ObligationService {
                 await tx.$queryRaw`SELECT id FROM "Obligation" WHERE id = ${originalId} FOR NO KEY UPDATE`
                 const [current] = await stillToRecur(tx, { id: originalId }, dueBy)
                 if (!current) return null
-                const { obl, nextDeadline } = current
+                const { obl } = current
                 const owners = await holdAssignees(tx, obl.assignees.map(a => a.id))
                 const people = obl.assignees.map(a => a.id).filter(id => !owners.has(id))
                 if (people.length === 0 && owners.size > 0) return null
                 // A series behind catches up in this run (LATER_CHANGES_PLAN.md
                 // §7.39): each missed one made from the one before it, until the
                 // newest is still ahead, at most CATCH_UP a run.
-                let id = await makeRepeat(tx, obl, nextDeadline, people)
-                let deadline: Date | null = nextDeadline
+                let next: NextRepeat | null = current.next
+                let id = await makeRepeat(tx, obl, next, people)
                 const now = Date.now()
-                for (let count = 1; count < CATCH_UP && deadline.getTime() <= now; count++) {
-                    deadline = nextOccurrence(deadline, obl.recurrence)
-                    if (!deadline) break
-                    id = await makeRepeat(tx, { ...obl, id }, deadline, people)
+                for (let count = 1; count < CATCH_UP && next.deadline.getTime() <= now; count++) {
+                    next = nextRepeat({ ...next, recurrence: obl.recurrence })
+                    if (!next) break
+                    id = await makeRepeat(tx, { ...obl, id }, next, people)
                 }
                 return { id, people, title: obl.title }
             }).catch((error: { code?: string }) => {

@@ -25,17 +25,15 @@ export const RECURRENCE_STYLE: Record<string, { bg: string; color: string; label
  * DAILY and WEEKLY need no clamping: `setDate` rolls across month and year
  * boundaries correctly, since every day and every week is a fixed length.
  *
- * One caveat the clamp cannot fix: each instance is computed from the previous
- * instance's deadline, and nothing records the day-of-month the series was
- * created with. So a 31 January series becomes 28 February and then stays on
- * the 28th — it does not climb back to the 31st in March. That is strictly
- * better than skipping February and drifting to the 3rd forever, but restoring
- * the original day would need an anchor stored on the obligation.
+ * `day` is the day of the month the series keeps (LATER_CHANGES_PLAN.md
+ * §7.86): a monthly or yearly one counts to it, clamped to the month's last.
+ * Without it, the deadline's own day is all there is, so a 31 January series
+ * becomes 28 February and then stays on the 28th.
  *
  * Returns null for a recurrence with no next instance, so a caller cannot
  * mistake "does not recur" for "recurs today".
  */
-export function nextOccurrence(deadline: Date, recurrence: string): Date | null {
+export function nextOccurrence(deadline: Date, recurrence: string, day?: number | null): Date | null {
     switch (recurrence) {
         case 'DAILY': {
             const next = new Date(deadline.getTime())
@@ -47,8 +45,94 @@ export function nextOccurrence(deadline: Date, recurrence: string): Date | null 
             next.setDate(next.getDate() + 7)
             return next
         }
-        case 'MONTHLY': return addMonths(deadline, 1)
-        case 'YEARLY': return addYears(deadline, 1)
+        case 'MONTHLY': return onDay(addMonths(deadline, 1), day)
+        case 'YEARLY': return onDay(addYears(deadline, 1), day)
         default: return null
     }
+}
+
+/** That day of the date's own month, or the month's last when it's shorter. */
+function onDay(date: Date, day?: number | null): Date {
+    if (!day) return date
+    const result = new Date(date.getTime())
+    result.setDate(1)
+    const last = new Date(result.getFullYear(), result.getMonth() + 1, 0).getDate()
+    result.setDate(Math.min(day, last))
+    return result
+}
+
+/** What an obligation keeps about its series (LATER_CHANGES_PLAN.md §7.86), dates as read or as sent to the page. */
+export type Repeating = {
+    deadline: Date | string
+    recurrence?: string | null
+    repeatStoppedAt?: Date | string | null
+    nextDeadline?: Date | string | null
+    repeatBase?: Date | string | null
+    repeatDay?: number | null
+}
+
+/** The next one: its deadline, and what it keeps about the series in its turn. */
+export type NextRepeat = { deadline: Date; repeatBase: Date | null; repeatDay: number | null }
+
+/** Whether a series keeps a day of the month: a daily or weekly one doesn't. */
+const keepsDay = (recurrence: string | null | undefined) => recurrence === 'MONTHLY' || recurrence === 'YEARLY'
+
+/** The day of the month its series keeps: the one it was given, or its deadline's. */
+const dayKept = (item: Repeating) => keepsDay(item.recurrence) ? item.repeatDay ?? new Date(item.deadline).getDate() : null
+
+/**
+ * The date the series itself comes to next, whether or not the next one was
+ * moved off it: counted from this one's own usual date, when only it was
+ * moved, to the first after its deadline. Null when it doesn't repeat.
+ */
+export function usualNext(item: Repeating): Date | null {
+    if (!item.recurrence) return null
+    // Picked by hand: the date it replaced, or, moved from then on, the date itself.
+    if (item.nextDeadline) return new Date(item.repeatBase ?? item.nextDeadline)
+    const deadline = new Date(item.deadline)
+    const day = dayKept(item)
+    let next = nextOccurrence(new Date(item.repeatBase ?? deadline), item.recurrence, day)
+    while (next && next.getTime() <= deadline.getTime()) next = nextOccurrence(next, item.recurrence, day)
+    return next
+}
+
+/**
+ * The next one of a repeating obligation (LATER_CHANGES_PLAN.md §7.86): the
+ * date picked for it by hand, or the series' own. It carries the day of the
+ * month the series keeps, and, moved on its own, its usual date, so the one
+ * after it is back on the series'. Null once stopped, or when it doesn't
+ * repeat.
+ */
+export function nextRepeat(item: Repeating): NextRepeat | null {
+    if (item.repeatStoppedAt) return null
+    const usual = usualNext(item)
+    if (!usual || !nextOccurrence(usual, item.recurrence ?? '')) return null
+    if (!item.nextDeadline) return { deadline: usual, repeatBase: null, repeatDay: dayKept(item) }
+    return { deadline: new Date(item.nextDeadline), repeatBase: item.repeatBase ? usual : null, repeatDay: dayKept(item) }
+}
+
+/**
+ * What an obligation keeps about its series once its own deadline or how
+ * often it repeats is edited (LATER_CHANGES_PLAN.md §7.86). Repeating
+ * differently, it starts over from its deadline. Only the time changed, the
+ * dates kept take it too. On another day, a next one picked by hand stays as
+ * picked while it's still after the deadline; otherwise the series goes on
+ * from the new day, as it did before any of this was kept.
+ */
+export function seriesAfterEdit(item: Repeating, to: { deadline: Date; recurrence: string }): Required<Pick<NextRepeat, 'repeatBase' | 'repeatDay'>> & { nextDeadline: Date | null } {
+    const from = new Date(item.deadline)
+    const kept = {
+        nextDeadline: item.nextDeadline ? new Date(item.nextDeadline) : null,
+        repeatBase: item.repeatBase ? new Date(item.repeatBase) : null,
+        repeatDay: item.repeatDay ?? null,
+    }
+    if (to.recurrence !== item.recurrence) return { nextDeadline: null, repeatBase: null, repeatDay: null }
+    if (to.deadline.getTime() === from.getTime()) return kept
+    if (to.deadline.toDateString() === from.toDateString()) {
+        const by = to.deadline.getTime() - from.getTime()
+        const moved = (date: Date | null) => date && new Date(date.getTime() + by)
+        return { ...kept, nextDeadline: moved(kept.nextDeadline), repeatBase: moved(kept.repeatBase) }
+    }
+    if (kept.nextDeadline && kept.nextDeadline.getTime() > to.deadline.getTime()) return kept
+    return { nextDeadline: null, repeatBase: null, repeatDay: null }
 }

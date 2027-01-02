@@ -15,6 +15,7 @@ export const PUT = withStandardHandler(async (_req, session, json, { params }) =
             case "OBLIGATION_NOT_FOUND": return ApiResponse.notFound("Obligation not found")
             case "OBLIGATION_CHANGED": return ApiResponse.refused(409, "It changed meanwhile; please reload it", error.message)
             case "OBLIGATION_DETAILS_LOCKED": return ApiResponse.refused(409, "This obligation is closed to edits", error.message)
+            case "REPEAT_STOPPED": return ApiResponse.refused(409, "Its repeating was stopped, so how often it repeats can't be changed", error.message)
             case "DEADLINE_TOO_SOON": return ApiResponse.refused(400, "Deadline must be at least 3 hours from now", error.message)
             case "CLIENT_NOT_FOUND":
             case "CROSS_COMPANY_CLIENT_FORBIDDEN":

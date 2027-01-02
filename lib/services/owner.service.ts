@@ -194,11 +194,11 @@ export class OwnerService {
                     if (picked.includes(userId)) throw new OwnerRefused("OWNER_ALTERNATE_INVALID")
                     const found = await tx.user.count({ where: { id: { in: picked }, companyId, status: { notIn: ["DELETED", "ARCHIVED"] } } })
                     if (found !== picked.length || (await holdAssignees(tx, picked)).size > 0) throw new OwnerRefused("OWNER_ALTERNATE_INVALID")
-                    for (const { obl, nextDeadline } of repeating) {
+                    for (const { obl, next } of repeating) {
                         const others = obl.assignees.map(a => a.id).filter(id => id !== userId)
                         const owners = await holdAssignees(tx, others)
                         const people = [...new Set([...others.filter(id => !owners.has(id)), alternates[obl.id]])]
-                        madeFor.push({ id: await makeRepeat(tx, obl, nextDeadline, people, by), people, title: obl.title })
+                        madeFor.push({ id: await makeRepeat(tx, obl, next, people, by), people, title: obl.title })
                     }
                 }
             }
