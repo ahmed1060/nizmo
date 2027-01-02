@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs"
  */
 
 type Row = Record<string, any>
-const state = vi.hoisted(() => ({ rows: [] as Row[], logged: [] as Row[], made: 0 }))
+const state = vi.hoisted(() => ({ rows: [] as Row[], logged: [] as Row[], made: 0, onLock: null as ((sql: string) => void) | null }))
 
 vi.mock("@/lib/prisma", () => {
     const is = (have: any, want: any): boolean => {
@@ -43,7 +43,7 @@ vi.mock("@/lib/prisma", () => {
             for (const row of state.rows) if (row.repeatOfId === where.id) row.repeatOfId = null
         },
     }
-    const db: Row = { obligation, user: { update: async () => {} }, $queryRaw: async () => [] }
+    const db: Row = { obligation, user: { update: async () => {} }, $queryRaw: async (sql: TemplateStringsArray) => { state.onLock?.(sql.join("?")); return [] } }
     db.$transaction = async (run: (tx: Row) => unknown) => run(db)
     return { prisma: db }
 })
@@ -77,6 +77,7 @@ beforeEach(() => {
     state.rows = []
     state.logged = []
     state.made = 0
+    state.onLock = null
     return () => { vi.useRealTimers() }
 })
 
@@ -154,6 +155,16 @@ describe("deleting one of a series", () => {
         expect(left()).toEqual([["nov", null, null], ["jan", "nov", "2027-01-02"]])
         expect(await overnight("2027-04-01")).toEqual([])
         expect(deadlines()).toEqual(["2026-11-20", "2027-01-20"])
+    })
+
+    it("keeps the next one's last edit, one saved as the delete waited for it too (found by Codex on #687)", async () => {
+        row("nov", "2026-11-20")
+        row("dec", "2026-12-20", { repeatOfId: "nov" })
+        const jan = row("jan", "2027-01-20", { repeatOfId: "dec" })
+        // Held before it's read, so an edit of it is saved before the lock is had, or waits for the delete.
+        state.onLock = sql => { if (sql.includes('"repeatOfId" = ?')) jan.updatedAt = at("2027-01-02") }
+        await (await service()).ObligationService.delete("dec", admin)
+        expect([jan.repeatOfId, jan.updatedAt.toISOString()]).toEqual(["nov", at("2027-01-02").toISOString()])
     })
 
     it("leaves the others as they were when it's the first, or still repeats", async () => {

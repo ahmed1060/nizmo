@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest"
+import { afterEach, describe, it, expect } from "vitest"
 import { nextOccurrence, nextRepeat, RECURRENCE_STYLE, seriesAfterEdit, usualNext, type Repeating } from "./recurrence"
 
 const d = (s: string) => new Date(s + "T09:00:00.000Z")
@@ -40,7 +40,7 @@ describe("MONTHLY clamps instead of skipping the short month", () => {
         for (let day = 1; day <= 31; day++) {
             const start = new Date(Date.UTC(2026, 0, day, 9))
             const next = nextOccurrence(start, "MONTHLY")!
-            expect(next.getMonth()).toBe(1) // February, never March
+            expect(next.getUTCMonth()).toBe(1) // February, never March
         }
     })
 })
@@ -148,6 +148,25 @@ describe("the day of the month a series keeps (LATER_CHANGES_PLAN.md §7.86)", (
 
     it("isn't kept by a daily or weekly one", () => {
         for (const recurrence of ["DAILY", "WEEKLY"]) expect(nextRepeat({ deadline: d("2027-01-31"), recurrence })!.repeatDay).toBeNull()
+    })
+})
+
+describe("the clock it's counted on (found by Codex on #687)", () => {
+    const zone = process.env.TZ
+    afterEach(() => { if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone })
+
+    it("is UTC's in a browser too, whatever its own, so a page says the date the overnight run makes", () => {
+        for (const there of ["UTC", "Africa/Cairo", "America/New_York", "Pacific/Auckland"]) {
+            process.env.TZ = there
+            // Midnight in Cairo: 1 March there, 28 February in UTC.
+            const midnight = { deadline: "2027-02-28T22:00:00.000Z", recurrence: "MONTHLY", repeatDay: 31 }
+            expect(nextRepeat(midnight)!.deadline.toISOString(), there).toBe("2027-03-31T22:00:00.000Z")
+            expect(nextRepeat({ ...midnight, repeatDay: null })!.repeatDay, there).toBe(28)
+            // Across the start of summer time there, the same time of day.
+            expect(nextRepeat({ deadline: "2027-04-28T22:00:00.000Z", recurrence: "WEEKLY" })!.deadline.toISOString(), there).toBe("2027-05-05T22:00:00.000Z")
+            const edited = seriesAfterEdit({ ...midnight, nextDeadline: "2027-04-02T22:00:00.000Z" }, { deadline: new Date("2027-02-28T20:00:00.000Z"), recurrence: "MONTHLY" })
+            expect(edited.nextDeadline!.toISOString(), there).toBe("2027-04-02T20:00:00.000Z")
+        }
     })
 })
 
