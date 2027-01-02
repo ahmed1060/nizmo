@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs"
  */
 
 type Row = Record<string, any>
-const state = vi.hoisted(() => ({ rows: [] as Row[], logged: [] as Row[], made: 0, onLock: null as ((sql: string) => void) | null }))
+const state = vi.hoisted(() => ({ rows: [] as Row[], logged: [] as Row[], made: 0, onLock: null as ((sql: string, id: string) => void) | null }))
 
 vi.mock("@/lib/prisma", () => {
     const is = (have: any, want: any): boolean => {
@@ -43,7 +43,7 @@ vi.mock("@/lib/prisma", () => {
             for (const row of state.rows) if (row.repeatOfId === where.id) row.repeatOfId = null
         },
     }
-    const db: Row = { obligation, user: { update: async () => {} }, $queryRaw: async (sql: TemplateStringsArray) => { state.onLock?.(sql.join("?")); return [] } }
+    const db: Row = { obligation, user: { update: async () => {} }, $queryRaw: async (sql: TemplateStringsArray, id: string) => { state.onLock?.(sql.join("?"), id); return [] } }
     db.$transaction = async (run: (tx: Row) => unknown) => run(db)
     return { prisma: db }
 })
@@ -165,6 +165,24 @@ describe("deleting one of a series", () => {
         state.onLock = sql => { if (sql.includes('"repeatOfId" = ?')) jan.updatedAt = at("2027-01-02") }
         await (await service()).ObligationService.delete("dec", admin)
         expect([jan.repeatOfId, jan.updatedAt.toISOString()]).toEqual(["nov", at("2027-01-02").toISOString()])
+    })
+
+    it("starts again when the one before it is deleted as it waits, so the older one is held before it's read (found by Codex on #687)", async () => {
+        const nov = row("nov", "2026-11-20")
+        row("dec", "2026-12-20", { repeatOfId: "nov" })
+        const jan = row("jan", "2027-01-20", { repeatOfId: "dec", repeatStoppedAt: at("2027-01-01") })
+        const held: string[] = []
+        state.onLock = (sql, id) => {
+            if (sql.includes('WHERE id = ?')) held.push(id)
+            // December's own delete is done by the time January's lock is had.
+            if (id === "jan" && jan.repeatOfId === "dec") { state.rows = state.rows.filter(r => r.id !== "dec"); jan.repeatOfId = "nov" }
+            // And November is edited before it's held.
+            if (id === "nov") nov.updatedAt = at("2027-01-02")
+        }
+        await (await service()).ObligationService.delete("jan", admin)
+        expect(held).toEqual(["dec", "jan", "nov", "jan"])
+        expect(left()).toEqual([["nov", null, "2027-01-01"]])
+        expect(nov.updatedAt.toISOString()).toBe(at("2027-01-02").toISOString())
     })
 
     it("leaves the others as they were when it's the first, or still repeats", async () => {
