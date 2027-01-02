@@ -166,7 +166,7 @@ describe("an obligation's client, as the server takes it", () => {
         // Made by makeRepeat, the overnight run's and marking an owner's alike (§7.33, 33a).
         const repeat = service.slice(service.indexOf("export async function makeRepeat"), service.indexOf("async function approversOf"))
         expect(repeat).toContain("clientId: obl.clientId,")
-        expect(service.slice(service.indexOf("static async processRecurrentObligations"))).toContain("await makeRepeat(tx, obl, nextDeadline, people)")
+        expect(service.slice(service.indexOf("static async processRecurrentObligations"))).toContain("await makeRepeat(tx, obl, next, people)")
     })
 
     it("isn't changed by an update", () => {

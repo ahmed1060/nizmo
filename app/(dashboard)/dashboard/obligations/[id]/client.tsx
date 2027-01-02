@@ -516,7 +516,7 @@ export default function ObligationDetailClient({ obligation, now, userId, userNa
                     </> : <DueDate overdue={isOverdue}><SafeDate date={obligation.deadline} locale={locale} showTime /></DueDate> },
                     // When it was handed in, while it's handed in or decided; late, after its deadline as set (§7.34, 34a-3).
                     ...(handedIn ? [{ label: t('handed_in_label'), value: <><SafeDate date={handedIn} locale={locale} showTime />{handedInLate(obligation) && <>{locale === 'ar' ? '، ' : ', '}<span className="ui-hint-waiting">{t('handed_in_late')}</span></>}</> }] : []),
-                    ...(recurrence ? [{ label: t('recurrence_label'), value: t(recurrence.labelKey as TranslationKey) }] : []),
+                    ...(recurrence ? [{ label: t('recurrence_label'), value: obligation.repeatStoppedAt ? t('recurrence_stopped').replace('{often}', t(recurrence.labelKey as TranslationKey)) : t(recurrence.labelKey as TranslationKey) }] : []),
                     // Its points as they were typed, for work approved before ratings came in; rated work's are its ratings (§7.6).
                     ...(holdsTypedPoints(obligation.status, !!obligation.ratingDue) ? [{ label: t('points_label_plural'), value: countOf(t, locale, obligation.difficulty ?? 0, 'pts') }] : []),
                     { label: t('assignees_label'), value: <bdi>{new Intl.ListFormat(locale === 'ar' ? 'ar' : 'en', { type: 'conjunction' }).format(names)}</bdi> },

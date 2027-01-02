@@ -53,7 +53,7 @@ describe("obligations", () => {
     it("keep the next of a repeating one as the system's, from the one it follows", async () => {
         const { makeRepeat } = await import("./services/obligation.service")
         const last = { id: "o1", title: "VAT return", description: "File it", companyId: "c1", recurrence: "MONTHLY" as const, difficulty: 3, clientId: null, createdById: "a1" }
-        await makeRepeat(db, last, new Date("2027-01-31T12:00:00Z"), ["e1"])
+        await makeRepeat(db, last, { deadline: new Date("2027-01-31T12:00:00Z"), repeatBase: null, repeatDay: 31 }, ["e1"])
         expect(logged).toEqual([{
             action: "CREATE_OBLIGATION", entityType: "OBLIGATION", entityId: "obligation-new", inTx: true, companyId: "c1", userId: null, superAdminId: null,
             after: { title: "VAT return", description: "File it", deadline: "2027-01-31T12:00:00.000Z", recurrence: "MONTHLY", difficulty: 3, clientId: null, assigneeIds: ["e1"] },

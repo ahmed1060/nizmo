@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
 import { createElement as h, Fragment, type ReactNode } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { readFileSync } from "node:fs"
+import { ar } from "./translations/ar"
+import { en } from "./translations/en"
 
 /**
  * Extending an obligation's deadline on its page (LATER_CHANGES_PLAN.md
@@ -98,6 +100,14 @@ describe("Extend deadline on an obligation's page", () => {
     })
 })
 
+describe("how often it repeats, on an obligation's page", () => {
+    it("says its renewal was stopped once it was (§7.86)", async () => {
+        expect(await page(obligation({ recurrence: "MONTHLY" }))).not.toContain("recurrence_stopped")
+        expect(await page(obligation({ recurrence: "MONTHLY", repeatStoppedAt: "2026-10-29T07:00:00Z" }))).toContain("recurrence_stopped")
+        for (const words of [en, ar]) expect(words.recurrence_stopped).toContain("{often}")
+    })
+})
+
 describe("the Extend the deadline dialog", () => {
     // The browser's clock, as the page draws it: the dialog reads it as it opens (review on PR 477).
     beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(NOW) })
@@ -142,6 +152,14 @@ describe("the Extend the deadline dialog", () => {
         const again = await dialog(obligation({ recurrence: "WEEKLY", deadline: "2026-10-20T07:00:00Z", extendedTo: "2026-10-29T07:00:00Z" }))
         expect(again).toContain("obligation_extend_next_first")
         expect(again).toContain("2026-10-27T07:00:00.000Z")
+    })
+
+    it("goes by the date picked for the next one, and says nothing once its renewal is stopped (§7.86)", async () => {
+        const picked = await dialog(obligation({ recurrence: "MONTHLY", nextDeadline: "2026-10-31T07:00:00Z" }))
+        expect(picked).toContain("obligation_extend_next_first")
+        expect(picked).toContain("2026-10-31T07:00:00.000Z")
+        expect(await dialog(obligation({ recurrence: "DAILY", nextDeadline: "2026-11-20T07:00:00Z" }))).not.toContain("obligation_extend_next_first")
+        expect(await dialog(obligation({ recurrence: "DAILY", repeatStoppedAt: "2026-10-29T07:00:00Z" }))).not.toContain("obligation_extend_next_first")
     })
 })
 

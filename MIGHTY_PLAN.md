@@ -5,8 +5,8 @@ word, with a status for each point. New plans go in it too. It was put together
 on 31 December 2026, from `main` at `4b57c297`, and the 14 files it came from
 were then deleted.
 
-It holds 1818 points: 1412 done, and 153 pieces of work still open (§2).
-Of the ones done, 71 are verified and 1341 aren't yet.
+It holds 1821 points: 1413 done, and 155 pieces of work still open (§2).
+Of the ones done, 71 are verified and 1342 aren't yet.
 
 ## 1. How to read it
 
@@ -62,7 +62,7 @@ View raw, or in an editor.
 
 | Plan | Points | Done | In progress | Not started | Dropped | Info | Done and verified |
 |---|---|---|---|---|---|---|---|
-| `LATER_CHANGES_PLAN.md` | 489 | 395 | 6 | 41 | 37 | 10 | 37 |
+| `LATER_CHANGES_PLAN.md` | 492 | 396 | 7 | 42 | 37 | 10 | 37 |
 | `THIRD_CHANGES_PLAN.md` | 38 | 22 | 2 | 7 | 3 | 4 | 0 |
 | `TAX_SERVER_PLAN.md` | 38 | 27 | 2 | 7 | 1 | 1 | 0 |
 | `TAX_SERVER_BUILD_PLAN.md` | 31 | 20 | 2 | 8 | 0 | 1 | 0 |
@@ -77,7 +77,7 @@ View raw, or in an editor.
 | `UI_PLAN.md` | 420 | 389 | 1 | 0 | 10 | 20 | 7 |
 | `mobile/RELEASE_PLAN.md` | 52 | 4 | 5 | 41 | 0 | 2 | 0 |
 | Everything else (§5.15) | 35 | 27 | 2 | 2 | 2 | 2 | 1 |
-| **All** | 1818 | 1412 | 31 | 169 | 122 | 84 | 71 |
+| **All** | 1821 | 1413 | 32 | 170 | 122 | 84 | 71 |
 
 ## 2. What's open now
 
@@ -116,6 +116,11 @@ is listed once. The first groups are in the owner's order.
 - **Not started** · THIRD_CHANGES_PLAN.md §1.6 · try-chrome-offer: Try on a preview: Chrome offers to install after a sign-in that doesn't reload the page
 - **Not started** · THIRD_CHANGES_PLAN.md §1.6 · try-other-sign-in: Try on a preview: another sign-in, or signing out, leaves an installed copy working
 - **Not started** · THIRD_CHANGES_PLAN.md §1.6 · notification-icon: A notification's own icon on Android and computers becomes the company's. "Found, not in this work"; nobody asked for it yet
+
+### The renewals register (2)
+
+- **In progress** · LATER_CHANGES_PLAN.md §7.86: The renewals register: what repeats, its next date, and stopping it. In two parts, the first built
+- **Not started** · LATER_CHANGES_PLAN.md §7.86 · register: The button, the page, its filters, and changing or stopping one or several. The second part; its mockup is approved
 
 ### Fake locations (a trial that only watches came first; the rest waits for what it shows) (15)
 
@@ -311,6 +316,8 @@ their own tries until they ask for this list, then to go through it one by one.
   approving it again (§7.85).
 - An employee's notices of their payslip, in the bell and on a phone, as its
   month is approved and after one is approved again (§7.85).
+- An obligation of the 30th or 31st back on its day in March, after the one on 28
+  February (§7.86).
 - Leave deducted in its own month, and leave after a contract's end (§7.68 and
   §7.70, #590, #592).
 - Moving a task to other people, and a removed person's part (§7.63).
@@ -1009,6 +1016,9 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | §7.85 · spent-month | Done | No | An expense paid on a payslip goes to the payroll month it was spent in | lib/expense-payslip.ts, ExpenseService.payslipMonthOf. one already on a payslip month stays on it |
 | §7.85 · rollbacks | Done | No | The Super Admin rolls back an approval or a Mark as paid, from the audit log | lib/services/rollback-payroll.ts, EntryRollback.tsx. no database change; not seen in a browser |
 | §7.85 · payslip-notices | Done | No | Employees are told their payslip is ready, or amended | lib/services/payslip-notices.ts; a column, PayrollRun.payslipsBefore. not seen in a browser or on a phone |
+| §7.86 | In progress | No | The renewals register: what repeats, its next date, and stopping it | in two parts, the first built. the mockup approved on 2 January 2027 |
+| §7.86 · series | Done | No | A repeating obligation keeps its stop, a next date picked by hand, and its day of the month | #687; lib/recurrence.ts nextRepeat, lib/obligation-renewals.test.ts; four columns on Obligation. its database tests weren't run |
+| §7.86 · register | Not started | No | The button, the page, its filters, and changing or stopping one or several | the second part. no database change |
 | Not here | Info | - | The client portal's later ideas are kept in the client portal plan | 6370 points to CLIENT_PORTAL_PLAN.md section 13. its five ideas get their rows there |
 | Change log | Info | - | Change log of the later changes, 21 November to 28 December | 6374-8185, read in full; entries on numbered sections are covered by those sections' rows. last entry is #646 (28 Dec). #647 to #652 aren't in it |
 | log 2026-11-22 #368 | Done | No | The person filter on four lists asks for names only when the viewer may see employees | #368 merged 22 Nov; components/filters/useEmployeeOptions.ts, lib/person-filter.test.ts. also written in UI_PLAN.md 6857. Found by the builder's walk-through, not by a user |
@@ -9339,6 +9349,63 @@ in the bell and on their devices, and the notice opens it. Never the amount.
   company shows payslips. The lock screen says a payslip is ready or was
   amended, without its month.
 
+### LATER_CHANGES_PLAN.md §7.86 The renewals register: what repeats, its next date, and stopping it
+
+> **Status: In progress** · **Verified: No**
+
+The owner, on a call on 2 January 2027: a button on Obligations opening a page
+«لإدارة التجديدات بس», for managing renewals only. Stopping one is for good:
+it never renews again, and nothing already made is deleted. Its mockup and plan
+were approved the same day. In two parts, each merged on the owner's word; the
+first adds the database's columns, with a yes of its own.
+
+**1. What a series keeps (built, no screen of its own).** Four empty columns on
+`Obligation`, read by `lib/recurrence.ts` (`nextRepeat`) wherever the next one
+is worked out: the overnight run, marking someone an owner, and the warning as
+a deadline is extended.
+
+- **Stopped for good** (`repeatStoppedAt`): no next one is ever made, and no one
+  is asked for in its place when somebody is marked an owner. The obligation
+  there is stays as it is, to be done and approved. Its page says «شهرياً، وتوقف
+  تجديده», and Edit shows how often it repeated without letting it be changed.
+- **A next date picked by hand** (`nextDeadline`), made when this one's deadline
+  passes, as any next one is. From then on, the series goes on from it; for the
+  next one only, `repeatBase` keeps the usual date it replaced, so the one after
+  is the first of the usual dates after it. Monthly on the 20th, moved to 25
+  February: then 25 March, or, for that one only, 20 March.
+- **The day of the month** (`repeatDay`): one on the 30th or 31st is on the last
+  day of February and then back on its day (30 January, 28 February, 30 March),
+  where it used to stay on the 28th. Yearly on 29 February too. An obligation
+  from before this keeps its own deadline's day, so nothing is filled in.
+- **Editing its deadline:** a new time of day is taken by the dates kept. Moved
+  to another day, a next date picked by hand stays while it's still after the
+  deadline; otherwise the series goes on from the new day, as it did. Repeating
+  differently, it starts over from its deadline.
+- **Deleting one:** the newest of a stopped series leaves the one before it
+  stopped. One in the middle leaves the two around it linked, so it isn't made
+  again overnight, as it was before this.
+- **Two clients' obligations of the same title and date** each get their next
+  one. An obligation from before the link between the two (§7.33, 33a) is still
+  matched by title, company and date, and now by client too, and only with one
+  that follows none.
+
+**2. The register (next).** A button on Obligations beside the archive, for
+whoever may add or edit obligations, and its page, «سجل التجديدات»: every series
+still renewing, the soonest first, with the obligation, its people, its deadline
+now and its next renewal; a search, filters by employee and client; on each, and
+on several at once, Change date and Stop renewal. Decided by the owner:
+
+- Changing a date asks each time: the next one and those after it, or the next
+  one only.
+- One date for all those picked, with no warning that theirs differ.
+- The employee isn't told of a change or a stop: the one they have doesn't
+  change, and the next one tells them as it always did.
+- Whoever holds Edit obligations' details over an obligation may change or stop
+  it, a team's reaching the team's only. Each goes in the audit log.
+
+**Not in it:** adding or editing an obligation there, pausing and starting
+again, and tasks.
+
 ## LATER_CHANGES_PLAN.md: Not here
 
 > **Status: Info** · **Verified: -**
@@ -11214,6 +11281,9 @@ in the bell and on their devices, and the notice opens it. Never the amount.
   screen, a file is handed to the phone's share sheet, which closes back to the
   page, where iOS left no way back. A window shows the file being written while it
   comes (2 January). No migration.
+- **2027-01-02:** §7.86 added, the renewals register, its mockup approved by the
+  owner, and its first part built (#687): what a repeating obligation keeps of
+  its series.
 <!-- END LATER_CHANGES_PLAN.md -->
 
 <!-- BEGIN THIRD_CHANGES_PLAN.md -->

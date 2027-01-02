@@ -46,6 +46,23 @@ it("prefills the existing obligation in the shared form and omits reassignment",
     expect(html).not.toContain("assignees_label")
 })
 
+it("shows how often a stopped one repeated, not to be changed, and says why (LATER_CHANGES_PLAN.md §7.86)", async () => {
+    viewer.manages = true
+    const { default: ObligationForm } = await import("@/components/obligations/ObligationForm")
+    const draw = (repeatStopped: boolean) => renderToStaticMarkup(h(ObligationForm, { initial: {
+        id: "o1", title: "Collect the accounts", description: "Bring current statements",
+        deadline: "2027-01-10T09:00:00.000Z", updatedAt: "2026-12-06T16:00:00.000Z",
+        difficulty: 4, recurrence: "MONTHLY", clientId: null, clientLabel: null, companyId: "c1", repeatStopped,
+    } }))
+    const radios = (html: string) => html.match(/<input[^>]*type="radio"[^>]*>/g) ?? []
+    expect(radios(draw(true))).toHaveLength(5)
+    expect(radios(draw(true)).every(r => r.includes("disabled"))).toBe(true)
+    expect(radios(draw(true)).find(r => r.includes("checked"))).toContain('value="MONTHLY"')
+    expect(draw(true)).toContain("obligation_edit_repeat_stopped")
+    expect(radios(draw(false)).some(r => r.includes("disabled"))).toBe(false)
+    expect(draw(false)).not.toContain("obligation_edit_repeat_stopped")
+})
+
 describe("Add obligation", () => {
     it("has the page header, with the way back to the Obligations list", async () => {
         const html = await form()

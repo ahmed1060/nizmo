@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2027-01-02",
+        prs: [687],
+        en: "The first part of the renewals register: a repeating obligation can now keep that its renewal was stopped, a date picked for its next one, and its day of the month. Nothing on screen sets the first two yet; the page that does comes next. Deleting one in the middle of a series no longer has it made again overnight, and two clients' obligations with the same title and date each get their next one. One migration adds four empty columns to obligations; no new permission.",
+        ar: "الجزء الأول من سجل التجديدات: أصبح الالتزام المتكرر يحفظ توقف تجديده، وموعدًا يُحدَّد للتجديد القادم، ويومه من الشهر. ولا توجد شاشة تضبط الأول والثاني بعد، وصفحتهما هي الجزء التالي. ولم يعد حذف التزام من وسط سلسلة متكررة يعيد إنشاءه ليلًا، وأصبح التزاما عميلين بالعنوان والموعد نفسيهما يتجددان كلاهما. ترحيل واحد يضيف أربعة أعمدة فارغة إلى الالتزامات، بلا صلاحية جديدة.",
+    },
+    {
+        on: "2027-01-02",
         prs: [689],
         en: "In Fingerprint terminals, an agent's row now says how many of its scans were refused. Pressing it lists them, each with its reason; damaged records with no known owner are one line with Download Excel, which has a row for each as it came. Each is kept for 60 days and counts nowhere. Damaged records no longer count as waiting to send. Whoever reaches the card sees it. One migration adds an empty table; no new permission, and the agent needs no update.",
         ar: "في أجهزة البصمة، أصبح سطر برنامج المزامنة يعرض عدد بصماته المرفوضة. وبالضغط عليه تظهر كل بصمة وسبب رفضها، أما السجلات التالفة التي لا يُعرف صاحبها فتظهر في سطر واحد معه تنزيل ملف Excel، وفيه صف لكل سجل كما وصل. ويبقى كل منها ٦٠ يومًا ولا يُحسب في أي مكان. ولم تعد السجلات التالفة محسوبة ضمن ما ينتظر الإرسال. ويراها من يصل إلى هذه البطاقة. ترحيل واحد يضيف جدولًا فارغًا، بلا صلاحية جديدة، ولا يحتاج البرنامج إلى تحديث.",

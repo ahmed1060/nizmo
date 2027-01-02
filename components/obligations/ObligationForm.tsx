@@ -28,6 +28,8 @@ const FIELDS = ['title', 'description', 'clientId', 'assigneeIds', 'deadline'] a
 type Recurrence = 'ONE_TIME' | 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'YEARLY'
 type InitialObligation = {
     id: string; title: string; description: string; deadline: string; difficulty: number
+    /** Its repeating was stopped for good, so how often is shown, not chosen (LATER_CHANGES_PLAN.md §7.86). */
+    repeatStopped?: boolean
     recurrence: Recurrence; clientId: string | null; clientLabel: string | null
     companyId: string | null; updatedAt: string
 }
@@ -293,7 +295,8 @@ export default function ObligationForm({ initial: latest }: { initial?: InitialO
                         name="recurrence"
                         value={recurrence}
                         onChange={value => setRecurrence(value as Recurrence)}
-                        options={(initial ? [...RECURRENCES, 'YEARLY'] : RECURRENCES).map(r => ({ value: r, label: t(`recurrence_${r.toLowerCase()}` as 'recurrence_one_time') }))}
+                        options={(initial ? [...RECURRENCES, 'YEARLY'] : RECURRENCES).map(r => ({ value: r, label: t(`recurrence_${r.toLowerCase()}` as 'recurrence_one_time'), disabled: initial?.repeatStopped }))}
+                        hint={initial?.repeatStopped ? t('obligation_edit_repeat_stopped') : undefined}
                     />
 
                     {initial && <div id="field-difficulty">

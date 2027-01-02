@@ -23,7 +23,7 @@ export default async function EditObligationPage({ params }: { params: Promise<{
         where: { id },
         select: {
             id: true, status: true, companyId: true, title: true, description: true, difficulty: true,
-            deadline: true, recurrence: true, clientId: true, updatedAt: true,
+            deadline: true, recurrence: true, repeatStoppedAt: true, clientId: true, updatedAt: true,
             assignees: { select: { id: true, teamLeaderId: true } },
             client: { select: { name: true, nameAr: true } },
         },
@@ -36,7 +36,7 @@ export default async function EditObligationPage({ params }: { params: Promise<{
     const locale = resolveLocale((await cookies()).get("NEXT_LOCALE")?.value, (await headers()).get("accept-language"))
     return <ObligationForm key={item.id} initial={{
         id: item.id, companyId: item.companyId, title: item.title, description: item.description,
-        difficulty: item.difficulty, recurrence: item.recurrence, deadline: item.deadline.toISOString(),
+        difficulty: item.difficulty, recurrence: item.recurrence, repeatStopped: !!item.repeatStoppedAt, deadline: item.deadline.toISOString(),
         clientId: seesClients ? item.clientId : null,
         clientLabel: seesClients && item.client ? clientName(item.client, locale) : null,
         updatedAt: item.updatedAt.toISOString(),
