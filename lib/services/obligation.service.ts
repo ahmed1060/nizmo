@@ -741,7 +741,7 @@ export class ObligationService {
             await tx.$queryRaw`SELECT id FROM "Obligation" WHERE id = ${id} FOR UPDATE`
             const obligation = await tx.obligation.findUnique({
                 where: { id },
-                select: { status: true, difficulty: true, ratingDue: true, assignees: { select: { id: true, teamLeaderId: true } }, attachments: true, companyId: true, title: true, description: true, deadline: true, extendedTo: true, recurrence: true, clientId: true, repeatOfId: true, repeatStoppedAt: true, repeatedAs: { select: { id: true } } }
+                select: { status: true, difficulty: true, ratingDue: true, assignees: { select: { id: true, teamLeaderId: true } }, attachments: true, companyId: true, title: true, description: true, deadline: true, extendedTo: true, recurrence: true, clientId: true, repeatStoppedAt: true, repeatOf: { select: { id: true, updatedAt: true } }, repeatedAs: { select: { id: true, updatedAt: true } } }
             })
 
             if (!obligation) throw new Error("OBLIGATION_NOT_FOUND")
@@ -792,10 +792,10 @@ export class ObligationService {
             // The one before it in its series takes its place (§7.86): linked to the
             // next, so the overnight run doesn't make this one again in the middle,
             // and stopped when this one was, so a stopped series never starts again.
-            if (obligation.repeatOfId) {
-                if (obligation.repeatedAs) await tx.obligation.update({ where: { id: obligation.repeatedAs.id }, data: { repeatOfId: obligation.repeatOfId } })
-                else if (obligation.repeatStoppedAt) await tx.obligation.update({ where: { id: obligation.repeatOfId }, data: { repeatStoppedAt: obligation.repeatStoppedAt } })
-            }
+            // Neither was changed by anyone, so its place in a list by its last change stays.
+            const { repeatOf, repeatedAs } = obligation
+            if (repeatOf && repeatedAs) await tx.obligation.update({ where: { id: repeatedAs.id }, data: { repeatOfId: repeatOf.id, updatedAt: repeatedAs.updatedAt } })
+            else if (repeatOf && obligation.repeatStoppedAt) await tx.obligation.update({ where: { id: repeatOf.id }, data: { repeatStoppedAt: obligation.repeatStoppedAt, updatedAt: repeatOf.updatedAt } })
             // Its people are told, with nothing to open (§7.33, 33a).
             await tell(tx, obligation.assignees.map(a => a.id), userId, 'OBLIGATION_DELETED', 'notice_obligation_deleted', { title: obligation.title }, null)
 

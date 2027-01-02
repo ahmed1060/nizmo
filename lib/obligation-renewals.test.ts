@@ -27,7 +27,7 @@ vi.mock("@/lib/prisma", () => {
         field === "OR" ? want.some((w: Row) => fits(row, w))
             : field === "repeatedAs" ? nextOf(row.id) === null
             : is(row[field], want))
-    const read = (row: Row | undefined) => row ? { ...row, repeatedAs: nextOf(row.id) } : null
+    const read = (row: Row | undefined) => row ? { ...row, repeatedAs: nextOf(row.id), repeatOf: state.rows.find(r => r.id === row.repeatOfId) ?? null } : null
     const obligation = {
         findMany: async ({ where }: Row) => state.rows.filter(r => fits(r, where)).map(r => read(r)!),
         findUnique: async ({ where }: Row) => read(state.rows.find(r => r.id === where.id)),
