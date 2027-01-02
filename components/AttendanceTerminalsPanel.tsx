@@ -3,19 +3,20 @@
 import { Fragment, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import useSWR from 'swr'
 import { useSession } from 'next-auth/react'
-import { ArrowsClockwiseIcon, GlobeSimpleIcon, KeyIcon, ListMagnifyingGlassIcon, PencilSimpleIcon, PlugsConnectedIcon, PlusIcon, ProhibitIcon, ArrowCounterClockwiseIcon, WarningCircleIcon, WrenchIcon } from '@phosphor-icons/react/ssr'
+import { ArrowsClockwiseIcon, CaretRightIcon, GlobeSimpleIcon, KeyIcon, ListMagnifyingGlassIcon, PencilSimpleIcon, PlugsConnectedIcon, PlusIcon, ProhibitIcon, ArrowCounterClockwiseIcon, WarningCircleIcon, WrenchIcon } from '@phosphor-icons/react/ssr'
 import { fetcher, type SWRError } from '@/lib/swr-fetcher'
 import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
 import { apiErrorText } from '@/lib/api-error-text'
 import { useNow } from '@/lib/useNow'
 import type { TranslationKey } from '@/lib/translations'
-import { Button, Card, Dialog, DialogActions, EmptyState, Field, GuideLink, Row, RowMenu, Select, StatusBadge, TextInput, type MenuItem, type StatusTone } from '@/components/ui'
+import { Button, Card, Dialog, DialogActions, EmptyState, Field, GuideLink, Icon, Row, RowMenu, Select, StatusBadge, TextInput, type MenuItem, type StatusTone } from '@/components/ui'
 import { focusFirstWrong } from '@/components/attendance-calendar/focus'
 import type { GuideBrand } from '@/components/TerminalSetupGuide'
 import { guidePath } from '@/lib/attendance/setup-guide'
 import { ConnectionDialog, OfficeAddressDialog, TerminalAddDialog, TerminalAddressDialog, TerminalSettingsDialog } from '@/components/TerminalAddDialog'
 import { TerminalContactsDialog } from '@/components/TerminalContactsDialog'
+import { RefusedScansDialog } from '@/components/RefusedScansDialog'
 import { agentReads, hasAddress, hasOfficeAddress, keepsFirstContacts, otherConnection, refusalWords } from '@/lib/attendance/terminal-connections'
 import { utcOffsetLabel } from '@/lib/attendance/terminal-health'
 
@@ -53,12 +54,15 @@ import { utcOffsetLabel } from '@/lib/attendance/terminal-health'
  * A terminal's menu moves it to its other way of connecting, where one is
  * open to it (PR 298): straight to Nizmo, then what to set on it is shown,
  * as after adding it.
+ *
+ * Beside what an agent has waiting to send, how many of its scans were
+ * refused, which opens them, each with why (§17.15).
  */
 
 type Agent = {
     id: string; name: string; status: 'PENDING' | 'ACTIVE' | 'REVOKED'; codeExpiresAt: string | null
     hostname: string | null; agentVersion: string | null; lastSeenAt: string | null; lastSyncAt: string | null
-    queueDepth: number | null; clockDriftSeconds: number | null
+    queueDepth: number | null; clockDriftSeconds: number | null; refusedCount: number
     health: 'WAITING' | 'REVOKED' | 'OK' | 'SILENT' | 'QUIET'
 }
 type Device = {
@@ -110,6 +114,8 @@ export default function AttendanceTerminalsPanel({ companyId }: { companyId: str
     const [reissuing, setReissuing] = useState<Device | null>(null)
     /** The terminal whose first contacts the Super Admin is reading (§17.8, PR 294). */
     const [contactsOf, setContactsOf] = useState<Device | null>(null)
+    /** The agent whose refused scans are open (§17.15). */
+    const [refusedOf, setRefusedOf] = useState<Agent | null>(null)
     const [revoking, setRevoking] = useState<Agent | null>(null)
     const [editing, setEditing] = useState<Device | null>(null)
     const [retiring, setRetiring] = useState<Device | null>(null)
@@ -298,6 +304,9 @@ export default function AttendanceTerminalsPanel({ companyId }: { companyId: str
                                     <bdi>{a.name}</bdi>{' '}
                                     <StatusBadge tone={AGENT_TONE[a.health]}>{t(`att_term_agent_${a.health}`)}</StatusBadge>
                                     {(a.queueDepth ?? 0) > 0 && <>{' '}<StatusBadge tone="waiting">{t('att_term_queue').replace('{n}', number(a.queueDepth!))}</StatusBadge></>}
+                                    {a.refusedCount > 0 && <>{' '}<button type="button" className="ui-badge-link" aria-haspopup="dialog" onClick={() => setRefusedOf(a)}>
+                                        <StatusBadge tone="problem">{t('att_refused_count').replace('{n}', number(a.refusedCount))}<Icon icon={CaretRightIcon} size={12} directional /></StatusBadge>
+                                    </button></>}
                                 </>}
                                 detail={a.status === 'PENDING' ? t('att_term_waiting_hint') : facts([
                                     a.hostname,
@@ -390,6 +399,7 @@ export default function AttendanceTerminalsPanel({ companyId }: { companyId: str
                     await send(`/api/attendance/devices/${moving.id}/connection`, { method: 'PUT', body: JSON.stringify({ connection: movingTo, ...(officeAddresses && { officeAddresses }) }) }, `att_term_moved_${movingTo}`, d => { showAddress(d); setMoving(null) })
                 }} />
             )}
+            {refusedOf && <RefusedScansDialog agentId={refusedOf.id} name={refusedOf.name} onClose={() => setRefusedOf(null)} />}
             {contactsOf && <TerminalContactsDialog deviceId={contactsOf.id} name={contactsOf.name} protocol={contactsOf.protocol} onClose={() => setContactsOf(null)} />}
             {/* The agent sends to this Nizmo, so its settings name the address it's opened on. */}
             {editing && (

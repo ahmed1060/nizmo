@@ -11,6 +11,7 @@ import { sweepExpiredCounts } from "@/lib/sign-in-lock"
 import { UserService } from "@/lib/services/user.service"
 import { sweepClientPortalPreviews } from "@/lib/services/client-portal-preview.service"
 import { TerminalFirstContactService } from "@/lib/services/terminal-first-contact.service"
+import { RefusedScanService } from "@/lib/services/refused-scan.service"
 import { CompanyReportService } from "@/lib/services/company-report.service"
 import { AttendancePunchRetentionService } from "@/lib/services/attendance-punch-retention.service"
 
@@ -34,7 +35,7 @@ export async function GET(req: Request) {
             return ApiResponse.unauthorized("Unauthorized")
         }
 
-        const { swept: [logs, notifications, challenges, counts, tabs, contacts], punches } = await JobHeartbeatService.run("prune", async () => {
+        const { swept: [logs, notifications, challenges, counts, tabs, contacts, refusedScans], punches } = await JobHeartbeatService.run("prune", async () => {
             const swept = await Promise.all([
                 MaintenanceService.pruneOldLogs(),
                 MaintenanceService.pruneOldNotifications(),
@@ -47,6 +48,8 @@ export async function GET(req: Request) {
                 UserService.pruneOpenTabs(),
                 // A terminal's first contacts, 7 days after each came (ATTENDANCE_PLAN.md §17.8).
                 TerminalFirstContactService.prune(),
+                // Scans refused from an office's agent, 60 days after each last came (§17.15).
+                RefusedScanService.prune(),
                 sweepClientPortalPreviews(),
                 // Who was sent which company report, after 90 days (LATER_CHANGES_PLAN.md §7.73).
                 CompanyReportService.prune(),
@@ -56,7 +59,7 @@ export async function GET(req: Request) {
             return { swept, punches: await AttendancePunchRetentionService.prune() }
         })
 
-        return ApiResponse.success({ logs, notifications, challenges: challenges.count, counts, tabs, contacts, punches })
+        return ApiResponse.success({ logs, notifications, challenges: challenges.count, counts, tabs, contacts, refusedScans, punches })
     } catch (error: any) {
         if (isNextInternalError(error)) throw error
         console.error('Prune cron failed:', error)

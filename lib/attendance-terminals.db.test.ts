@@ -372,11 +372,11 @@ describe.skipIf(!ADMIN_URL)("attendance agents, in Postgres", () => {
                 { index: 1, reason: "DEVICE_RETIRED", retry: false },
                 { index: 2, reason: "MONTH_LOCKED", retry: false },
                 { index: 3, reason: "IN_FUTURE", retry: false },
-                // Damaged: held by the agent until Nizmo keeps a list of what it refused.
-                { index: 5, reason: "INVALID_TIME", retry: true },
-                { index: 6, reason: "INVALID_NUMBER", retry: true },
-                { index: 7, reason: "INVALID_NUMBER", retry: true },
-                { index: 8, reason: "UNREADABLE", retry: true },
+                // Damaged: dropped by the agent, and kept here to be seen (§17.15).
+                { index: 5, reason: "INVALID_TIME", retry: false },
+                { index: 6, reason: "NO_NUMBER", retry: false },
+                { index: 7, reason: "INVALID_NUMBER", retry: false },
+                { index: 8, reason: "UNREADABLE", retry: false },
             ],
         })
         // A check-out just after midnight on 1 September closes 31 August's night: August is locked, so it is refused too.
@@ -385,6 +385,46 @@ describe.skipIf(!ADMIN_URL)("attendance agents, in Postgres", () => {
         // Another company's agent cannot deliver to this company's terminal.
         const theirs = await agentOf("c2", "Not yours")
         expect((await Ingest.punches(theirs, { punches: [{ serialNumber: "R-1", userNumber: "7", at: "2026-09-16T09:00:00" }] })).refused[0].reason).toBe("UNKNOWN_DEVICE")
+    })
+
+    it("keeps what it refused, each scan once, until it's taken or 60 days have passed (§17.15)", async () => {
+        const { RefusedScanService } = await import("./services/refused-scan.service")
+        const agent = await agentOf("c1", "Refused list")
+        await Devices.heartbeat(agent, beat([{ serialNumber: "L-1", reachable: true, name: "Lobby" }]))
+        const early = { serialNumber: "L-LATER", userNumber: "7", at: "2026-09-22T09:00:00" }
+        const batch = { punches: [early, { serialNumber: "L-1", userNumber: "", at: "2026-09-22T09:01:00" }, { serialNumber: "L-1", userNumber: "7", at: "2026-08-21T09:00:00" }, null] }
+        await Ingest.punches(agent, batch)
+        const first = await RefusedScanService.list(agent)
+        // Sent again: the same scans, not four more.
+        await Ingest.punches(agent, batch)
+        expect(await RefusedScanService.list(agent)).toEqual(first)
+        expect(first.total).toBe(2)
+        expect(first.scans.map(s => [s.reason, s.month, s.at, s.number, s.terminal, s.serialNumber])).toEqual([
+            ["UNKNOWN_DEVICE", null, "2026-09-22T09:00:00", "7", null, "L-LATER"],
+            ["MONTH_LOCKED", "2026-08", "2026-08-21T09:00:00", "7", "Lobby", "L-1"],
+        ])
+        expect(first.scans[0].person).toMatchObject({ firstName: expect.any(String) })
+        // The damaged ones are counted together, and each is in their file as it came.
+        expect(first.damaged).toMatchObject({ number: 1, time: 0, other: 1 })
+        const file = await RefusedScanService.damaged(agent)
+        expect(file).toMatchObject({ total: 2, timeZone: "Africa/Cairo" })
+        expect(file.records.map(r => [r.reason, r.terminal, r.sent]).sort()).toEqual([
+            ["NO_NUMBER", "Lobby", '{"serialNumber":"L-1","userNumber":"","at":"2026-09-22T09:01:00"}'],
+            ["UNREADABLE", null, "{}"],
+        ])
+        const count = async () => (await Agents.list("c1")).find((a: { id: string }) => a.id === agent.id)!.refusedCount
+        expect(await count()).toBe(4)
+
+        // Its terminal is added: the scan is stored, and is refused no more.
+        await Devices.heartbeat(agent, beat([{ serialNumber: "L-1", reachable: true }, { serialNumber: "L-LATER", reachable: true }]))
+        expect(await Ingest.punches(agent, { punches: [early] })).toMatchObject({ accepted: 1, refused: [] })
+        expect(await count()).toBe(3)
+
+        // 60 days from when each last came, the nightly job deletes it.
+        await db.query(`UPDATE "AttendanceRefusedScan" SET "lastAt" = now() - interval '61 days' WHERE "agentId" = $1 AND reason = 'UNREADABLE'`, [agent.id])
+        expect(await count()).toBe(2)
+        expect(await RefusedScanService.prune()).toBe(1)
+        expect(await RefusedScanService.list(agent)).toMatchObject({ total: 1, damaged: { number: 1, time: 0, other: 0 } })
     })
 
     it("lowers the agent's waiting count by what each batch settles, so its card is right as the scans arrive (PR 308)", async () => {
@@ -399,9 +439,9 @@ describe.skipIf(!ADMIN_URL)("attendance agents, in Postgres", () => {
             { serialNumber: "Q-1", userNumber: "7", at: "2026-09-21T09:00:00" },  // the same record twice
             { serialNumber: "Q-NEW", userNumber: "7", at: "2026-09-21T09:01:00" }, // a terminal not reported yet: kept to retry
             { serialNumber: "Q-1", userNumber: "7", at: "2099-01-01T09:00:00" },  // years ahead: refused for good
-            { serialNumber: "Q-1", userNumber: "", at: "2026-09-21T09:02:00" },   // damaged: kept too (PR 686)
+            { serialNumber: "Q-1", userNumber: "", at: "2026-09-21T09:02:00" },   // damaged: refused for good (§17.15)
         ] })
-        expect((await row(agent.id)).queueDepth).toBe(3)
+        expect((await row(agent.id)).queueDepth).toBe(2)
 
         // Never below none, whatever a batch settles.
         await Ingest.punches(agent, { punches: [1, 2, 3, 4].map(m => ({ serialNumber: "Q-1", userNumber: "7", at: `2026-09-21T17:0${m}:00` })) })

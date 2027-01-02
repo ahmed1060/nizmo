@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2027-01-02",
+        prs: [689],
+        en: "In Fingerprint terminals, an agent's row now says how many of its scans were refused. Pressing it lists them, each with its reason; damaged records with no known owner are one line with Download Excel, which has a row for each as it came. Each is kept for 60 days and counts nowhere. Damaged records no longer count as waiting to send. Whoever reaches the card sees it. One migration adds an empty table; no new permission, and the agent needs no update.",
+        ar: "في أجهزة البصمة، أصبح سطر برنامج المزامنة يعرض عدد بصماته المرفوضة. وبالضغط عليه تظهر كل بصمة وسبب رفضها، أما السجلات التالفة التي لا يُعرف صاحبها فتظهر في سطر واحد معه تنزيل ملف Excel، وفيه صف لكل سجل كما وصل. ويبقى كل منها ٦٠ يومًا ولا يُحسب في أي مكان. ولم تعد السجلات التالفة محسوبة ضمن ما ينتظر الإرسال. ويراها من يصل إلى هذه البطاقة. ترحيل واحد يضيف جدولًا فارغًا، بلا صلاحية جديدة، ولا يحتاج البرنامج إلى تحديث.",
+    },
+    {
+        on: "2027-01-02",
         prs: [686],
         en: "A fingerprint scan an office's agent sends is now checked on its own. One with no employee number, or that can't be read, is refused alone and stays on the office PC, still counted as waiting to send; before, every scan sent with it was refused too, and the agent's sending stopped there. What Nizmo refuses from an agent is now in the site's log, by reason and with no employee number. The agent needs no update. No migration, no new permission.",
         ar: "أصبحت كل بصمة يرسلها برنامج المزامنة في المكتب تُفحص وحدها. والبصمة التي بلا رقم موظف، أو التي تتعذر قراءتها، تُرفض وحدها وتبقى على جهاز المكتب، وتظل محسوبة ضمن ما ينتظر الإرسال؛ وكان رفضها من قبل يشمل كل ما أُرسل معها ويوقف الإرسال عندها. وأصبح ما يرفضه Nizmo مما يرسله البرنامج مسجَّلًا في سجل الموقع بسببه ودون رقم أي موظف. ولا يحتاج البرنامج إلى تحديث. بلا ترحيل ولا صلاحية جديدة.",

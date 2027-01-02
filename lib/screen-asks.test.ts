@@ -591,6 +591,8 @@ const SCREENS: Record<string, Screen> = {
             "POST /api/attendance/agents": terminals,
             "DELETE /api/attendance/agents/[x]": terminals,
             "POST /api/attendance/agents/[x]/code": terminals,
+            "GET /api/attendance/agents/[x]/refused": terminals,
+            "GET /api/attendance/agents/[x]/refused/damaged": terminals,
             // What a terminal sent first, for the Super Admin, who never opens this page.
             "GET /api/attendance/devices/[x]/first-contacts": notHere("if (superAdmin || refused) return <AccessDenied />",
                 "const contactsItem = (d: Device): MenuItem[] => (superAdmin && keepsFirstContacts(d)"),

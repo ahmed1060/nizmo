@@ -5,6 +5,7 @@ import { ENROLMENT_CODE_MINUTES, hashSecret, newAgentToken, newEnrolmentCode, no
 import { hasBundle, resolveBundles } from "@/lib/features/bundles"
 import { agentHealth } from "@/lib/attendance/terminal-health"
 import { workingNow } from "./attendance-terminal-status"
+import { RefusedScanService } from "./refused-scan.service"
 
 /**
  * Local Sync Agents (ATTENDANCE_PLAN.md §17): the programs on office PCs that
@@ -43,14 +44,15 @@ const SHOWN = {
 } as const
 
 export class AttendanceAgentService {
-    /** With each one's health now (§13.2): silent during working hours is the one to worry about. */
+    /** With each one's health now (§13.2): silent during working hours is the one to worry about. And how many of its scans were refused (§17.15). */
     static async list(companyId: string) {
-        const [agents, working] = await Promise.all([
+        const [agents, working, refused] = await Promise.all([
             prisma.attendanceAgent.findMany({ where: { companyId }, orderBy: [{ revokedAt: { sort: "desc", nulls: "first" } }, { createdAt: "asc" }], select: SHOWN }),
             workingNow(companyId),
+            RefusedScanService.counts(companyId),
         ])
         const now = new Date()
-        return agents.map(a => ({ ...a, health: agentHealth(a, now, working) }))
+        return agents.map(a => ({ ...a, health: agentHealth(a, now, working), refusedCount: refused.get(a.id) ?? 0 }))
     }
 
     static async agentOf(id: string) {
