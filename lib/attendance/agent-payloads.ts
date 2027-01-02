@@ -69,21 +69,40 @@ export type PunchBatch = z.infer<typeof punchBatchSchema>
 
 /** No control character, and nothing that stands for a byte that couldn't be read: neither is part of a number, and a null can't be stored. */
 const legible = (text: string) => !/[\p{Cc}\p{Cs}\uFFFD]/u.test(text)
-const punchPlace = z.object({ serialNumber: serial.refine(legible), at: wallClock })
+const punchSerial = serial.refine(legible)
+const punchPlace = z.object({ serialNumber: punchSerial, at: wallClock })
 /** The terminal's user number: the employee number mapped to a person here. */
-const punchNumber = z.object({ userNumber: z.string().trim().min(1).max(32).refine(legible) })
+const userNumber = z.string().trim().min(1).max(32).refine(legible)
+const punchNumber = z.object({ userNumber })
 
 export type SentPunch = { serialNumber: string; userNumber: string; at: string }
-/** Why a record can't be read as a punch: its employee number is missing or can't be read, its time is one no calendar has, or the rest of it isn't a punch. */
-export type PunchFault = "INVALID_NUMBER" | "INVALID_TIME" | "UNREADABLE"
+/**
+ * Why a record can't be read as a punch: it has no employee number, or one
+ * that can't be read, its time is one no calendar has, or the rest of it
+ * isn't a punch.
+ */
+export type PunchFault = "NO_NUMBER" | "INVALID_NUMBER" | "INVALID_TIME" | "UNREADABLE"
 
-/** One record of a batch, or what's wrong with it. Nothing else in the record is kept. */
-export function readPunch(sent: unknown): { punch: SentPunch } | { fault: PunchFault } {
+/** What can be read of a damaged record, to say which one it was. */
+function seenOf(sent: unknown): Partial<SentPunch> {
+    const field = (name: string) => (typeof sent === "object" && sent !== null ? (sent as Record<string, unknown>)[name] : undefined)
+    const place = punchSerial.safeParse(field("serialNumber"))
+    const number = userNumber.safeParse(field("userNumber"))
+    const at = wallClock.safeParse(field("at"))
+    return { ...(place.success && { serialNumber: place.data }), ...(number.success && { userNumber: number.data }), ...(at.success && isRealWallClock(at.data) && { at: at.data }) }
+}
+
+/** One record of a batch, or what's wrong with it and what of it can be read. Nothing else in the record is kept. */
+export function readPunch(sent: unknown): { punch: SentPunch } | { fault: PunchFault; seen: Partial<SentPunch> } {
+    const faulty = (fault: PunchFault) => ({ fault, seen: seenOf(sent) })
     const place = punchPlace.safeParse(sent)
-    if (!place.success) return { fault: "UNREADABLE" }
+    if (!place.success) return faulty("UNREADABLE")
     // A damaged record: stored, it would land on another day, in a month its own lock doesn't cover.
-    if (!isRealWallClock(place.data.at)) return { fault: "INVALID_TIME" }
+    if (!isRealWallClock(place.data.at)) return faulty("INVALID_TIME")
     const number = punchNumber.safeParse(sent)
-    if (!number.success) return { fault: "INVALID_NUMBER" }
+    if (!number.success) {
+        const given = (sent as { userNumber?: unknown }).userNumber
+        return faulty(given === undefined || given === null || (typeof given === "string" && given.trim() === "") ? "NO_NUMBER" : "INVALID_NUMBER")
+    }
     return { punch: { serialNumber: place.data.serialNumber, userNumber: number.data.userNumber, at: place.data.at } }
 }

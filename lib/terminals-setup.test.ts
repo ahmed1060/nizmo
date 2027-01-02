@@ -155,7 +155,7 @@ describe("its routes", () => {
     })
 
     it("don't ask to look, to revoke an agent or to put a terminal back", () => {
-        for (const path of ["app/api/attendance/agents/[id]/route.ts", "app/api/attendance/devices/[id]/restore/route.ts"]) {
+        for (const path of ["app/api/attendance/agents/[id]/route.ts", "app/api/attendance/agents/[id]/refused/route.ts", "app/api/attendance/agents/[id]/refused/damaged/route.ts", "app/api/attendance/devices/[id]/restore/route.ts"]) {
             expect(source(path), path).not.toContain("assertStepUp")
         }
         const devices = source("app/api/attendance/devices/route.ts")
@@ -163,7 +163,7 @@ describe("its routes", () => {
     })
 
     it("ask the same one question, with no view-or-edit of the Attendance tab left", () => {
-        for (const path of [...ASKS, "app/api/attendance/devices/route.ts", "app/api/attendance/agents/[id]/route.ts", "app/api/attendance/devices/[id]/restore/route.ts"]) {
+        for (const path of [...ASKS, "app/api/attendance/devices/route.ts", "app/api/attendance/agents/[id]/route.ts", "app/api/attendance/agents/[id]/refused/route.ts", "app/api/attendance/agents/[id]/refused/damaged/route.ts", "app/api/attendance/devices/[id]/restore/route.ts"]) {
             expect(source(path), path).toMatch(/denyTerminals\(session, [\w.!]+\)/)
             expect(source(path), path).not.toMatch(/denyTerminals\([^)]*"(view|edit)"\)/)
         }

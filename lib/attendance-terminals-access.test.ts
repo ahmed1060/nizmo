@@ -67,6 +67,13 @@ vi.mock("@/lib/services/terminal-first-contact.service", () => ({
     },
 }))
 
+vi.mock("@/lib/services/refused-scan.service", () => ({
+    RefusedScanService: {
+        list: async (agent: { id: string; companyId: string }) => { reached.push(`refused:${agent.companyId}:${agent.id}`); return { total: 0, scans: [], damaged: null } },
+        damaged: async (agent: { id: string; companyId: string }) => { reached.push(`damaged:${agent.companyId}:${agent.id}`); return { timeZone: "Africa/Cairo", total: 0, records: [] } },
+    },
+}))
+
 vi.mock("@/lib/services/attendance-ingest.service", () => ({
     AttendanceIngestService: {
         punches: async (agent: { companyId: string }, batch: any) => { reached.push(`punches:${agent.companyId}:${batch.punches.length}`); return { accepted: batch.punches.length, duplicates: 0, refused: [] } },
@@ -112,7 +119,34 @@ const add = async (body: unknown) => (await import("@/app/api/attendance/agents/
 const revoke = async (id: string) => (await import("@/app/api/attendance/agents/[id]/route")).DELETE(new Request(url(`/api/attendance/agents/${id}`), { method: "DELETE" }), params(id))
 const reissue = async (id: string) => (await import("@/app/api/attendance/agents/[id]/code/route")).POST(new Request(url(`/api/attendance/agents/${id}/code`), { method: "POST" }), params(id))
 
+const refused = async (id: string) => (await import("@/app/api/attendance/agents/[id]/refused/route")).GET(new Request(url(`/api/attendance/agents/${id}/refused`)), params(id))
+const damaged = async (id: string) => (await import("@/app/api/attendance/agents/[id]/refused/damaged/route")).GET(new Request(url(`/api/attendance/agents/${id}/refused/damaged?locale=ar`)), params(id))
+
 describe("on the website: the Attendance settings tab, with the Terminals add-on", () => {
+    it("whoever reaches the terminals reads what was refused from their own company's agents, and its file, and nobody else does (§17.15)", async () => {
+        for (const [name, ask] of [["refused", refused], ["damaged", damaged]] as const) {
+            reached.length = 0
+            companies.c1.package = TERMINALS
+            for (const who of [admin, installer]) {
+                who()
+                expect((await ask("ag1")).status).toBe(200)
+                expect((await ask("ag2")).status).toBe(404)
+            }
+            for (const who of [employee, viewer, settingsEditor]) {
+                who()
+                expect((await ask("ag1")).status).toBe(404)
+            }
+            superAdmin()
+            expect((await ask("ag2")).status).toBe(200)
+            expect((await ask("nobody")).status).toBe(404)
+            companies.c1.package = MOBILE_ONLY
+            expect((await ask("ag1")).status).toBe(403)
+            expect(reached).toEqual([`${name}:c1:ag1`, `${name}:c1:ag1`, `${name}:c2:ag2`])
+        }
+        superAdmin()
+        expect((await damaged("ag2")).headers.get("content-disposition")).toBe('attachment; filename="damaged-scans-ar.xlsx"')
+    })
+
     it("an Admin with the tab, the company setting its own terminals up, adds, lists, re-codes and revokes its agents", async () => {
         admin()
         expect((await list()).status).toBe(200)

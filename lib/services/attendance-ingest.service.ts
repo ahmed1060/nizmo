@@ -2,12 +2,14 @@ import { prisma } from "@/lib/prisma"
 import type { Prisma } from "@prisma/client"
 import { recomputeAfter } from "./attendance-recompute"
 import { serialize } from "./attendance-calendar.service"
-import { lockPunchMonthsOf, lockedMonths } from "./attendance-lock"
+import { lockPunchMonthsOf, lockedMonths, SETTLED } from "./attendance-lock"
+import { RefusedScanService } from "./refused-scan.service"
 import { localToInstant } from "@/lib/attendance/punch-import"
 import { addDays } from "@/lib/attendance/calendar"
 import { calendarDateStr, offsetMsIn } from "@/lib/time"
 import type { AuthenticatedAgent } from "./attendance-agent.service"
-import { isRealWallClock, readPunch, type PunchBatch, type PunchFault } from "@/lib/attendance/agent-payloads"
+import { isRealWallClock, readPunch, type PunchBatch, type SentPunch } from "@/lib/attendance/agent-payloads"
+import type { RefusedReason } from "@/lib/attendance/refused-scans"
 
 /**
  * Punches from the terminals (ATTENDANCE_PLAN.md §17, §8.6), whichever way
@@ -40,19 +42,16 @@ export const FUTURE_TOLERANCE_MINUTES = 60
  */
 export const FUTURE_RETRY_HOURS = 24
 
-export type Refusal = "UNKNOWN_DEVICE" | "DEVICE_RETIRED" | "MONTH_LOCKED" | "IN_FUTURE" | PunchFault
+export type Refusal = RefusedReason
 /**
  * An unknown terminal can come right: the agent's next heartbeat brings it
- * in. So can a punch a little too far ahead (FUTURE_RETRY_HOURS).
- *
- * A damaged record never will, but until Nizmo keeps a list of what it
- * refused, the agent's queue is the only place one is left to be seen, so
- * the agent is asked to hold on to it (the owner, 2 January 2027). It holds
- * nothing else up: the agent passes over what it keeps.
+ * in. So can a punch a little too far ahead (FUTURE_RETRY_HOURS). A damaged
+ * record never will: the agent drops it, and the list of refused scans keeps
+ * it to be seen (§17.15).
  */
 const RETRYABLE: Record<Refusal, boolean> = {
     UNKNOWN_DEVICE: true, DEVICE_RETIRED: false, MONTH_LOCKED: false, IN_FUTURE: false,
-    INVALID_NUMBER: true, INVALID_TIME: true, UNREADABLE: true,
+    NO_NUMBER: false, INVALID_NUMBER: false, INVALID_TIME: false, UNREADABLE: false,
 }
 
 /**
@@ -109,11 +108,12 @@ type Candidate = { index: number; deviceId: string; mode: string; userNumber: st
  * A scan already there is already there, whatever has happened to its month
  * since: a terminal sending its whole memory after a switch is not refused
  * what Nizmo holds. A new one in a month whose payroll is approved is
- * handed to `paid`, and not stored.
+ * handed to `paid` with that month, or with none where a final settlement
+ * counted its day, and not stored.
  */
 async function store(
     tx: Prisma.TransactionClient, companyId: string, timeZone: string, source: TerminalSource,
-    candidates: Map<string, Candidate>, paid: (c: Candidate) => void,
+    candidates: Map<string, Candidate>, paid: (c: Candidate, month: string | null) => void,
 ) {
     // Mappings under the lock mapping takes, then the months, in the same
     // order as an import (review on #12): a number mapped while these go in
@@ -137,7 +137,8 @@ async function store(
     const fresh: [string, Candidate][] = []
     for (const [key, c] of candidates) {
         if (seen.has(key)) continue
-        if (monthsOf.get(key)!.some(m => approved.has(m))) paid(c)
+        const closed = monthsOf.get(key)!.filter(m => approved.has(m))
+        if (closed.length > 0) paid(c, closed.find(m => m !== SETTLED) ?? null)
         else fresh.push([key, c])
     }
     if (fresh.length > 0) {
@@ -187,7 +188,8 @@ export class AttendanceIngestService {
      * Punches as an agent delivers them. Those for a terminal set straight
      * to Nizmo are still taken, each stored once: what the agent read
      * before it heard of the change isn't lost (§17.6, PR 290). Each is
-     * read on its own: a damaged one is refused alone (§17.15, PR 686).
+     * read on its own: a damaged one is refused alone (§17.15, PR 686). What's
+     * refused is kept, to be seen on the agent's card with why.
      */
     static async punches(agent: AuthenticatedAgent, batch: PunchBatch): Promise<IngestResult> {
         const { companyId, timeZone } = agent
@@ -195,7 +197,8 @@ export class AttendanceIngestService {
         const latest = aheadOf(now, timeZone, FUTURE_TOLERANCE_MINUTES * 60_000)
         const latestToRetry = aheadOf(now, timeZone, FUTURE_RETRY_HOURS * 3_600_000)
         const sent = batch.punches.map(readPunch)
-        const serials = [...new Set(sent.flatMap(s => ("punch" in s ? [s.punch.serialNumber] : [])))]
+        const seenOf = (index: number) => { const s = sent[index]; return "punch" in s ? s.punch : s.seen }
+        const serials = [...new Set(sent.flatMap((_, index) => seenOf(index).serialNumber ?? []))]
 
         const outcome = await prisma.$transaction(async tx => {
             const devices = await tx.attendanceDevice.findMany({ where: { companyId, serialNumber: { in: serials } }, select: { id: true, serialNumber: true, mode: true, retiredAt: true } })
@@ -217,7 +220,16 @@ export class AttendanceIngestService {
             })
             const sameBatchRepeats = batch.punches.length - refused.length - candidates.size
 
-            const stored = await store(tx, companyId, timeZone, "AGENT", candidates, c => refuse(c.index, "MONTH_LOCKED"))
+            const closedBy = new Map<number, string | null>()
+            const stored = await store(tx, companyId, timeZone, "AGENT", candidates, (c, month) => { refuse(c.index, "MONTH_LOCKED"); closedBy.set(c.index, month) })
+            await RefusedScanService.record(tx, agent, refused.map(({ index, reason }) => {
+                const s = sent[index], seen = seenOf(index)
+                return {
+                    sent: batch.punches[index], ...("punch" in s && { punch: s.punch }), seen, reason,
+                    deviceId: (seen.serialNumber && device.get(seen.serialNumber)?.id) || null, month: closedBy.get(index) ?? null,
+                }
+            }), now)
+            await RefusedScanService.taken(tx, companyId, [...candidates.values()].filter(c => !closedBy.has(c.index)).map(c => (sent[c.index] as { punch: SentPunch }).punch))
             await tx.attendanceAgent.update({ where: { id: agent.id }, data: { lastSyncAt: now } })
             // What the agent drops from its queue now: all but what it keeps to retry. Its heartbeat
             // reports the queue before it sends, so without this the card says these wait until the next
@@ -260,7 +272,7 @@ export class AttendanceIngestService {
         const outcome = await prisma.$transaction(async tx => {
             const device = await tx.attendanceDevice.findUnique({
                 where: { id: deviceId },
-                select: { id: true, companyId: true, mode: true, retiredAt: true, connection: true, company: { select: { timezone: true, terminalsDirectAllowed: true } } },
+                select: { id: true, companyId: true, serialNumber: true, mode: true, retiredAt: true, connection: true, company: { select: { timezone: true, terminalsDirectAllowed: true } } },
             })
             if (!device) throw new Error("DEVICE_NOT_FOUND")
             const { companyId } = device
@@ -293,7 +305,10 @@ export class AttendanceIngestService {
                     }
                 })
                 sameRequestRepeats = scans.length - refused.length - skipped - candidates.size
-                stored = await store(tx, companyId, timeZone, "DEVICE_PUSH", candidates, c => refuse(c.index, "MONTH_LOCKED"))
+                const closed = new Set<number>()
+                stored = await store(tx, companyId, timeZone, "DEVICE_PUSH", candidates, c => { refuse(c.index, "MONTH_LOCKED"); closed.add(c.index) })
+                // One the office's agent had refused, now taken from the terminal itself (§17.15).
+                await RefusedScanService.taken(tx, companyId, [...candidates.values()].filter(c => !closed.has(c.index)).map(c => ({ serialNumber: device.serialNumber, userNumber: c.userNumber, at: c.at })))
             }
             refused.sort((a, b) => a.index - b.index)
             if (refused.length > 0) {
