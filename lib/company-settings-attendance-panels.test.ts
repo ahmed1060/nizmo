@@ -140,9 +140,9 @@ describe("face verification's legal readiness", () => {
 
 const AGENT_LIST = {
     agents: [
-        { id: "a1", name: "Office PC", status: "ACTIVE", codeExpiresAt: null, hostname: "FRONT-DESK", agentVersion: "1.4.2", lastSeenAt: "2026-01-01T08:00:00.000Z", lastSyncAt: null, queueDepth: 3, clockDriftSeconds: 300, health: "OK" },
-        { id: "a2", name: "Warehouse PC", status: "PENDING", codeExpiresAt: "2026-11-02T12:00:00.000Z", hostname: null, agentVersion: null, lastSeenAt: null, lastSyncAt: null, queueDepth: null, clockDriftSeconds: null, health: "WAITING" },
-        { id: "a3", name: "Old PC", status: "REVOKED", codeExpiresAt: null, hostname: null, agentVersion: null, lastSeenAt: null, lastSyncAt: null, queueDepth: null, clockDriftSeconds: null, health: "REVOKED" },
+        { id: "a1", name: "Office PC", status: "ACTIVE", codeExpiresAt: null, hostname: "FRONT-DESK", agentVersion: "1.4.2", lastSeenAt: "2026-01-01T08:00:00.000Z", lastSyncAt: null, queueDepth: 3, clockDriftSeconds: 300, refusedCount: 6238, health: "OK" },
+        { id: "a2", name: "Warehouse PC", status: "PENDING", codeExpiresAt: "2026-11-02T12:00:00.000Z", hostname: null, agentVersion: null, lastSeenAt: null, lastSyncAt: null, queueDepth: null, clockDriftSeconds: null, refusedCount: 0, health: "WAITING" },
+        { id: "a3", name: "Old PC", status: "REVOKED", codeExpiresAt: null, hostname: null, agentVersion: null, lastSeenAt: null, lastSyncAt: null, queueDepth: null, clockDriftSeconds: null, refusedCount: 0, health: "REVOKED" },
     ],
 }
 const DEVICE_LIST = {
@@ -238,6 +238,16 @@ describe("the fingerprint terminals", () => {
         expect(html).toContain(en.att_term_mode_line.replace("{mode}", en.audit_value_ENTRANCE))
         expect(html).toContain(en.att_term_revoked_line.replace("{n}", "1"))
         expect(html).not.toContain(" · ")
+    })
+
+    // ATTENDANCE_PLAN.md §17.15: beside what waits to be sent, how many were refused, which opens them.
+    it("say how many of an agent's scans were refused, as a button onto them, and nothing for an agent with none", async () => {
+        const html = await render("AttendanceTerminalsPanel", terminals())
+        expect(html.match(/class="ui-badge-link"/g)).toHaveLength(1)
+        expect(html).toMatch(/<button type="button" class="ui-badge-link" aria-haspopup="dialog"><span class="ui-badge ui-badge-problem">6,238 refused<svg/)
+        expect(html.indexOf("6,238 refused")).toBeGreaterThan(html.indexOf(en.att_term_queue.replace("{n}", "3")))
+        const arabic = await render("AttendanceTerminalsPanel", terminals(), { locale: "ar" })
+        expect(arabic).toContain(ar.att_refused_count.replace("{n}", (6238).toLocaleString("ar-EG")))
     })
 
     it("give each agent and terminal a menu named for it, and Add an agent, to whoever reaches them", async () => {

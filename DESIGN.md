@@ -1206,6 +1206,12 @@ These are built once, in the building-blocks PR, and every page uses them
       the danger colour: nothing is lost, and its scans stay.
     - Moved straight to Nizmo, its row reads as one just added that way,
       waiting for its first contact until it calls.
+  - What was refused, counted on a row, such as the scans refused from an
+    office's agent (`ATTENDANCE_PLAN.md` §17.15), is a badge in the problem
+    tone that is a button, with a small arrow after its words. It opens a
+    list up to 560px wide that scrolls inside the dialog, each row with why
+    under it in ink. What nobody can be named for is one line, first, with
+    its count, and its file to download at its end.
   - What a device sent, kept to be read, such as a fingerprint terminal's
     first requests (`ATTENDANCE_PLAN.md` §17.8), is a list in the order
     they came, up to 640px wide. It changes nothing: Close is its only

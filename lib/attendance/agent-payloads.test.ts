@@ -51,13 +51,21 @@ describe("what an agent sends (ATTENDANCE_PLAN.md §17)", () => {
     it("says what's wrong with a damaged record, and takes the batch it came in (PR 686)", () => {
         const good = { serialNumber: "SN1", userNumber: " 7 ", at: "2026-10-01T08:00:00" }
         expect(readPunch(good)).toEqual({ punch: { ...good, userNumber: "7" } })
-        // No number, one too long for a terminal, or one with bytes that are no text: a null couldn't be stored at all.
-        for (const userNumber of ["", "   ", undefined, 7, "9".repeat(33), "7\u0000", "\u0001\u0002", "7\uFFFD"]) {
-            expect(readPunch({ ...good, userNumber }), JSON.stringify(userNumber)).toEqual({ fault: "INVALID_NUMBER" })
+        // No number at all, which the list of refused scans says apart (§17.15).
+        const rest = { serialNumber: "SN1", at: good.at }
+        for (const userNumber of ["", "   ", undefined, null]) {
+            expect(readPunch({ ...good, userNumber }), JSON.stringify(userNumber)).toEqual({ fault: "NO_NUMBER", seen: rest })
         }
-        expect(readPunch({ ...good, at: "2026-02-30T09:00:00" })).toEqual({ fault: "INVALID_TIME" })
+        // One too long for a terminal, or one with bytes that are no text: a null couldn't be stored at all.
+        for (const userNumber of [7, "9".repeat(33), "7\u0000", "\u0001\u0002", "7\uFFFD"]) {
+            expect(readPunch({ ...good, userNumber }), JSON.stringify(userNumber)).toEqual({ fault: "INVALID_NUMBER", seen: rest })
+        }
+        // What can be read of it is said, to know which scan it was.
+        expect(readPunch({ ...good, at: "2026-02-30T09:00:00" })).toEqual({ fault: "INVALID_TIME", seen: { serialNumber: "SN1", userNumber: "7" } })
+        expect(readPunch(null)).toEqual({ fault: "UNREADABLE", seen: {} })
+        expect(readPunch({ ...good, serialNumber: "SN\u0000" })).toEqual({ fault: "UNREADABLE", seen: { userNumber: "7", at: good.at } })
         for (const bad of [null, "7", [], { ...good, at: "yesterday" }, { ...good, serialNumber: " " }, { ...good, serialNumber: "SN\u0000" }]) {
-            expect(readPunch(bad), JSON.stringify(bad)).toEqual({ fault: "UNREADABLE" })
+            expect(readPunch(bad), JSON.stringify(bad)).toMatchObject({ fault: "UNREADABLE" })
         }
         expect(punchBatchSchema.safeParse({ punches: [good, { ...good, userNumber: "" }, null] }).success).toBe(true)
     })

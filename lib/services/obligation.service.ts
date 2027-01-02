@@ -125,6 +125,9 @@ async function withNext(db: Prisma.TransactionClient, where: Prisma.ObligationWh
 
 type Db = Prisma.TransactionClient
 
+/** The one an obligation was made from is another than the one held for deleting it: delete starts again. */
+class SeriesMoved extends Error {}
+
 /**
  * A repeating obligation's next one, for these people: a new one made from
  * the last, its next deadline with what it keeps of the series (§7.86),
@@ -736,16 +739,25 @@ export class ObligationService {
     }
 
     static async delete(id: string, session: any) {
+        if (!can(session.user, "obligations.delete")) throw new Error("ACCESS_DENIED")
+        for (let attempt = 1; ; attempt++) {
+            try {
+                return await ObligationService.deleteHeld(id, session)
+            } catch (error) {
+                if (!(error instanceof SeriesMoved) || attempt >= 5) throw error
+            }
+        }
+    }
+
+    private static async deleteHeld(id: string, session: any) {
         const userId = session.user.id
         const userRole = session.user.role
-
-        if (!can(session.user, "obligations.delete")) throw new Error("ACCESS_DENIED")
 
         return await prisma.$transaction(async (tx) => {
             // The one it was made from first, the older before the newer, then it, then
             // the one made from it: held until it's gone, so its entry keeps it as it
             // was last saved, and an edit of either other isn't passed over below.
-            const before = (await tx.obligation.findUnique({ where: { id }, select: { repeatOfId: true } }))?.repeatOfId
+            const before = (await tx.obligation.findUnique({ where: { id }, select: { repeatOfId: true } }))?.repeatOfId ?? null
             if (before) await tx.$queryRaw`SELECT id FROM "Obligation" WHERE id = ${before} FOR UPDATE`
             await tx.$queryRaw`SELECT id FROM "Obligation" WHERE id = ${id} FOR UPDATE`
             await tx.$queryRaw`SELECT id FROM "Obligation" WHERE "repeatOfId" = ${id} FOR UPDATE`
@@ -755,6 +767,9 @@ export class ObligationService {
             })
 
             if (!obligation) throw new Error("OBLIGATION_NOT_FOUND")
+            // The one before it was deleted while this waited, which linked it to an
+            // older one, or none: from the start, with that one held (Codex on #687).
+            if ((obligation.repeatOf?.id ?? null) !== before) throw new SeriesMoved()
 
             // Security: Company Isolation
             if (userRole !== 'SUPER_ADMIN') {
