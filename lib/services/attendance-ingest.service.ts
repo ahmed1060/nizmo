@@ -7,7 +7,7 @@ import { localToInstant } from "@/lib/attendance/punch-import"
 import { addDays } from "@/lib/attendance/calendar"
 import { calendarDateStr, offsetMsIn } from "@/lib/time"
 import type { AuthenticatedAgent } from "./attendance-agent.service"
-import { isRealWallClock, type PunchBatch } from "@/lib/attendance/agent-payloads"
+import { isRealWallClock, readPunch, type PunchBatch, type PunchFault } from "@/lib/attendance/agent-payloads"
 
 /**
  * Punches from the terminals (ATTENDANCE_PLAN.md §17, §8.6), whichever way
@@ -40,12 +40,20 @@ export const FUTURE_TOLERANCE_MINUTES = 60
  */
 export const FUTURE_RETRY_HOURS = 24
 
-export type Refusal = "UNKNOWN_DEVICE" | "DEVICE_RETIRED" | "MONTH_LOCKED" | "IN_FUTURE" | "INVALID_TIME"
+export type Refusal = "UNKNOWN_DEVICE" | "DEVICE_RETIRED" | "MONTH_LOCKED" | "IN_FUTURE" | PunchFault
 /**
  * An unknown terminal can come right: the agent's next heartbeat brings it
  * in. So can a punch a little too far ahead (FUTURE_RETRY_HOURS).
+ *
+ * A damaged record never will, but until Nizmo keeps a list of what it
+ * refused, the agent's queue is the only place one is left to be seen, so
+ * the agent is asked to hold on to it (the owner, 2 January 2027). It holds
+ * nothing else up: the agent passes over what it keeps.
  */
-const RETRYABLE: Record<Refusal, boolean> = { UNKNOWN_DEVICE: true, DEVICE_RETIRED: false, MONTH_LOCKED: false, IN_FUTURE: false, INVALID_TIME: false }
+const RETRYABLE: Record<Refusal, boolean> = {
+    UNKNOWN_DEVICE: true, DEVICE_RETIRED: false, MONTH_LOCKED: false, IN_FUTURE: false,
+    INVALID_NUMBER: true, INVALID_TIME: true, UNREADABLE: true,
+}
 
 /**
  * Why a terminal's own scan was refused (§17.5, §17.6, PR 290): the
@@ -53,6 +61,13 @@ const RETRYABLE: Record<Refusal, boolean> = { UNKNOWN_DEVICE: true, DEVICE_RETIR
  * scan's month is paid, or its time is one no calendar has or too far ahead.
  */
 export type TerminalRefusal = "DIRECT_NOT_ALLOWED" | "DEVICE_VIA_AGENT" | "DEVICE_RETIRED" | "MONTH_LOCKED" | "IN_FUTURE" | "INVALID_TIME"
+
+/** How many were refused for each reason, for the log: "INVALID_NUMBER 2, INVALID_TIME 1". */
+const byReason = (refused: IngestResult["refused"]) => {
+    const counts = new Map<Refusal, number>()
+    for (const r of refused) counts.set(r.reason, (counts.get(r.reason) ?? 0) + 1)
+    return [...counts].map(([reason, n]) => `${reason} ${n}`).join(", ")
+}
 
 /** The two ways a terminal's scan comes in. They share its key (§17.6). */
 export const TERMINAL_SOURCES = ["AGENT", "DEVICE_PUSH"] as const
@@ -171,14 +186,16 @@ export class AttendanceIngestService {
     /**
      * Punches as an agent delivers them. Those for a terminal set straight
      * to Nizmo are still taken, each stored once: what the agent read
-     * before it heard of the change isn't lost (§17.6, PR 290).
+     * before it heard of the change isn't lost (§17.6, PR 290). Each is
+     * read on its own: a damaged one is refused alone (§17.15, PR 686).
      */
     static async punches(agent: AuthenticatedAgent, batch: PunchBatch): Promise<IngestResult> {
         const { companyId, timeZone } = agent
         const now = new Date()
         const latest = aheadOf(now, timeZone, FUTURE_TOLERANCE_MINUTES * 60_000)
         const latestToRetry = aheadOf(now, timeZone, FUTURE_RETRY_HOURS * 3_600_000)
-        const serials = [...new Set(batch.punches.map(p => p.serialNumber))]
+        const sent = batch.punches.map(readPunch)
+        const serials = [...new Set(sent.flatMap(s => ("punch" in s ? [s.punch.serialNumber] : [])))]
 
         const outcome = await prisma.$transaction(async tx => {
             const devices = await tx.attendanceDevice.findMany({ where: { companyId, serialNumber: { in: serials } }, select: { id: true, serialNumber: true, mode: true, retiredAt: true } })
@@ -188,9 +205,9 @@ export class AttendanceIngestService {
 
             // Each punch once, by its key, in the order it came.
             const candidates = new Map<string, Candidate>()
-            batch.punches.forEach((p, index) => {
-                // A damaged record: stored, it would land on another day, in a month its own lock doesn't cover.
-                if (!isRealWallClock(p.at)) return refuse(index, "INVALID_TIME")
+            sent.forEach((s, index) => {
+                if ("fault" in s) return refuse(index, s.fault)
+                const p = s.punch
                 const d = device.get(p.serialNumber)
                 if (!d) return refuse(index, "UNKNOWN_DEVICE")
                 if (d.retiredAt) return refuse(index, "DEVICE_RETIRED")
@@ -212,6 +229,10 @@ export class AttendanceIngestService {
                 people: stored.people, from: stored.from,
             }
         }, { timeout: 60_000 })
+
+        // Said in the log, by reason and with no one's number or time: a refusal was silent here (§17.15).
+        const { refused } = outcome.result
+        if (refused.length > 0) console.warn(`[AGENT] ${refused.length} of ${sent.length} punches from agent ${agent.id} refused: ${byReason(refused)}`)
 
         // The days these punches touch, for the people they belong to; from
         // the day before the first, since an early check-out can close the

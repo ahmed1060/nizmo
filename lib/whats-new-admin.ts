@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2027-01-02",
+        prs: [686],
+        en: "A fingerprint scan an office's agent sends is now checked on its own. One with no employee number, or that can't be read, is refused alone and stays on the office PC, still counted as waiting to send; before, every scan sent with it was refused too, and the agent's sending stopped there. What Nizmo refuses from an agent is now in the site's log, by reason and with no employee number. The agent needs no update. No migration, no new permission.",
+        ar: "أصبحت كل بصمة يرسلها وكيل المزامنة في المكتب تُفحص وحدها. والبصمة التي بلا رقم موظف، أو التي تتعذر قراءتها، تُرفض وحدها وتبقى على جهاز المكتب، وتظل محسوبة ضمن ما ينتظر الإرسال؛ وكان رفضها من قبل يشمل كل ما أُرسل معها ويوقف الإرسال عندها. وأصبح ما يرفضه Nizmo من الوكيل مسجَّلًا في سجل الموقع بسببه ودون رقم أي موظف. ولا يحتاج الوكيل إلى تحديث. بلا ترحيل ولا صلاحية جديدة.",
+    },
+    {
+        on: "2027-01-02",
         prs: [685],
         en: "Approving a month's payroll now notifies each employee that their payslip is ready, only in companies that show payslips to employees. After a rollback, approving again notifies only those whose payslip changed, by a hash of each payslip kept on the month, with no figure in it. Payroll is a new kind in Notification settings. One migration adds an empty column to the payroll month; no new permission, and nothing is sent for months already approved.",
         ar: "أصبح اعتماد رواتب الشهر يرسل إلى كل موظف تنبيهًا بجاهزية قسيمته، في الشركات التي تُظهر القسائم للموظفين فقط. وبعد التراجع، يصل التنبيه عند الاعتماد مرة أخرى إلى من تغيّرت قسيمته فقط، اعتمادًا على بصمة لكل قسيمة تُحفظ على الشهر دون أي مبلغ. وأُضيف نوع «الرواتب» إلى إعدادات التنبيهات. ترحيل واحد يضيف عمودًا فارغًا إلى شهر الرواتب، بلا صلاحية جديدة، ولا يُرسل شيء عن الشهور المعتمدة من قبل.",
