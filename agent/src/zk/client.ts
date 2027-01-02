@@ -24,6 +24,13 @@ export type DeviceInfo = {
     recordsCapacity: number
 }
 
+/**
+ * A terminal's log as one read gave it, and what about the read doesn't add
+ * up: pieces of another length than asked for, or fewer records than the
+ * terminal says it holds. Empty when it all does.
+ */
+export type LogRead = { records: AttendanceRecord[]; odd: string[] }
+
 export class ZkError extends Error {
     constructor(code: string, readonly detail?: string) {
         super(detail ? `${code}: ${detail}` : code)
@@ -123,15 +130,19 @@ export class ZkClient {
         return parseSizes((await this.expectOk(CMD.GET_FREE_SIZES)).data)
     }
 
-    /** Every attendance record the terminal holds, oldest first. */
-    async attendance(): Promise<AttendanceRecord[]> {
+    /** Every attendance record the terminal holds, oldest first, and whether the read adds up. */
+    async attendance(): Promise<LogRead> {
         const sizes = await this.sizes()
-        if (sizes.records === 0) return []
-        const data = await this.readBuffer(CMD.ATTLOG_RRQ)
+        if (sizes.records === 0) return { records: [], odd: [] }
+        const odd: string[] = []
+        const data = await this.readBuffer(CMD.ATTLOG_RRQ, odd)
         const total = data.length >= 4 ? data.readUInt32LE(0) : 0
         // The oldest layout names people by slot only; their numbers are in the user table.
-        const users = Math.round(total / sizes.records) === 8 && sizes.users > 0 ? parseUsers(await this.readBuffer(CMD.USERTEMP_RRQ, FCT_USER), sizes.users) : []
-        return parseAttendance(data, sizes.records, users)
+        const users = Math.round(total / sizes.records) === 8 && sizes.users > 0 ? parseUsers(await this.readBuffer(CMD.USERTEMP_RRQ, odd, FCT_USER), sizes.users) : []
+        const records = parseAttendance(data, sizes.records, users)
+        if (data.length < 4 + total) odd.push(`${data.length - 4} bytes of a log of ${total}`)
+        if (records.length < sizes.records) odd.push(`${records.length} records of the ${sizes.records} it holds`)
+        return { records, odd }
     }
 
     /** Stops the terminal taking scans, so nothing is added between reading and clearing its log. */
@@ -153,8 +164,10 @@ export class ZkClient {
      * A buffered read: asks the device to prepare the data, then fetches it
      * in chunks — each answered either directly, or as a size followed by
      * data packets and an acknowledgement — and lets the device free it.
+     * A chunk of another length than asked for moves everything after it: it
+     * is said in `odd`, for the caller to read again.
      */
-    private async readBuffer(command: number, fct = 0, ext = 0): Promise<Buffer> {
+    private async readBuffer(command: number, odd: string[], fct = 0, ext = 0): Promise<Buffer> {
         const request = Buffer.alloc(11)
         request.writeInt8(1, 0)
         request.writeInt16LE(command, 1)
@@ -165,7 +178,12 @@ export class ZkClient {
         if (prepared.command !== CMD.ACK_OK || prepared.data.length < 5) throw new ZkError("ZK_BUFFER_REFUSED", String(prepared.command))
         const size = prepared.data.readUInt32LE(1)
         const parts: Buffer[] = []
-        for (let start = 0; start < size; start += MAX_CHUNK) parts.push(await this.readChunk(start, Math.min(MAX_CHUNK, size - start)))
+        for (let start = 0; start < size; start += MAX_CHUNK) {
+            const asked = Math.min(MAX_CHUNK, size - start)
+            const chunk = await this.readChunk(start, asked)
+            if (chunk.length !== asked) odd.push(`${chunk.length} bytes for the ${asked} asked for at ${start}`)
+            parts.push(chunk)
+        }
         await this.send(CMD.FREE_DATA)
         return Buffer.concat(parts)
     }

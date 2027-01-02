@@ -164,6 +164,13 @@ const text = (b: Buffer) => {
     return b.subarray(0, end === -1 ? b.length : end).toString("latin1").trim()
 }
 
+/** How long each entry is, from all of them together. None is under 8 bytes: a total that says so was misread. */
+const entrySize = (total: number, count: number) => {
+    const size = Math.round(total / count)
+    if (size < 8) throw new Error("ZK_BAD_TOTAL")
+    return size
+}
+
 export type AttendanceRecord = { uid: number; userNumber: string; at: string; status: number; punch: number }
 export type User = { uid: number; userNumber: string; name: string }
 
@@ -176,7 +183,7 @@ export function parseUsers(data: Buffer, userCount: number): User[] {
     if (data.length < 4 || userCount === 0) return []
     const total = data.readUInt32LE(0)
     const body = data.subarray(4, 4 + total)
-    const size = Math.round(total / userCount)
+    const size = entrySize(total, userCount)
     const users: User[] = []
     for (let o = 0; o + size <= body.length; o += size) {
         const e = body.subarray(o, o + size)
@@ -195,7 +202,7 @@ export function parseAttendance(data: Buffer, recordCount: number, users: User[]
     if (data.length < 4 || recordCount === 0) return []
     const total = data.readUInt32LE(0)
     const body = data.subarray(4, 4 + total)
-    const size = Math.round(total / recordCount)
+    const size = entrySize(total, recordCount)
     const byUid = new Map(users.map(u => [u.uid, u.userNumber]))
     const out: AttendanceRecord[] = []
     for (let o = 0; o + size <= body.length; o += size) {

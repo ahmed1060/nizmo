@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest"
 import { mkdtempSync, readFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { SyncAgent, newRecords, firstOfMonthIn, type Logger, type DeviceAccess } from "../src/sync"
+import { SyncAgent, agreedLog, doubtAbout, newRecords, firstOfMonthIn, type Logger, type DeviceAccess } from "../src/sync"
 import { parseConfig, type AgentConfig } from "../src/config"
 import { emptyState, loadState, type AgentState } from "../src/state"
 import { withDevice } from "../src/zk/client"
@@ -35,6 +35,39 @@ describe("which records are new", () => {
         const { cursor } = newRecords([r(1), r(2), r(3)], { count: 0, lastKey: null })
         expect(newRecords([r(4)], cursor).fresh).toEqual([r(4)])
         expect(newRecords([r(9), r(8), r(7)], cursor).fresh).toEqual([r(9), r(8), r(7)])
+    })
+})
+
+describe("whether a read of a log is taken at its word (§17.15)", () => {
+    const r = (n: number, over = {}) => ({ uid: n, userNumber: String(n), at: `2026-10-01T09:00:${String(n).padStart(2, "0")}`, status: 1, punch: 0, ...over })
+    const clock = "2026-10-01T09:30:00"
+    const { cursor } = newRecords([r(1), r(2)], { count: 0, lastKey: null })
+    const doubt = (records: ReturnType<typeof r>[], odd: string[] = []) => doubtAbout({ records, odd }, cursor, clock)
+
+    it("is where it reads on, with new records a terminal writes", () => {
+        expect(doubt([r(1), r(2)])).toBeNull()
+        expect(doubt([r(1), r(2), r(3)])).toBeNull()
+        // Nothing new to take, whatever is odd about it.
+        expect(doubt([r(1), r(2)], ["short"])).toBeNull()
+        // An empty terminal, read for the first time.
+        expect(doubtAbout({ records: [], odd: [] }, { count: 0, lastKey: null }, clock)).toBeNull()
+    })
+    it("isn't where it doesn't read on, is the first, doesn't add up, or has a record no terminal writes", () => {
+        expect(doubt([r(2), r(3)])).toContain("doesn't read on")
+        expect(doubt([])).toContain("doesn't read on")
+        expect(doubtAbout({ records: [r(1)], odd: [] }, { count: 0, lastKey: null }, clock)).toContain("first read")
+        expect(doubt([r(1), r(2), r(3)], ["2 bytes for the 3 asked for at 0"])).toBe("2 bytes for the 3 asked for at 0")
+        for (const over of [{ userNumber: "" }, { userNumber: "7\u0001" }, { at: "2026-02-30T09:00:00" }, { at: "2026-10-02T00:00:01" }]) expect(doubt([r(1), r(2), r(3, over)])).toBe("1 damaged record(s)")
+        // Scanned as the log was read: later than the clock, on its day.
+        expect(doubt([r(1), r(2), r(3, { at: "2026-10-01T09:30:05" })])).toBeNull()
+    })
+    it("is borne out by a read that gives the same, and any scan made since", () => {
+        expect(agreedLog([r(1), r(2)], [r(1), r(2), r(3)])).toEqual([r(1), r(2), r(3)])
+        expect(agreedLog([r(1), r(2), r(3)], [r(1), r(2)])).toEqual([r(1), r(2), r(3)])
+        expect(agreedLog([], [])).toEqual([])
+        expect(agreedLog([r(1), r(2)], [r(1), r(3)])).toBeNull()
+        expect(agreedLog([], [r(1)])).toBeNull()
+        expect(agreedLog([r(1)], Array.from({ length: 200 }, () => r(1)))).toBeNull()
     })
 })
 
@@ -195,6 +228,87 @@ describe("a round of the agent", () => {
         expect(state.queue).toEqual([])
     })
 
+    describe("a terminal that answers a read with its log out of step, as the office's did on 31 December 2026 (§17.15)", () => {
+        /** The log without 12 of its bytes, from the first record on, and its total right. */
+        const slipped = (log: Buffer) => Buffer.concat([log.subarray(0, 4), log.subarray(16)])
+        const scans = (n: number) => { for (let i = 0; i < n; i++) device.scan(String(40 + i % 50), at(today, `${String(8 + Math.floor(i / 3600)).padStart(2, "0")}:${String(Math.floor(i / 60) % 60).padStart(2, "0")}:${String(i % 60).padStart(2, "0")}`), i + 1) }
+        const reads = () => device.state.log.filter(c => c === CMD.PREPARE_BUFFER).length
+        beforeEach(async () => {
+            device.state.clock = at(today, "23:00:00")
+            config = { ...config, sendFrom: "2001-01-01" }
+            await agent().enrol("K7QD-2MXP")
+            scans(2000)
+            await agent().round()
+            expect(server.stored.size).toBe(2000)
+            device.state.log = []
+        })
+
+        it("reads it again and sends only what is new, where it queued thousands that were no one's", async () => {
+            device.scan("41", at(today, "17:00:00"), 2001)
+            device.state.misreads = [slipped]
+            expect(await agent().round()).toMatchObject({ read: 2001, queued: 1, delivered: 1, duplicates: 0, refused: 0, unreachable: [] })
+            expect(server.stored.size).toBe(2001)
+            expect(reads()).toBe(2)
+            expect(log.lines.filter(l => l.includes("wasn't used"))).toHaveLength(1)
+            // And goes on from there, reading it once a round.
+            device.scan("42", at(today, "17:05:00"), 2002)
+            expect(await agent().round()).toMatchObject({ queued: 1, delivered: 1 })
+            expect(reads()).toBe(3)
+        })
+
+        it("does as well when it's a chunk of it that came short", async () => {
+            device.scan("41", at(today, "17:00:00"), 2001)
+            device.state.cutNextChunk = 12
+            expect(await agent().round()).toMatchObject({ queued: 1, delivered: 1, refused: 0 })
+        })
+
+        it("queues nothing and stays where it was when no two reads agree, says so, and is right the next round", async () => {
+            device.scan("41", at(today, "17:00:00"), 2001)
+            const cursor = structuredClone(Object.values(state.devices)[0].cursor)
+            device.state.misreads = [12, 16, 20].map(n => log => Buffer.concat([log.subarray(0, 4), log.subarray(4 + n)]))
+            expect(await agent().round()).toMatchObject({ queued: 0, delivered: 0, unreachable: [expect.any(String)] })
+            expect(server.heartbeats.at(-1).devices[0]).toMatchObject({ serialNumber: "ZK-A1", reachable: false, error: expect.stringContaining("ZK_LOG_UNSTEADY") })
+            expect(state.queue).toEqual([])
+            expect(Object.values(state.devices)[0].cursor).toEqual(cursor)
+            expect(reads()).toBe(3)
+            expect(await agent().round()).toMatchObject({ queued: 1, delivered: 1, unreachable: [] })
+        })
+
+        it("still sends a record that is damaged in the terminal's own memory, for Nizmo to list", async () => {
+            device.scan("", at(today, "17:00:00"), 2001)
+            expect(await agent().round()).toMatchObject({ queued: 1, delivered: 0, refused: 1, unreachable: [] })
+            expect(reads()).toBe(2)
+            expect(log.lines.some(l => l.includes("wasn't used"))).toBe(false)
+            expect(await agent().round()).toMatchObject({ queued: 0, refused: 0 })
+            expect(reads()).toBe(3)
+        })
+
+        it("still sends the whole of a log cleared and begun again at the terminal", async () => {
+            device.state.records = []
+            device.scan("41", at(today, "18:00:00"), 1)
+            expect(await agent().round()).toMatchObject({ queued: 1, delivered: 1 })
+            expect(reads()).toBe(2)
+        })
+
+        it("is never cleared on a read that doesn't add up, which could hide a scan not sent yet", async () => {
+            config = { ...config, clearWhenFull: true, clearAtRatio: 0.9 }
+            device.state.recordsCapacity = 2001
+            // The round's own read is right; the one before the clear leaves out the scan made since.
+            let calls = 0
+            const busy: DeviceAccess = (options, work) => {
+                if (++calls === 2) {
+                    device.scan("41", at(today, "17:00:00"), 2001)
+                    device.state.misreads = [log => log.subarray(0, log.length - 40)]
+                }
+                return withDevice(options, work)
+            }
+            expect(await agent(busy).round()).toMatchObject({ cleared: [] })
+            expect(device.state.records).toHaveLength(2001)
+            expect(log.lines.some(l => l.includes("wasn't cleared") && l.includes("of a log of"))).toBe(true)
+            expect(await agent().round()).toMatchObject({ delivered: 1, cleared: [expect.any(String)] })
+        })
+    })
+
     it("stops, and says so, once the server no longer accepts its token", async () => {
         await agent().enrol("K7QD-2MXP")
         server.tokens.clear()
@@ -222,7 +336,7 @@ describe("a round of the agent", () => {
         const records = Array.from({ length: 250_000 }, (_, i) => ({ uid: i + 1, userNumber: String(i % 500), at: at(today, `${String(8 + Math.floor(i / 36_000)).padStart(2, "0")}:${String(Math.floor(i / 600) % 60).padStart(2, "0")}:${String(Math.floor(i / 10) % 60).padStart(2, "0")}`), status: 1, punch: 0 }))
         const big: DeviceAccess = async (_options, work) => work({
             info: async () => ({ serialNumber: "ZK-BIG", name: null, firmware: null, clock: at(today, "12:00:00"), users: 500, records: records.length, recordsCapacity: 500_000 }),
-            attendance: async () => records,
+            attendance: async () => ({ records, odd: [] }),
             enable: async () => {},
         } as never)
         server.failPunches = { times: 1, status: 503 }

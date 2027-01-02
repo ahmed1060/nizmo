@@ -3,7 +3,7 @@ import { AgentApi, ApiError, type DeviceReport } from "./api"
 import type { AgentConfig, DeviceConfig, HikDeviceConfig, ZkDeviceConfig } from "./config"
 import { saveState, type AgentState, type Cursor, type Pusher, type QueuedPunch } from "./state"
 import { HikClient, HikError, type HikOptions } from "./hik/client"
-import { withDevice, type ZkOptions } from "./zk/client"
+import { ZkError, withDevice, type LogRead, type ZkOptions } from "./zk/client"
 import type { AttendanceRecord } from "./zk/protocol"
 import type { Taken } from "./zk/adms"
 import { listen as listenOn, type PushListener, type PushSink } from "./zk/listener"
@@ -14,7 +14,8 @@ import { AGENT_VERSION } from "./version"
  *
  * 1. Read each terminal: what it is, and its attendance log. New records go
  *    into the queue on disk before anything else, and the cursor moves past
- *    them in the same write.
+ *    them in the same write. A ZKTeco log that doesn't read on from where
+ *    the agent had got to, or doesn't add up, is read again first.
  * 2. Tell the server how the agent and its terminals are (the heartbeat),
  *    and rotate the token when it asks.
  * 3. Deliver the queue in batches. A punch leaves the queue when it is
@@ -98,6 +99,48 @@ export type RoundResult = {
 
 const recordKey = (r: AttendanceRecord) => `${r.userNumber}|${r.at}`
 
+/** Whether the log still starts the way the cursor remembers it. */
+const readsOn = (records: AttendanceRecord[], cursor: Cursor) =>
+    cursor.count <= records.length && (cursor.count === 0 || recordKey(records[cursor.count - 1]) === cursor.lastKey)
+
+/** How many times a log is read in one round, at most, before it's left for the next. */
+export const LOG_READS = 3
+/** The most scans a terminal takes between two reads of its log, one right after the other. */
+const SCANS_BETWEEN_READS = 100
+
+/** A record no terminal writes: no employee number, or one of signs that don't print, or a time no calendar has or that hasn't come yet. */
+function looksDamaged(r: AttendanceRecord, clock: string): boolean {
+    if (!/^[\x20-\x7e\xa0-\xff]+$/.test(r.userNumber)) return true
+    const at = new Date(`${r.at}Z`)
+    // By the day: a scan made while the log is read is later than the clock was.
+    return Number.isNaN(at.getTime()) || at.toISOString().slice(0, 19) !== r.at || r.at.slice(0, 10) > clock.slice(0, 10)
+}
+
+/**
+ * Why a read of a terminal's log is not taken at its word, or null when it
+ * is: it doesn't read on from where the agent had got to, or what's new in
+ * it doesn't add up. On 31 December 2026 a terminal answered one read with
+ * its log 12 bytes out from the first record on, and 6,233 records of it
+ * that were no one's were queued as if the log had been rewritten; the next
+ * read was right (ATTENDANCE_PLAN.md §17.15).
+ */
+export function doubtAbout({ records, odd }: LogRead, cursor: Cursor, clock: string): string | null {
+    if (!readsOn(records, cursor)) return ["it doesn't read on from where it was left", ...odd].join("; ")
+    const fresh = records.slice(cursor.count)
+    if (fresh.length === 0) return null
+    if (cursor.count === 0) return ["it is the first read of it", ...odd].join("; ")
+    const damaged = fresh.filter(r => looksDamaged(r, clock)).length
+    const why = [...odd, ...(damaged > 0 ? [`${damaged} damaged record(s)`] : [])]
+    return why.length > 0 ? why.join("; ") : null
+}
+
+/** The log two reads agree on, with any scan made between them; null when they differ. */
+export function agreedLog(a: AttendanceRecord[], b: AttendanceRecord[]): AttendanceRecord[] | null {
+    const [short, long] = a.length <= b.length ? [a, b] : [b, a]
+    if (long.length - short.length > SCANS_BETWEEN_READS || (short.length === 0 && long.length > 0)) return null
+    return short.every((r, i) => recordKey(r) === recordKey(long[i])) ? long : null
+}
+
 /**
  * The records past the cursor. If the log no longer starts the way the
  * cursor remembers — cleared, or rewritten, by hand at the terminal — the
@@ -105,8 +148,7 @@ const recordKey = (r: AttendanceRecord) => `${r.userNumber}|${r.at}`
  * costs only bandwidth, and nothing new is missed.
  */
 export function newRecords(records: AttendanceRecord[], cursor: Cursor): { fresh: AttendanceRecord[]; cursor: Cursor } {
-    const intact = cursor.count <= records.length && (cursor.count === 0 || recordKey(records[cursor.count - 1]) === cursor.lastKey)
-    const fresh = intact ? records.slice(cursor.count) : records
+    const fresh = readsOn(records, cursor) ? records.slice(cursor.count) : records
     const last = records.at(-1)
     return { fresh, cursor: { count: records.length, lastKey: last ? recordKey(last) : null } }
 }
@@ -285,7 +327,7 @@ export class SyncAgent {
     }
 
     private async readZk(d: ZkDeviceConfig, key: string, remembered: Remembered, sendFrom: string | null, result: RoundResult): Promise<Report> {
-        const { info, records } = await this.device(zkOptions(d), async zk => {
+        const { info, read } = await this.device(zkOptions(d), async zk => {
             // Left disabled when a clear was interrupted: switched back on before anything else.
             if (remembered.mustEnable) {
                 await zk.enable()
@@ -297,7 +339,7 @@ export class SyncAgent {
             // Set to connect straight to Nizmo: its log is its own to send. Only which terminal it is
             // is asked, so that another one put at this address is read.
             const leftAlone = remembered.direct === true && remembered.serialNumber === info.serialNumber
-            return { info, records: leftAlone ? null : await zk.attendance() }
+            return { info, read: leftAlone ? null : await zk.attendance() }
         })
         // Another terminal at this address now: its log is a different log.
         if (remembered.serialNumber && remembered.serialNumber !== info.serialNumber) {
@@ -307,7 +349,8 @@ export class SyncAgent {
             remembered.direct = false
         }
         remembered.serialNumber = info.serialNumber
-        if (records) {
+        if (read) {
+            const records = await this.settleLog(d, key, read, remembered.cursor, info.clock)
             const { fresh, cursor } = newRecords(records, remembered.cursor)
             result.queued += this.enqueue(info.serialNumber, fresh, sendFrom)
             remembered.cursor = cursor
@@ -319,6 +362,32 @@ export class SyncAgent {
             serialNumber: info.serialNumber, ...(d.name ? { name: d.name } : {}), ...(info.name ? { model: info.name.slice(0, 80) } : {}), ...(info.firmware ? { firmware: info.firmware.slice(0, 80) } : {}),
             protocol: "ZKTECO", reachable: true, clock: info.clock, userCount: info.users, recordCount: info.records, recordCapacity: info.recordsCapacity,
             ratio: info.recordsCapacity > 0 ? info.records / info.recordsCapacity : 0,
+        }
+    }
+
+    /**
+     * The terminal's log, sure of what it says: a read in doubt is taken only
+     * once another agrees with it, or another raises no doubt and is taken
+     * instead. A log truly cleared or rewritten, or a record truly damaged in
+     * the terminal's memory, reads the same twice, so it goes on as it is.
+     * Each read is a conversation of its own, as what one was prepared from
+     * may be what's wrong. Reads that never agree leave everything as it was,
+     * for the next round.
+     */
+    private async settleLog(d: ZkDeviceConfig, key: string, first: LogRead, cursor: Cursor, clock: string): Promise<AttendanceRecord[]> {
+        const reads: LogRead[] = []
+        let doubt: string | null = null
+        for (let read = first; ; read = await this.device(zkOptions(d), zk => zk.attendance())) {
+            const why = doubtAbout(read, cursor, clock)
+            const agreed = why === null ? read.records : reads.map(r => agreedLog(r.records, read.records)).find(r => r !== null)
+            if (agreed) {
+                // Said when a read was thrown away, not when a second only bore out the first.
+                if (reads.some(r => !agreedLog(r.records, agreed))) this.log.warn(`Terminal ${d.name ?? key}: a read of its log was wrong and wasn't used (${doubt}); read again, it was right.`)
+                return agreed
+            }
+            doubt ??= why
+            reads.push(read)
+            if (reads.length === LOG_READS) throw new ZkError("ZK_LOG_UNSTEADY", `its log read differently ${LOG_READS} times (${reads.map(r => r.records.length).join(", ")} records; ${doubt})`)
         }
     }
 
@@ -455,10 +524,15 @@ export class SyncAgent {
                 this.save()
                 await zk.disable()
                 try {
-                    const records = await zk.attendance()
+                    const { records, odd } = await zk.attendance()
                     const { fresh } = newRecords(records, remembered.cursor)
-                    // Scanned since the round's read: deliver those first, clear another time.
+                    // Scanned since the round's read: deliver those first, clear another time. Nor on a read that
+                    // doesn't add up: what it left out would be erased unseen.
                     if (fresh.length > 0) return
+                    if (odd.length > 0) {
+                        this.log.warn(`Terminal ${d.name ?? key} wasn't cleared: the read of its log before it doesn't add up (${odd.join("; ")}).`)
+                        return
+                    }
                     await zk.clearAttendance()
                     remembered.cursor = { count: 0, lastKey: null }
                     this.save()

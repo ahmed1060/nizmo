@@ -36,13 +36,17 @@ export type FakeDeviceState = {
     badChecksums: number
     /** Drop the connection instead of answering the next enable, staying disabled. */
     dropNextEnable: boolean
+    /** What each coming read of the log answers in place of it, one each: a misread, whose length is said as it is. */
+    misreads: ((log: Buffer) => Buffer)[]
+    /** Leave this many bytes out of the next chunk, after its first four, saying the shorter length. */
+    cutNextChunk: number
 }
 
 export function fakeState(overrides: Partial<FakeDeviceState> = {}): FakeDeviceState {
     return {
         serialNumber: "SIM-0001", name: "Simulated K40", firmware: "Ver 6.60 Sep 2026", clock: "2026-10-01T09:30:00", password: 0,
         recordSize: 40, users: [], records: [], recordsCapacity: 100_000, disabled: false,
-        directLimit: 1024, packetLimit: 4096, dribble: false, log: [], badChecksums: 0, dropNextEnable: false,
+        directLimit: 1024, packetLimit: 4096, dribble: false, log: [], badChecksums: 0, dropNextEnable: false, misreads: [], cutNextChunk: 0,
         ...overrides,
     }
 }
@@ -153,7 +157,7 @@ export class FakeZkDevice {
                     }
                     case CMD.PREPARE_BUFFER: {
                         const what = p.data.readInt16LE(1)
-                        const data = what === CMD.ATTLOG_RRQ ? encodeRecords(s) : what === CMD.USERTEMP_RRQ ? encodeUsers(s) : Buffer.alloc(0)
+                        const data = what === CMD.ATTLOG_RRQ ? (s.misreads.shift() ?? (log => log))(encodeRecords(s)) : what === CMD.USERTEMP_RRQ ? encodeUsers(s) : Buffer.alloc(0)
                         if (data.length <= s.directLimit) { reply(CMD.DATA, r, data); break }
                         prepared = data
                         const ack = Buffer.alloc(5); ack.writeUInt32LE(data.length, 1)
@@ -163,7 +167,11 @@ export class FakeZkDevice {
                     case CMD.READ_BUFFER: {
                         if (!prepared) { reply(CMD.ACK_ERROR, r); break }
                         const start = p.data.readInt32LE(0), size = p.data.readInt32LE(4)
-                        const chunk = prepared.subarray(start, start + size)
+                        let chunk = prepared.subarray(start, start + size)
+                        if (s.cutNextChunk > 0) {
+                            chunk = Buffer.concat([chunk.subarray(0, 4), chunk.subarray(4 + s.cutNextChunk)])
+                            s.cutNextChunk = 0
+                        }
                         if (chunk.length <= s.directLimit) { reply(CMD.DATA, r, chunk); break }
                         const head = Buffer.alloc(4); head.writeUInt32LE(chunk.length)
                         reply(CMD.PREPARE_DATA, r, head)

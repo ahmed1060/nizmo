@@ -15,6 +15,12 @@ export type AdminNewsItem = WhatsNewItem & { prs: number[] }
 export const WHATS_NEW_ADMIN: AdminNewsItem[] = [
     {
         on: "2027-01-02",
+        prs: [690],
+        en: "The office agent 0.4.1 reads a ZKTeco terminal's log again when it doesn't carry on from where the agent stopped or doesn't add up, and takes it only once two reads agree or one is clearly right. Before, one misread queued thousands of damaged records. A record damaged in the terminal's own memory is still sent and listed as refused. It takes effect once the new package is installed on the office PC. No migration, no new permission.",
+        ar: "أصبح برنامج المزامنة في المكتب، بإصداره ٠٫٤٫١، يعيد قراءة سجل جهاز ZKTeco إذا لم يُكمل من حيث توقف البرنامج أو لم تكن القراءة سليمة، ولا يعتمدها إلا إذا تطابقت قراءتان أو جاءت إحداهما سليمة بوضوح. وكانت قراءة خاطئة واحدة تضيف آلاف السجلات التالفة. ويظل السجل التالف في ذاكرة الجهاز نفسه يُرسل ويظهر ضمن المرفوض. ويبدأ العمل بذلك بعد تثبيت الحزمة الجديدة على جهاز المكتب. بلا ترحيل ولا صلاحية جديدة.",
+    },
+    {
+        on: "2027-01-02",
         prs: [688],
         en: "The renewals register's page, for whoever holds Add obligations or Edit obligations, as far as each reaches: the company's, or a leader's team. Changing a date and stopping a renewal need Edit obligations, and each is in the audit log, one line an obligation. Nobody is notified. No migration and no new permission.",
         ar: "صفحة سجل التجديدات، لمن لديه صلاحية إضافة الالتزامات أو تعديل بياناتها، وبمدى كل صلاحية: الشركة كلها أو فريق قائده. ويتطلب تغيير الموعد وإيقاف التجديد صلاحية تعديل بيانات الالتزامات، ويُسجَّل كل منهما في سجل التدقيق، سطرًا لكل التزام. ولا يصل إشعار إلى أحد. بلا ترحيل ولا صلاحية جديدة.",

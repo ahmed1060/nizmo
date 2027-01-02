@@ -5,8 +5,8 @@ word, with a status for each point. New plans go in it too. It was put together
 on 31 December 2026, from `main` at `4b57c297`, and the 14 files it came from
 were then deleted.
 
-It holds 1821 points: 1415 done, and 153 pieces of work still open (§2).
-Of the ones done, 71 are verified and 1344 aren't yet.
+It holds 1821 points: 1416 done, and 152 pieces of work still open (§2).
+Of the ones done, 71 are verified and 1345 aren't yet.
 
 ## 1. How to read it
 
@@ -67,7 +67,7 @@ View raw, or in an editor.
 | `TAX_SERVER_PLAN.md` | 38 | 27 | 2 | 7 | 1 | 1 | 0 |
 | `TAX_SERVER_BUILD_PLAN.md` | 31 | 20 | 2 | 8 | 0 | 1 | 0 |
 | `FIRST_CHANGES_PLAN.md` | 12 | 10 | 0 | 0 | 1 | 1 | 0 |
-| `ATTENDANCE_PLAN.md` | 250 | 165 | 10 | 44 | 15 | 16 | 15 |
+| `ATTENDANCE_PLAN.md` | 250 | 166 | 10 | 43 | 15 | 16 | 15 |
 | `CLIENTS_PLAN.md` | 159 | 134 | 0 | 0 | 19 | 6 | 8 |
 | `CLIENT_PORTAL_PLAN.md` | 112 | 84 | 1 | 10 | 13 | 4 | 0 |
 | `CLIENT_PORTAL_ROUND_2_PLAN.md` | 70 | 64 | 0 | 2 | 1 | 3 | 0 |
@@ -77,7 +77,7 @@ View raw, or in an editor.
 | `UI_PLAN.md` | 420 | 389 | 1 | 0 | 10 | 20 | 7 |
 | `mobile/RELEASE_PLAN.md` | 52 | 4 | 5 | 41 | 0 | 2 | 0 |
 | Everything else (§5.15) | 35 | 27 | 2 | 2 | 2 | 2 | 1 |
-| **All** | 1821 | 1415 | 31 | 169 | 122 | 84 | 71 |
+| **All** | 1821 | 1416 | 31 | 168 | 122 | 84 | 71 |
 
 ## 2. What's open now
 
@@ -185,7 +185,7 @@ is listed once. The first groups are in the owner's order.
 - **Not started** · mobile/RELEASE_PLAN.md §4 · attestation-required: Refuse check-ins from an app that can't be verified. Outside the code, the owner's to confirm; only once real phones of both kinds pass
 - **Not started** · mobile/RELEASE_PLAN.md §4 · integrity-quota: Watch Google's limit of 10,000 checks a day. Outside the code, the owner's to confirm; matters only before a large rollout
 
-### Fingerprint terminals (24)
+### Fingerprint terminals (23)
 
 - **In progress** · ATTENDANCE_PLAN.md §17.13 · match-numbers: The office matches the rest of the terminal's numbers to people. Done in the office, outside the code
 - **Not started** · ATTENDANCE_PLAN.md Round 11 · direct-switch-on: Straight to Nizmo switched on for the first company that needs it. A step in the settings, when such a terminal comes
@@ -200,7 +200,6 @@ is listed once. The first groups are in the owner's order.
 - **Not started** · ATTENDANCE_PLAN.md §17.12 · real-try: Real try: a terminal that sends its scans to the agent. Waits for a customer's terminal
 - **Not started** · ATTENDANCE_PLAN.md §17.12 · hikvision-push-only: A Hikvision model that only sends and can't be read. Added only if one is seen
 - **Not started** · ATTENDANCE_PLAN.md §17.13 · terminal-clock: Set the terminal's clock right: it is 8 minutes fast. Until then every scan is recorded 8 minutes late; nothing later says it was set
-- **Not started** · ATTENDANCE_PLAN.md §17.15 · read-again: The agent takes a misread of the terminal's memory as its log, as on 31 December. It should check what it read before it queues it; a fix needs a new agent release
 - **Not started** · ATTENDANCE_PLAN.md §18 · 2-zkteco-secret: Does a ZKTeco terminal send anything secret? Open question
 - **Not started** · ATTENDANCE_PLAN.md §18 · 3-https: Do the terminals accept Nizmo's HTTPS? Open question
 - **Not started** · ATTENDANCE_PLAN.md §18 · 4-hikvision-events: Which events does a Hikvision model send, and does it send heartbeats? Open question; unknown events are counted as EVENT_NOT_KNOWN
@@ -359,6 +358,8 @@ their own tries until they ask for this list, then to go through it one by one.
 - Restoring a real backup (§7.54). Each run tests its own copy of the database.
 - The scans refused from an office's agent, each with why, and the damaged
   ones' file (ATTENDANCE_PLAN.md §17.15, #689).
+- The agent 0.4.1 on the office PC, which reads a log that doesn't add up again
+  (ATTENDANCE_PLAN.md §17.15, #690). Its log says when it threw a read away.
 - Each other way a fingerprint terminal can connect (ATTENDANCE_PLAN.md §17.8).
 
 ## 4. Where the old texts disagree, and what holds today
@@ -1359,7 +1360,7 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | §17.14 · supabase-pro | Not started | No | Move to Supabase Pro once a paying customer's payroll is there | proposed; docs still say the Free plan. the owner's decision; adds downloadable backups |
 | §17.15 | Done | Yes | A damaged scan is refused alone, not with the batch it came in | #686; readPunch in lib/attendance/agent-payloads.ts, attendance-ingest.service.ts. the first delivery after it went live, on 2 January 2027, stored the 18 scans that were waiting |
 | §17.15 · refused-list | Done | No | The number refused on the agent's card, a list of them with their reasons, and the damaged ones in one line with their file | #689; refused-scan.service.ts, components/RefusedScansDialog.tsx. the owner approved the mockup on 2 January 2027 |
-| §17.15 · read-again | Not started | No | The agent checks what it read of a terminal's memory before it queues it | agent/src/zk/client.ts readBuffer, agent/src/zk/protocol.ts parseAttendance. needs a new agent release |
+| §17.15 · read-again | Done | No | The agent checks what it read of a terminal's memory before it queues it | #690; agent/src/sync.ts settleLog, agent/src/zk/client.ts. agent 0.4.1, to be built and put on the office PC |
 | §18 | In progress | No | Open questions, seven | only the address question is answered. each has its own row |
 | §18 · 1-face-sdk | Not started | No | Which commercial face SDK? | mobile/RELEASE_PLAN.md: 'Choose the SDK' unticked. open question; paused with face checks |
 | §18 · 2-zkteco-secret | Not started | No | Does a ZKTeco terminal send anything secret? | no such terminal seen. open question |
@@ -16489,7 +16490,7 @@ Vercel's usage by route needs its Pro plan.
 ### ATTENDANCE_PLAN.md §17.15 The office's scans stopped (31 December 2026)
 
 Status: **Done** · Verified: **Yes** for the scans arriving again (#686), **No**
-for the list of what was refused (#689). The agent's misread is open.
+for the list of what was refused (#689) and the agent reading again (#690).
 
 **What happened.** From 15:28 on 31 December nothing the office's agent sent was
 stored, while its heartbeats went on arriving. Its queue stood at 7,803 on 2
@@ -16542,16 +16543,48 @@ on 2 January 2027):
   They show as having come then. No new agent release. One migration, which adds
   the empty table.
 
-**Still open: the agent's misread.** The queue of 7,803 was one misread of the
-terminal's memory, 6,233 records, and one good read after it, 1,570: the 1,552
-scans already stored and the 18 waiting. Read on made-up records, a memory that
-loses 12 or 13 bytes part way gives the same thousands with no number and the
-odd impossible time. The agent takes what came as it is: `readBuffer` and
-`readChunk` never compare its length with what the terminal said, and a later
-good read no longer matches the record it remembers, so it sends the whole log
-again. Some misreads could also give believable scans that never happened. The
-fix is to refuse a read that doesn't add up and try again next round. It belongs
-in the agent, so it needs a new release on the office PC.
+**The agent's misread, found in #690.** The queue of 7,803 was one misread of the
+terminal's log, 6,233 records, and one good read after it, 1,570: the 1,552
+scans already stored and the 18 waiting. The refused records are kept as they
+came, so the misread could be worked out from them on 2 January:
+
+- Each one's time is four bytes of other fields: a zero, the record's own number
+  in the log and the first digit of an employee number. So every record was read
+  12 bytes into its 40. Set beside the scans stored since November, 564 of the
+  567 whose number starts with 4 to 9 match one to one, and the other three were
+  made after the misread.
+- It was out of step from the first records of the log to its last, number
+  24,212, by the same 12 bytes. Nothing more was lost where one chunk of the read
+  meets the next. The records whose number starts with 1 to 3 came out as times
+  before November, which the agent doesn't send: that's why it was 6,233 and not
+  24,000.
+- It wasn't the network, which would have broken the packets, nor how the agent
+  reads a record, which was right before and after. The terminal answered that
+  one read with its log out of step at the start. Why it did isn't known: its
+  firmware, or another program reading it at the same moment.
+
+What was wrong in the agent is that it took the answer as it came. It never
+compared a chunk's length with what it had asked for, and took a log that didn't
+carry on from the record it remembered as one rewritten at the terminal. A log
+out of step by other amounts could have given believable scans that never
+happened.
+
+**Built in #690, agent 0.4.1:**
+
+- A read is in doubt when the log doesn't carry on from where the agent stopped,
+  on the first read of a terminal, or when what's new in it has a chunk of the
+  wrong length, fewer records than the terminal says it holds, no employee
+  number, or a time no calendar has or that hasn't come.
+- A log in doubt is read again, over a new connection, up to three times in a
+  round. It's taken once two reads agree, or a read raises no doubt. A log truly
+  cleared, and a record truly damaged in the terminal's memory, read the same
+  twice, so they're sent as before, and the damaged ones show in the list.
+- When no two agree, nothing is queued, the agent stays where it was, the
+  terminal shows `ZK_LOG_UNSTEADY` on its card, and the next round tries again.
+- A terminal isn't cleared after a read that doesn't add up.
+- An ordinary round still reads the log once. No migration, no change on the
+  site. It starts once the package is built and unzipped over the old one on the
+  office PC.
 
 ## ATTENDANCE_PLAN.md §18. Open questions
 
