@@ -125,7 +125,7 @@ export function pickNext(item: Repeating, to: Date, once: boolean): { nextDeadli
     const usual = usualNext(item)
     if (usual && usual.getTime() === to.getTime()) return { nextDeadline: to, repeatBase: null, repeatDay: dayKept(item) }
     if (once && item.recurrence !== 'DAILY') return { nextDeadline: to, repeatBase: usual, repeatDay: dayKept(item) }
-    return { nextDeadline: to, repeatBase: null, repeatDay: keepsDay(item.recurrence) ? to.getDate() : null }
+    return { nextDeadline: to, repeatBase: null, repeatDay: keepsDay(item.recurrence) ? to.getUTCDate() : null }
 }
 
 /**

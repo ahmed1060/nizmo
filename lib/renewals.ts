@@ -42,10 +42,9 @@ export type Renewal = RenewalPick & {
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/
-const pad = (n: number) => String(n).padStart(2, "0")
-/** That day at noon on this clock, for counting days on: no zone moves it to another. */
-const noon = (day: string) => { const [y, m, d] = day.split("-").map(Number); return new Date(y, m - 1, d, 12) }
-const dayOf = (date: Date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+/** That day at noon in UTC, for counting days on, as lib/recurrence.ts does. */
+const noon = (day: string) => { const [y, m, d] = day.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d, 12)) }
+const dayOf = (date: Date) => date.toISOString().slice(0, 10)
 
 /** A real day, as it's written. */
 export const isDay = (raw: unknown): raw is string => typeof raw === "string" && DAY.test(raw) && dayOf(noon(raw)) === raw
@@ -54,7 +53,7 @@ export const isDay = (raw: unknown): raw is string => typeof raw === "string" &&
 export function firstRenewalDay(item: { deadline: Date | string; extendedTo?: Date | string | null }, timeZone: string, now: Date): string {
     const due = countingDeadline(item), deadline = new Date(item.deadline)
     const last = noon(calendarDateStr(new Date(Math.max(due.getTime(), deadline.getTime(), now.getTime())), timeZone))
-    last.setDate(last.getDate() + 1)
+    last.setUTCDate(last.getUTCDate() + 1)
     return dayOf(last)
 }
 
