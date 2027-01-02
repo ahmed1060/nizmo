@@ -90,15 +90,23 @@ const SETTLED_STATUSES = ['COMPLETED', 'APPROVED', 'AWAITING_RATING', 'REJECTED'
  * dropped rather than repeating its own deadline.
  */
 export async function stillToRecur(db: Prisma.TransactionClient, where: Prisma.ObligationWhereInput, dueBy?: Date) {
+    return withNext(db, { ...where, ...(dueBy ? { status: { not: 'ARCHIVED' }, deadline: { lte: dueBy } } : { status: { in: SETTLED_STATUSES } }) })
+}
+
+/** Every one that will have a next one, its deadline passed or not, archived ones left out: what the renewals register lists (§7.86). */
+export async function stillRenewing(db: Prisma.TransactionClient, where: Prisma.ObligationWhereInput) {
+    return withNext(db, { AND: [where, { status: { not: 'ARCHIVED' } }] })
+}
+
+async function withNext(db: Prisma.TransactionClient, where: Prisma.ObligationWhereInput) {
     const candidates = await db.obligation.findMany({
         where: {
             ...where,
             recurrence: { not: 'ONE_TIME' },
             repeatStoppedAt: null,
             repeatedAs: { is: null },
-            ...(dueBy ? { status: { not: 'ARCHIVED' }, deadline: { lte: dueBy } } : { status: { in: SETTLED_STATUSES } }),
         },
-        include: { assignees: { select: { id: true } } },
+        include: { assignees: { select: { id: true, teamLeaderId: true } } },
         orderBy: { createdAt: 'asc' },
     })
     const due = candidates.flatMap(obl => {

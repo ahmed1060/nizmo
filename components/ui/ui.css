@@ -5473,6 +5473,55 @@ a.ui-row:focus-visible {
 .ui-selectionbar-clear {
   margin-inline-start: auto;
 }
+/* Under the top bar, as the list scrolls. */
+.ui-selectionbar[data-sticky] {
+  position: sticky;
+  inset-block-start: calc(var(--connection-banner-height, 0px) + 60px + var(--space-3));
+  z-index: 5;
+}
+
+/* ── The renewals register (§5.5) ── */
+.ui-renewal-next {
+  color: var(--ink);
+  font-weight: 500;
+}
+.ui-dialog.ui-renewal-dialog {
+  width: min(100%, 480px);
+}
+.ui-renewal-what {
+  color: var(--ink);
+  font-weight: 500;
+}
+.ui-renewal-names {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  list-style: none;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-field);
+}
+.ui-renewal-names li {
+  padding-block: var(--space-1);
+  color: var(--ink);
+}
+.ui-renewal-names span {
+  color: var(--muted);
+}
+.ui-renewal-dates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  flex: 1 1 100%;
+  gap: var(--space-3);
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+.ui-renewal-dates dt {
+  color: var(--muted);
+}
+.ui-renewal-dates dd {
+  margin: 0;
+  color: var(--ink);
+}
 
 /* ── Row menu (§5.5) ── */
 .ui-menu-button {
@@ -5738,6 +5787,21 @@ a.ui-row:focus-visible {
   list-style: none;
   margin: 0;
   padding: 0;
+}
+/* Above the cards, where the table's header would be: on a phone alone. */
+.ui-cards-head {
+  display: none;
+  padding: var(--space-2) var(--space-4);
+  border-block-end: 1px solid var(--rule);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+.ui-cards-head label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 44px;
+  cursor: pointer;
 }
 .ui-item-title {
   font-weight: 500;
@@ -6480,6 +6544,17 @@ a.ui-donut-row:focus-visible {
   .ui-page-actions-paired > .ui-btn {
     padding-inline: var(--space-2);
   }
+  /* Obligations': Add across, its archive and the renewals register side by side under it. */
+  .ui-page-actions:has(> .ui-renewals-button) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ui-page-actions:has(> .ui-renewals-button) > .ui-btn {
+    padding-inline: var(--space-2);
+  }
+  .ui-page-actions:has(> .ui-renewals-button) > .ui-btn-primary {
+    grid-column: 1 / -1;
+  }
   .ui-page-actions-paired > .ui-btn:last-child:nth-child(odd),
   .ui-page-actions-paired::after {
     grid-column: 1 / -1;
@@ -6542,6 +6617,19 @@ a.ui-donut-row:focus-visible {
   }
   .ui-selectionbar-clear {
     margin-inline-start: 0;
+  }
+  /* How many and Clear over its two actions, side by side. */
+  .ui-selectionbar[data-sticky] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ui-selectionbar[data-sticky] > .ui-selectionbar-clear {
+    order: 1;
+    justify-self: end;
+  }
+  .ui-selectionbar[data-sticky] > .ui-btn {
+    order: 2;
+    padding-inline: var(--space-2);
   }
   .ui-choice {
     min-height: 44px;
@@ -6631,7 +6719,8 @@ a.ui-donut-row:focus-visible {
   .ui-table {
     display: none;
   }
-  .ui-cards {
+  .ui-cards,
+  .ui-cards-head {
     display: block;
   }
   .ui-pager {

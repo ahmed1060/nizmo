@@ -12,6 +12,11 @@ export type WhatsNewItem = { on: string; en: string; ar: string }
 export const WHATS_NEW: WhatsNewItem[] = [
     {
         on: "2027-01-02",
+        en: "Whoever adds or edits obligations now has a Renewals register, opened by a button on Obligations. It lists everything that repeats, with its deadline now and when it renews next, and whoever edits them can change the next date, for that one alone or from then on, or stop it renewing for good. Several can be changed or stopped at once, and filters by employee and client help find them. Nothing already made changes or is deleted.",
+        ar: "أصبح لدى من يضيف الالتزامات أو يعدّلها سجل للتجديدات، يُفتح من زر في صفحة الالتزامات. يعرض كل ما يتكرر، وموعده الحالي، وموعد تجديده القادم. ويمكن لمن يعدّل الالتزامات تغيير الموعد القادم، لمرة واحدة أو لما بعده أيضًا، أو إيقاف التجديد نهائيًا. ويمكن تغيير عدة التزامات أو إيقافها معًا، مع فلاتر بالموظف والعميل. ولا يتغير أو يُحذف شيء مما أُنشئ من قبل.",
+    },
+    {
+        on: "2027-01-02",
         en: "A monthly obligation due on the 30th or 31st now goes back to its day after February. One due on January 30 comes on February 28, then on March 30, where it used to stay on the 28th.",
         ar: "أصبح الالتزام الشهري الذي يحين يوم ٣٠ أو ٣١ يعود إلى يومه بعد فبراير. فالالتزام المستحق في ٣٠ يناير يأتي في ٢٨ فبراير ثم في ٣٠ مارس، بعد أن كان يبقى على يوم ٢٨.",
     },

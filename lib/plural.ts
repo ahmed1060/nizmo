@@ -8,10 +8,11 @@ import type { TranslationKey } from '@/lib/translations'
  * gives (zero, one, two, few, many, other). English only ever picks one and
  * other; Arabic uses all six, and writes one and two without the digit.
  * `days_since` is days after a word that takes them in the oblique, such as
- * منذ يومين, or متأخرة يومين.
+ * منذ يومين, or متأخرة يومين; `obligations_of`, obligations the same way,
+ * as in تجديد التزامين.
  * A negative count (points can go below nothing) always shows its digits.
  */
-export type CountWord = 'days' | 'days_since' | 'hours' | 'pts' | 'employees' | 'owners' | 'requests' | 'task_requests' | 'records' | 'files' | 'statements' | 'clients' | 'companies' | 'locations' | 'places' | 'names' | 'times' | 'charges' | 'punches' | 'receipts' | 'entries' | 'logged' | 'tasks' | 'obligations' | 'held' | 'permissions' | 'months' | 'months_salary' | 'installments' | 'minutes' | 'notices' | 'terminals' | 'claims' | 'rows' | 'emailed' | 'unemailed' | 'used_for' | 'one_language' | 'points' | 'people' | 'expenses' | 'payslips' | 'debts' | 'settlements' | 'task_costs' | 'items' | 'overdue' | 'completed' | 'run_kept' | 'run_updated' | 'run_unfinished' | 'new_letters' | 'new_alerts' | 'new_bell' | 'tax_notices'
+export type CountWord = 'days' | 'days_since' | 'hours' | 'pts' | 'employees' | 'owners' | 'requests' | 'task_requests' | 'records' | 'files' | 'statements' | 'clients' | 'companies' | 'locations' | 'places' | 'names' | 'times' | 'charges' | 'punches' | 'receipts' | 'entries' | 'logged' | 'tasks' | 'obligations' | 'obligations_of' | 'held' | 'permissions' | 'months' | 'months_salary' | 'installments' | 'minutes' | 'notices' | 'terminals' | 'claims' | 'rows' | 'emailed' | 'unemailed' | 'used_for' | 'one_language' | 'points' | 'people' | 'expenses' | 'payslips' | 'debts' | 'settlements' | 'task_costs' | 'items' | 'overdue' | 'completed' | 'run_kept' | 'run_updated' | 'run_unfinished' | 'new_letters' | 'new_alerts' | 'new_bell' | 'tax_notices'
 
 /** `places`: the most decimal places shown, two unless the count is kept finer, as a deduction's days are (PR 149). */
 export function countOf(t: (key: TranslationKey) => string, locale: string, n: number, word: CountWord, places = 2): string {

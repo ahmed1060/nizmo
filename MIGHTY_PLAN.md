@@ -5,8 +5,8 @@ word, with a status for each point. New plans go in it too. It was put together
 on 31 December 2026, from `main` at `4b57c297`, and the 14 files it came from
 were then deleted.
 
-It holds 1821 points: 1413 done, and 155 pieces of work still open (§2).
-Of the ones done, 71 are verified and 1342 aren't yet.
+It holds 1821 points: 1415 done, and 153 pieces of work still open (§2).
+Of the ones done, 71 are verified and 1344 aren't yet.
 
 ## 1. How to read it
 
@@ -62,7 +62,7 @@ View raw, or in an editor.
 
 | Plan | Points | Done | In progress | Not started | Dropped | Info | Done and verified |
 |---|---|---|---|---|---|---|---|
-| `LATER_CHANGES_PLAN.md` | 492 | 396 | 7 | 42 | 37 | 10 | 37 |
+| `LATER_CHANGES_PLAN.md` | 492 | 398 | 6 | 41 | 37 | 10 | 37 |
 | `THIRD_CHANGES_PLAN.md` | 38 | 22 | 2 | 7 | 3 | 4 | 0 |
 | `TAX_SERVER_PLAN.md` | 38 | 27 | 2 | 7 | 1 | 1 | 0 |
 | `TAX_SERVER_BUILD_PLAN.md` | 31 | 20 | 2 | 8 | 0 | 1 | 0 |
@@ -77,7 +77,7 @@ View raw, or in an editor.
 | `UI_PLAN.md` | 420 | 389 | 1 | 0 | 10 | 20 | 7 |
 | `mobile/RELEASE_PLAN.md` | 52 | 4 | 5 | 41 | 0 | 2 | 0 |
 | Everything else (§5.15) | 35 | 27 | 2 | 2 | 2 | 2 | 1 |
-| **All** | 1821 | 1413 | 32 | 170 | 122 | 84 | 71 |
+| **All** | 1821 | 1415 | 31 | 169 | 122 | 84 | 71 |
 
 ## 2. What's open now
 
@@ -116,11 +116,6 @@ is listed once. The first groups are in the owner's order.
 - **Not started** · THIRD_CHANGES_PLAN.md §1.6 · try-chrome-offer: Try on a preview: Chrome offers to install after a sign-in that doesn't reload the page
 - **Not started** · THIRD_CHANGES_PLAN.md §1.6 · try-other-sign-in: Try on a preview: another sign-in, or signing out, leaves an installed copy working
 - **Not started** · THIRD_CHANGES_PLAN.md §1.6 · notification-icon: A notification's own icon on Android and computers becomes the company's. "Found, not in this work"; nobody asked for it yet
-
-### The renewals register (2)
-
-- **In progress** · LATER_CHANGES_PLAN.md §7.86: The renewals register: what repeats, its next date, and stopping it. In two parts, the first built
-- **Not started** · LATER_CHANGES_PLAN.md §7.86 · register: The button, the page, its filters, and changing or stopping one or several. The second part; its mockup is approved
 
 ### Fake locations (a trial that only watches came first; the rest waits for what it shows) (15)
 
@@ -318,6 +313,8 @@ their own tries until they ask for this list, then to go through it one by one.
   month is approved and after one is approved again (§7.85).
 - An obligation of the 30th or 31st back on its day in March, after the one on 28
   February (§7.86).
+- The renewals register: changing a date, for the next one alone too, stopping
+  one, and both on several at once (§7.86).
 - Leave deducted in its own month, and leave after a contract's end (§7.68 and
   §7.70, #590, #592).
 - Moving a task to other people, and a removed person's part (§7.63).
@@ -1016,9 +1013,9 @@ section. "log" and a date mean a change recorded only in that plan's change log.
 | §7.85 · spent-month | Done | No | An expense paid on a payslip goes to the payroll month it was spent in | lib/expense-payslip.ts, ExpenseService.payslipMonthOf. one already on a payslip month stays on it |
 | §7.85 · rollbacks | Done | No | The Super Admin rolls back an approval or a Mark as paid, from the audit log | lib/services/rollback-payroll.ts, EntryRollback.tsx. no database change; not seen in a browser |
 | §7.85 · payslip-notices | Done | No | Employees are told their payslip is ready, or amended | lib/services/payslip-notices.ts; a column, PayrollRun.payslipsBefore. not seen in a browser or on a phone |
-| §7.86 | In progress | No | The renewals register: what repeats, its next date, and stopping it | in two parts, the first built. the mockup approved on 2 January 2027 |
+| §7.86 | Done | No | The renewals register: what repeats, its next date, and stopping it | #687, #688. the mockup approved on 2 January 2027 |
 | §7.86 · series | Done | No | A repeating obligation keeps its stop, a next date picked by hand, and its day of the month | #687; lib/recurrence.ts nextRepeat, lib/obligation-renewals.test.ts; four columns on Obligation. its database tests weren't run |
-| §7.86 · register | Not started | No | The button, the page, its filters, and changing or stopping one or several | the second part. no database change |
+| §7.86 · register | Done | No | The button, the page, its filters, and changing or stopping one or several | #688; lib/services/obligation-renewal.service.ts, lib/renewals.ts, lib/obligation-renewal-service.test.ts. no database change; not tried on a real database or in a browser |
 | Not here | Info | - | The client portal's later ideas are kept in the client portal plan | 6370 points to CLIENT_PORTAL_PLAN.md section 13. its five ideas get their rows there |
 | Change log | Info | - | Change log of the later changes, 21 November to 28 December | 6374-8185, read in full; entries on numbered sections are covered by those sections' rows. last entry is #646 (28 Dec). #647 to #652 aren't in it |
 | log 2026-11-22 #368 | Done | No | The person filter on four lists asks for names only when the viewer may see employees | #368 merged 22 Nov; components/filters/useEmployeeOptions.ts, lib/person-filter.test.ts. also written in UI_PLAN.md 6857. Found by the builder's walk-through, not by a user |
@@ -9351,7 +9348,7 @@ in the bell and on their devices, and the notice opens it. Never the amount.
 
 ### LATER_CHANGES_PLAN.md §7.86 The renewals register: what repeats, its next date, and stopping it
 
-> **Status: In progress** · **Verified: No**
+> **Status: Done** · **Verified: No**
 
 The owner, on a call on 2 January 2027: a button on Obligations opening a page
 «لإدارة التجديدات بس», for managing renewals only. Stopping one is for good:
@@ -9389,7 +9386,7 @@ a deadline is extended.
   matched by title, company and date, and now by client too, and only with one
   that follows none.
 
-**2. The register (next).** A button on Obligations beside the archive, for
+**2. The register (built).** A button on Obligations beside the archive, for
 whoever may add or edit obligations, and its page, «سجل التجديدات»: every series
 still renewing, the soonest first, with the obligation, its people, its deadline
 now and its next renewal; a search, filters by employee and client; on each, and
@@ -9402,6 +9399,23 @@ on several at once, Change date and Stop renewal. Decided by the owner:
   change, and the next one tells them as it always did.
 - Whoever holds Edit obligations' details over an obligation may change or stop
   it, a team's reaching the team's only. Each goes in the audit log.
+
+How it behaves, beside that:
+
+- **The first day a next one may be on** is the day after the deadline there is
+  now, its extension, and today; for several, the latest of theirs. Up to five
+  years ahead, at the time of day it has.
+- **The usual date itself,** picked again, puts the series back on its own.
+- **A daily one** waits until the day picked and goes on from it, either way, so
+  it isn't asked which.
+- **Selecting every result** takes them on every page, and a search or filter
+  starts the selection again. Only what this person may change is selected.
+- **Changed meanwhile,** as when the overnight run renewed one, somebody stopped
+  it, or the day no longer comes after its deadline: that one is left as it is
+  and counted in the message, and the rest are saved. All of them are refused
+  when one isn't this person's.
+- **What isn't listed:** one stopped, archived, or only for owners, as none is
+  made of it.
 
 **Not in it:** adding or editing an obligation there, pausing and starting
 again, and tasks.
@@ -11284,6 +11298,9 @@ again, and tasks.
 - **2027-01-02:** §7.86 added, the renewals register, its mockup approved by the
   owner, and its first part built (#687): what a repeating obligation keeps of
   its series.
+- **2027-01-02:** §7.86's second part built (#688): the register's page, its
+  button on Obligations, and changing a date or stopping it for one or several.
+  No migration.
 <!-- END LATER_CHANGES_PLAN.md -->
 
 <!-- BEGIN THIRD_CHANGES_PLAN.md -->

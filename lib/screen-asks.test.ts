@@ -99,6 +99,7 @@ const TASK_PLACE_NO_EDIT = notHere("forTask={{ clientId: value.clientId || null,
 const OBLIGATION_FORM_CLIENTS = when("clients.view",
     "const seesClients = permissions.can('clients.view') && !(superAdmin && !clientCompany)",
     "const clients = useClientOptions(allowed && seesClients, false, initial?.companyId)")
+const RENEWAL_CHANGES: Gate[] = [{ in: "lib/obligation-edit.ts", code: 'can(actor, "obligations.edit_details", { companyId, userId: id, teamLeaderId })' }, { in: "lib/services/obligation-renewal.service.ts", code: "mayChange: canEditObligationDetails(actor, obl)," }, "const actions = (r: Row) => r.mayChange && ("]
 const OBLIGATION_DETAILS_CALL = "await fetch(`/api/obligations/${initial.id}/details`, { ...request, method: 'PUT' })"
 // The request feed gives each row what may be done with it, for whoever may (lib/requests/feed.ts, PR 389).
 const FEED = "lib/requests/feed.ts"
@@ -288,6 +289,19 @@ const SCREENS: Record<string, Screen> = {
             "GET /api/clients": when("clients.view", ...PLACE_FILTERS),
             "GET /api/locations": notHere("const clientFilter = usePlaceFilters({ clientId: filters.clientId })", { in: "components/locations/usePlaceFilters.ts", code: "const placed = picked.locationId !== undefined" }),
             // Its live updates (REALTIME_PLAN.md, part 7), as the task list's.
+            "GET /api/realtime/token": ANYONE,
+        },
+    },
+    // The renewals register (LATER_CHANGES_PLAN.md §7.86): read by whoever adds or edits obligations.
+    "obligations/renewals": {
+        opens: ["obligations.create", "obligations.edit_details"],
+        asks: {
+            // Offered on each row where the server says this person may edit it, and on those selected among them.
+            "PUT /api/obligations/renewals": when("obligations.edit_details", ...RENEWAL_CHANGES),
+            "DELETE /api/obligations/renewals": when("obligations.edit_details", ...RENEWAL_CHANGES),
+            "GET /api/users": when("employees.view", "const asks = on && can('employees.view')"),
+            "GET /api/clients": when("clients.view", ...PLACE_FILTERS),
+            "GET /api/locations": notHere("const clientFilter = usePlaceFilters({ clientId: filters.clientId })", { in: "components/locations/usePlaceFilters.ts", code: "const placed = picked.locationId !== undefined" }),
             "GET /api/realtime/token": ANYONE,
         },
     },
