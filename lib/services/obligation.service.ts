@@ -755,13 +755,13 @@ export class ObligationService {
             await tx.$queryRaw`SELECT id FROM "Obligation" WHERE "repeatOfId" = ${id} FOR UPDATE`
             const obligation = await tx.obligation.findUnique({
                 where: { id },
-                select: { status: true, difficulty: true, ratingDue: true, assignees: { select: { id: true, teamLeaderId: true } }, attachments: true, companyId: true, title: true, description: true, deadline: true, extendedTo: true, recurrence: true, clientId: true, repeatStoppedAt: true, repeatOfId: true, repeatOf: { select: { id: true, updatedAt: true } }, repeatedAs: { select: { id: true, updatedAt: true } } }
+                select: { status: true, difficulty: true, ratingDue: true, assignees: { select: { id: true, teamLeaderId: true } }, attachments: true, companyId: true, title: true, description: true, deadline: true, extendedTo: true, recurrence: true, clientId: true, repeatStoppedAt: true, repeatOf: { select: { id: true, updatedAt: true } }, repeatedAs: { select: { id: true, updatedAt: true } } }
             })
 
             if (!obligation) throw new Error("OBLIGATION_NOT_FOUND")
             // The one before it was deleted while this waited, which linked it to an
             // older one, or none: from the start, with that one held (Codex on #687).
-            if (obligation.repeatOfId !== before) throw new SeriesMoved()
+            if ((obligation.repeatOf?.id ?? null) !== before) throw new SeriesMoved()
 
             // Security: Company Isolation
             if (userRole !== 'SUPER_ADMIN') {
